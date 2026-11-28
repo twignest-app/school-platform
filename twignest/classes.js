@@ -138,13 +138,24 @@
     el.innerHTML = h;
   }
 
+  function stRow(cid, st, groups) {
+    st = st || {}; const parts = String(st.full_name || "").trim().split(/\s+/);
+    const first = st.first_name || (st.id ? parts[0] || "" : ""), last = st.first_name ? (st.last_name || "") : (st.id ? parts.slice(1).join(" ") : "");
+    return `<tr data-st="${esc(st.id || "")}">
+      <td><input class="st-n" value="${esc(st.student_number || "")}" placeholder="e.g. 20145" aria-label="Student ID" style="width:100%"></td>
+      <td><input class="st-f" value="${esc(first)}" aria-label="First name" style="width:100%"></td>
+      <td><input class="st-l" value="${esc(last)}" aria-label="Last name" style="width:100%"></td>
+      <td><input class="st-a" dir="rtl" value="${esc(st.arabic_name || "")}" aria-label="Arabic name" style="width:100%"></td>
+      <td class="st-g" style="white-space:nowrap">${groups.map(g => `<label style="display:inline-flex;gap:3px;align-items:center;margin-right:8px;font-weight:600"><input type="checkbox" value="${esc(g)}" ${(st.groups || []).includes(g) ? "checked" : ""}>${esc(g)}</label>`).join("")}</td>
+      <td style="text-align:right"><button type="button" class="btn ghost small" data-cact="st-del" data-id="${esc(cid)}" title="Remove this student" aria-label="Remove this student">✕</button></td></tr>`;
+  }
   function studentEditor(c) {
     const list = students.filter(s => s.class_id === c.id), groups = setup.config.groups || [];
-    return `<div><label for="st-${c.id}">One student per line: full name, Arabic name, student ID, then any groups, separated by commas</label>
-      <p class="note">The student ID is needed for every student: it links them to Nestlings, Maths Quest, Science Quest and Nestory. The Arabic name is optional. Groups you can use: ${groups.map(esc).join(", ") || "none set up"}. For example: Layla Hassan, ليلى حسن, 20145, EAL</p>
-      <textarea id="st-${c.id}" style="min-height:220px">${esc(list.map(s => [s.full_name, s.arabic_name, s.student_number, ...(s.groups || [])].filter(Boolean).join(", ")).join("\n"))}</textarea>
-      <div class="row" style="margin-top:8px"><button class="btn" data-cact="save-students" data-id="${c.id}">Save students</button><span id="stMsg-${c.id}" class="note"></span></div>
-      <p class="note">Removing a name archives that student. Their data is kept, not deleted.</p></div>`;
+    return `<div><p class="note" style="margin-top:0">Every student needs a <b>student ID</b>, a <b>first name</b> and a <b>last name</b>. The student ID links them to Nestlings, Maths Quest, Science Quest and Nestory. The Arabic name and groups are optional.</p>
+      <div style="overflow-x:auto"><table class="st-table" id="stT-${c.id}"><thead><tr><th style="text-align:left;width:14%">Student ID</th><th style="text-align:left;width:20%">First name</th><th style="text-align:left;width:20%">Last name</th><th style="text-align:left;width:20%">Arabic name</th><th style="text-align:left">Groups</th><th></th></tr></thead>
+        <tbody>${list.map(st => stRow(c.id, st, groups)).join("")}${list.length ? "" : stRow(c.id, null, groups)}</tbody></table></div>
+      <div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap"><button type="button" class="btn ghost" data-cact="st-add" data-id="${c.id}">+ Add student</button><button class="btn" data-cact="save-students" data-id="${c.id}">Save students</button><span id="stMsg-${c.id}" class="note"></span></div>
+      <p class="note">Removing a student (✕) archives them when you save. Their data is kept, not deleted.</p></div>`;
   }
 
   async function act(a, id, btn) {
@@ -189,25 +200,33 @@
     }
     if (a === "del-spec") { const [cid, tid, sid] = id.split("|"); const { error } = await sb.from("class_teachers").delete().eq("class_id", cid).eq("teacher_id", tid).eq("subject_id", sid); if (error) return alert(error.message); }
     if (a === "students") { openClass = openClass === id ? null : id; return render(); }
+    if (a === "st-add") { const tb = document.querySelector(`#stT-${id} tbody`); tb.insertAdjacentHTML("beforeend", stRow(id, null, setup.config.groups || [])); const r = tb.lastElementChild.querySelector(".st-n"); if (r) r.focus(); return; }
+    if (a === "st-del") { const tr = btn.closest("tr"); if (tr) tr.remove(); return; }
     if (a === "save-students") {
-      const msg = document.getElementById("stMsg-" + id), groups = setup.config.groups || [];
-      const rows = lines(document.getElementById("st-" + id).value).map(l => { const p = l.split(/[,\t]/).map(x => x.trim()).filter(Boolean);
-        const gs = p.filter(x => groups.some(g => norm(g) === norm(x))).map(x => groups.find(g => norm(g) === norm(x)));
-        const isAr = x => /[\u0600-\u06ff]/.test(x), all = p.filter(x => !groups.some(g => norm(g) === norm(x))), ar = all.find(isAr), rest = all.filter(x => !isAr(x)), idf = rest.find(x => /\d/.test(x)), nm = rest.find(x => x !== idf) || ar || "";
-        return { full_name: nm, arabic_name: ar || null, student_number: idf && idf !== nm ? idf : null, groups: gs, unknown: rest.filter(x => x !== nm && x !== idf) }; }).filter(r => r.full_name);
-      const noNum = rows.filter(r => !r.student_number);
-      if (noNum.length) { msg.textContent = `Every student needs a student ID. Missing for: ${noNum.map(r => r.full_name).join(", ")}`; return; }
-      const unknown = [...new Set(rows.flatMap(r => r.unknown))];
-      if (unknown.length && !confirm(`These groups aren’t in your setup and will be ignored: ${unknown.join(", ")}. Continue?`)) return;
+      const msg = document.getElementById("stMsg-" + id);
+      const rows = [...document.querySelectorAll(`#stT-${id} tbody tr`)].map(tr => {
+        const v = c => (tr.querySelector(c).value || "").replace(/\s+/g, " ").trim();
+        return { sid: tr.dataset.st || null, student_number: v(".st-n") || null, first_name: v(".st-f"), last_name: v(".st-l") || null, arabic_name: v(".st-a") || null,
+          groups: [...tr.querySelectorAll(".st-g input:checked")].map(x => x.value) };
+      }).filter(r => r.student_number || r.first_name || r.last_name || r.arabic_name);
+      rows.forEach(r => { r.full_name = [r.first_name, r.last_name].filter(Boolean).join(" "); });
+      const bad = rows.filter(r => !r.student_number || !r.first_name || !r.last_name);
+      if (bad.length) { msg.textContent = `Every student needs a student ID, first name and last name. Check: ${bad.map(r => r.full_name || r.student_number || "a new row").join(", ")}`; return; }
+      const nums = rows.map(r => norm(r.student_number)), dupe = nums.find((n, k) => nums.indexOf(n) !== k);
+      if (dupe) { msg.textContent = `Two students have the same student ID (${rows.find(r => norm(r.student_number) === dupe).student_number}). Each ID must be different.`; return; }
       const current = students.filter(s => s.class_id === id), keep = new Set();
       const inserts = [], updates = [];
-      rows.forEach(r => { const ex = current.find(s => !keep.has(s.id) && r.student_number && s.student_number && norm(s.student_number) === norm(r.student_number)) || current.find(s => s.full_name.toLowerCase() === r.full_name.toLowerCase() && !keep.has(s.id));
-        if (ex) { keep.add(ex.id); if (JSON.stringify(ex.groups || []) !== JSON.stringify(r.groups) || ex.full_name !== r.full_name || (ex.student_number || null) !== (r.student_number || null) || (ex.arabic_name || null) !== (r.arabic_name || null)) updates.push({ id: ex.id, full_name: r.full_name, groups: r.groups, student_number: r.student_number, arabic_name: r.arabic_name }); }
-        else inserts.push({ school_id: ctx.school.id, class_id: id, full_name: r.full_name, groups: r.groups, student_number: r.student_number, arabic_name: r.arabic_name }); });
+      rows.forEach(r => { const ex = (r.sid && current.find(s => String(s.id) === r.sid)) || current.find(s => !keep.has(s.id) && s.student_number && norm(s.student_number) === norm(r.student_number));
+        if (ex) { keep.add(ex.id);
+          if (JSON.stringify(ex.groups || []) !== JSON.stringify(r.groups) || (ex.first_name || "") !== r.first_name || (ex.last_name || null) !== r.last_name || ex.full_name !== r.full_name
+              || (ex.student_number || null) !== r.student_number || (ex.arabic_name || null) !== r.arabic_name)
+            updates.push({ id: ex.id, full_name: r.full_name, first_name: r.first_name, last_name: r.last_name, groups: r.groups, student_number: r.student_number, arabic_name: r.arabic_name }); }
+        else inserts.push({ school_id: ctx.school.id, class_id: id, full_name: r.full_name, first_name: r.first_name, last_name: r.last_name, groups: r.groups, student_number: r.student_number, arabic_name: r.arabic_name }); });
       const archive = current.filter(s => !keep.has(s.id)).map(s => s.id);
+      if (archive.length && !confirm(`${archive.length} student${archive.length === 1 ? " was" : "s were"} removed from this class and will be archived. Continue?`)) return;
       msg.textContent = "Saving…";
       if (inserts.length) { const { error } = await sb.from("students").insert(inserts); if (error) { msg.textContent = error.message; return; } }
-      for (const u of updates) { const { error } = await sb.from("students").update({ full_name: u.full_name, groups: u.groups, student_number: u.student_number, arabic_name: u.arabic_name }).eq("id", u.id); if (error) { msg.textContent = error.message; return; } }
+      for (const u of updates) { const { error } = await sb.from("students").update({ full_name: u.full_name, first_name: u.first_name, last_name: u.last_name, groups: u.groups, student_number: u.student_number, arabic_name: u.arabic_name }).eq("id", u.id); if (error) { msg.textContent = error.message; return; } }
       if (archive.length) { const { error } = await sb.from("students").update({ archived: true }).in("id", archive); if (error) { msg.textContent = error.message; return; } }
       openClass = null;
     }
