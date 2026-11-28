@@ -249,20 +249,29 @@ const SUPA = "https://gvhzbxpgebgjnegdiijp.supabase.co";
 const sb = window.supabase ? window.supabase.createClient(SUPA, "sb_publishable_aEQ4MVt00kNu8PaVtrNnqQ_9guhxPYM") : null;
 const $ = id => document.getElementById(id);
 
-/* ---------- ThinkNest platforms: Maths Quest homework (Whole Nest schools) ---------- */
+/* ---------- ThinkNest platforms: homework from Maths Quest and Science Quest (Whole Nest schools) ---------- */
 const MQ = { url: "https://xpbkdnkfufkahaszfycd.supabase.co", key: "sb_publishable_QIAV_9tLUBbDCu7FHqaTEw_zYQ0teEG", site: "https://school-mathquest.com" };
+const SQ = { site: "https://science.thinknest.education" };
+const PLAT = { maths_quest: { ic: "🧮", name: "Maths Quest", fn: "nest_mq_" }, science_quest: { ic: "🔬", name: "Science Quest", fn: "nest_sq_" } };
 const MQLAND = { NI: "🏝️", TT: "🏘️", FF: "💧", MM: "🛒", SF: "🌳", DD: "🏜️" };
 const MQKIND = { learn: "📖 Learn", practise: "✏️ Practise", listen: "🎧 Listen", play: "⏱️ Play", think: "🤔 Think", use: "🌍 Use" };
-let STUDNO = {}, MQSEL = null, MQLINKP = null;
+let STUDNO = {}, PSEL = null, PLINKP = null;
 async function mqCall(fn, args){
   const r = await fetch(`${MQ.url}/rest/v1/rpc/${fn}`, { method: "POST", headers: { apikey: MQ.key, Authorization: "Bearer " + MQ.key, "Content-Type": "application/json" }, body: JSON.stringify(args) });
-  const j = await r.json().catch(() => null); if (!r.ok) throw new Error((j && j.message) || "Maths Quest couldn’t be reached."); return j;
+  const j = await r.json().catch(() => null); if (!r.ok) throw new Error((j && j.message) || "The platform couldn’t be reached."); return j;
 }
 const MQC = {}; const mqContent = g => MQC[g] || (MQC[g] = fetch(`${MQ.site}/content/grade${g}.json`).then(r => { if (!r.ok) throw new Error("no content"); return r.json(); }));
-const mqLink = () => MQLINKP || (MQLINKP = (async () => {
-  if (!ME || !ME.school_id || !sb) return null;
-  const { data } = await sb.from("platform_links").select("token,enabled").eq("school_id", String(ME.school_id)).eq("platform", "maths_quest");
-  const l = (data || []).find(x => x.enabled && x.token); return l ? l.token : null; })());
+const loadScript = src => new Promise(res => { const el = document.createElement("script"); el.src = src; el.onload = () => res(true); el.onerror = () => res(false); document.head.appendChild(el); });
+const SQS = {}; const sqContent = g => SQS[g] || (SQS[g] = (async () => {
+  if (!window.SQ_PRAC) await loadScript(`${SQ.site}/js/practice.js`);
+  if (!(window.SQ_GRADE && window.SQ_GRADE[g])) await loadScript(`${SQ.site}/js/${g}.js`);
+  const G = (window.SQ_GRADE || {})[g] || {};
+  return { name: G.name || g, stories: (G.stories || []).map(x => ({ id: x.id, title: x.title })), practice: ((window.SQ_PRAC || {})[g] || []).map(o => ({ id: o.id, short: o.short })) };
+})());
+const platLinks = () => PLINKP || (PLINKP = (async () => {
+  const out = {}; if (!ME || !ME.school_id || !sb) return out;
+  const { data } = await sb.from("platform_links").select("platform,token,enabled").eq("school_id", String(ME.school_id));
+  (data || []).forEach(x => { if (x.enabled && x.token && PLAT[x.platform]) out[x.platform] = x.token; }); return out; })());
 const classRefs = () => Object.values(STUDNO).filter(Boolean);
 const normRef = x => String(x ?? "").trim().replace(/^0+(?=\d)/, "").toLowerCase();
 const esc = t => String(t ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -335,9 +344,10 @@ const isImg = f => /^image\//.test(f.type || "") || /\.(png|jpe?g|gif|webp)$/i.t
 const fileIcon = f => /pdf/i.test(f.type || f.name) ? "📄" : /sheet|excel|xlsx?$/i.test(f.type || f.name) ? "📊" : /presentation|pptx?$/i.test(f.type || f.name) ? "📽️"
   : /word|docx?$/i.test(f.type || f.name) ? "📃" : /audio/i.test(f.type || "") ? "🎧" : /video/i.test(f.type || "") ? "🎬" : "📎";
 function mqBlock(it){
-  const p = it.platform; if (!p || p.p !== "maths_quest") return "";
-  return `<div class="mqcard"><div>🧮 Maths Quest · ${MQLAND[p.land] || ""} ${esc(p.land_name || "")} · ${esc(p.topic || "")}</div>
-    ${KID && !ME ? `<button class="go small" type="button" data-mqgo="${esc(it.id)}">🧮 Open Maths Quest</button>` : `<div data-mqst="${esc(p.task || "")}"></div>`}</div>`;
+  const p = it.platform; if (!p || !PLAT[p.p]) return ""; const P = PLAT[p.p];
+  const what = p.p === "maths_quest" ? `${MQLAND[p.land] || ""} ${esc(p.land_name || "")} · ${esc(p.topic || "")}` : `${p.kind === "story" ? "📖 Story" : "🧪 Practice"} · ${esc(p.topic || "")}`;
+  return `<div class="mqcard"><div>${P.ic} ${P.name} · ${what}</div>
+    ${KID && !ME ? `<button class="go small" type="button" data-mqgo="${esc(it.id)}">${P.ic} Open ${P.name}</button>` : `<div data-mqst="${esc(p.task || "")}" data-plat="${esc(p.p)}"></div>`}</div>`;
 }
 function itemBody(it){
   const files = it.files || [], links = it.links || [];
@@ -730,7 +740,7 @@ function teacherSection(kind, editId){
       : sorted.length ? `<h3 class="subh">Posted (${sorted.length})</h3>${sorted.map(i => itemCard(i, tools(i))).join("")}` : `<div class="empty">${S.empty}</div>`}`;
   $("back").onclick = () => classNest();
   bindForm(kind, edit);
-  if (kind === "homework") { mqSetup(edit); mqStatus(box); }
+  if (kind === "homework") { platSetup(edit); platStatus(box); }
   if (kind === "message") bindDM();
   box.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => { teacherSection(kind, b.dataset.edit); setTimeout(() => $("iform").scrollIntoView({ behavior: "smooth" }), 50); });
   box.querySelectorAll("[data-del]").forEach(b => b.onclick = () => removeItem(b.dataset.del, kind));
@@ -760,65 +770,108 @@ function form(kind, it){
   </form>`;
 }
 
-/* ---------- teacher: choose a Maths Quest task for a homework ---------- */
-async function mqSetup(it){
+/* ---------- teacher: add a ThinkNest platform task to a homework ---------- */
+async function platSetup(it){
   const box = $("mqBox"); if (!box) return;
-  const had = it && it.platform && it.platform.p === "maths_quest" ? it.platform : null;
-  MQSEL = had ? Object.assign({}, had) : null;
-  const tok = await mqLink().catch(() => null); if (!tok || !$("mqBox")) { box.innerHTML = ""; return; }
-  let grades = [];
-  try { const r = await mqCall("nest_mq_kids", { p_token: tok, p_refs: classRefs() }); grades = (r && r.grades) || []; } catch (_) {}
-  const cnt = {}; grades.forEach(g => { cnt[g] = (cnt[g] || 0) + 1; });
-  const grade = had ? +had.grade : grades.length ? +Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0] : null;
-  if (grade == null || isNaN(grade)) { box.innerHTML = `<div class="mqpick"><b>🧮 Maths Quest</b><p class="note2">None of the students in ${esc(CUR.name)} are matched in Maths Quest yet. Their Maths Quest accounts need their student numbers.</p></div>`; return; }
-  let C; try { C = await mqContent(grade); } catch (_) { box.innerHTML = ""; return; }
+  const had = it && it.platform && PLAT[it.platform.p] ? it.platform : null;
+  PSEL = had ? Object.assign({}, had) : null;
+  const links = await platLinks().catch(() => ({}));
+  const avail = Object.keys(PLAT).filter(p => links[p]);
+  if (!$("mqBox")) return; if (!avail.length) { box.innerHTML = ""; return; }
+  const G = {};
+  const gradeFor = async p => { if (p in G) return G[p]; let gs = [];
+    try { const r = await mqCall(PLAT[p].fn + "kids", { p_token: links[p], p_refs: classRefs() }); gs = (r && r.grades) || []; } catch (_) {}
+    const cnt = {}; gs.forEach(g => { cnt[g] = (cnt[g] || 0) + 1; }); const top = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0];
+    return (G[p] = top == null ? null : p === "maths_quest" ? +top : top); };
   const t = $("fTitle"); if (t) t.addEventListener("input", () => { t.dataset.auto = "0"; });
-  const fillTitle = () => { const t = $("fTitle"); if (MQSEL && t && (!t.value.trim() || t.dataset.auto === "1")) { t.value = `Maths Quest: ${MQSEL.topic}`; t.dataset.auto = "1"; } };
-  const draw = () => {
-    if (MQSEL) { const L0 = C.lands.find(l => l.code === MQSEL.land) || C.lands[0], S0 = L0.stops.find(s => s.n === +MQSEL.stop) || L0.stops[0];
-      Object.assign(MQSEL, { grade, land: L0.code, land_name: L0.name, stop: S0.n, topic: S0.topic }); if (!MQSEL.kinds || !MQSEL.kinds.length) MQSEL.kinds = ["practise"]; }
-    const L = MQSEL ? C.lands.find(l => l.code === MQSEL.land) : null, S = L ? L.stops.find(s => s.n === MQSEL.stop) : null;
-    box.innerHTML = `<div class="mqpick"><label class="mqon"><input type="checkbox" id="mqOn" ${MQSEL ? "checked" : ""}> 🧮 Add a Maths Quest task <small>(students open it straight from this homework)</small></label>
-      ${MQSEL ? `<div class="row2"><label>Land <select class="field" id="mqLand">${C.lands.map(l => `<option value="${l.code}" ${l.code === L.code ? "selected" : ""}>${MQLAND[l.code] || "🗺️"} ${esc(l.name)}</option>`).join("")}</select></label>
-        <label>Topic <select class="field" id="mqStop">${L.stops.map(s => `<option value="${s.n}" ${s.n === S.n ? "selected" : ""}>Stop ${s.n}: ${esc(s.topic)}</option>`).join("")}</select></label></div>
-        <div class="mqkinds">${["learn", "practise"].concat((S.listen || []).length ? ["listen"] : []).concat(["play", "think", "use"]).map(k => `<label class="att"><input type="checkbox" value="${k}" ${MQSEL.kinds.includes(k) ? "checked" : ""}> ${MQKIND[k]}</label>`).join("")}</div>
-        <small class="note2">${grade === 0 ? "KG2" : "Grade " + grade} Maths Quest. It is set for the students in ${esc(CUR.name)} who have a Maths Quest account.</small>` : ""}</div>`;
-    $("mqOn").onchange = e => { MQSEL = e.target.checked ? { p: "maths_quest", task: had ? had.task : undefined, land: C.lands[0].code, stop: C.lands[0].stops[0].n, kinds: ["practise"] } : null; draw(); fillTitle(); };
-    if (MQSEL) {
-      $("mqLand").onchange = e => { const nl = C.lands.find(l => l.code === e.target.value); MQSEL.land = nl.code; MQSEL.stop = nl.stops[0].n; draw(); fillTitle(); };
-      $("mqStop").onchange = e => { MQSEL.stop = +e.target.value; draw(); fillTitle(); };
-      box.querySelectorAll(".mqkinds input").forEach(i => i.onchange = () => { MQSEL.kinds = [...box.querySelectorAll(".mqkinds input:checked")].map(x => x.value); });
-    }
+  const fillTitle = () => { const t = $("fTitle"); if (PSEL && PSEL.label && t && (!t.value.trim() || t.dataset.auto === "1")) { t.value = PSEL.label; t.dataset.auto = "1"; } };
+  const draw = async () => {
+    const p = PSEL && PSEL.p;
+    box.innerHTML = `<div class="mqpick"><label class="mqon">🧩 ThinkNest task <select class="field" id="pPick" style="width:auto"><option value="">None</option>${avail.map(x => `<option value="${x}" ${p === x ? "selected" : ""}>${PLAT[x].ic} ${PLAT[x].name}</option>`).join("")}</select> <small>(students open it straight from this homework)</small></label><div id="pBody">${p ? '<p class="note2">Loading…</p>' : ""}</div></div>`;
+    $("pPick").onchange = e => { const np = e.target.value; PSEL = np ? { p: np } : null; draw(); };
+    if (!p) return;
+    const grade = had && had.p === p && had.grade != null ? had.grade : await gradeFor(p);
+    const pb = $("pBody"); if (!pb || !PSEL || PSEL.p !== p) return;
+    if (grade == null || (typeof grade === "number" && isNaN(grade))) { pb.innerHTML = `<p class="note2">None of the students in ${esc(CUR.name)} are matched in ${PLAT[p].name} yet. Their ${PLAT[p].name} accounts need their student numbers.</p>`; return; }
+    PSEL.grade = grade;
+    if (p === "maths_quest") drawMQ(pb, grade); else drawSQ(pb, grade);
   };
+  async function drawMQ(pb, grade){
+    let C; try { C = await mqContent(grade); } catch (_) { pb.innerHTML = '<p class="note2">Maths Quest couldn’t be reached just now.</p>'; return; }
+    const paint = () => {
+      const L = C.lands.find(l => l.code === PSEL.land) || C.lands[0], S = L.stops.find(x => x.n === +PSEL.stop) || L.stops[0];
+      Object.assign(PSEL, { land: L.code, land_name: L.name, stop: S.n, topic: S.topic, label: `Maths Quest: ${S.topic}` });
+      if (!PSEL.kinds || !PSEL.kinds.length) PSEL.kinds = ["practise"];
+      pb.innerHTML = `<div class="row2"><label>Land <select class="field" id="mqLand">${C.lands.map(l => `<option value="${l.code}" ${l.code === L.code ? "selected" : ""}>${MQLAND[l.code] || "🗺️"} ${esc(l.name)}</option>`).join("")}</select></label>
+        <label>Topic <select class="field" id="mqStop">${L.stops.map(x => `<option value="${x.n}" ${x.n === S.n ? "selected" : ""}>Stop ${x.n}: ${esc(x.topic)}</option>`).join("")}</select></label></div>
+        <div class="mqkinds">${["learn", "practise"].concat((S.listen || []).length ? ["listen"] : []).concat(["play", "think", "use"]).map(k => `<label class="att"><input type="checkbox" value="${k}" ${PSEL.kinds.includes(k) ? "checked" : ""}> ${MQKIND[k]}</label>`).join("")}</div>
+        <small class="note2">${grade === 0 ? "KG2" : "Grade " + grade} Maths Quest. It is set for the students in ${esc(CUR.name)} who have a Maths Quest account.</small>`;
+      $("mqLand").onchange = e => { PSEL.land = e.target.value; PSEL.stop = null; paint(); fillTitle(); };
+      $("mqStop").onchange = e => { PSEL.stop = +e.target.value; paint(); fillTitle(); };
+      pb.querySelectorAll(".mqkinds input").forEach(i => i.onchange = () => { PSEL.kinds = [...pb.querySelectorAll(".mqkinds input:checked")].map(x => x.value); });
+    };
+    paint(); fillTitle();
+  }
+  async function drawSQ(pb, grade){
+    let C; try { C = await sqContent(grade); } catch (_) { C = null; }
+    if (!C || (!C.stories.length && !C.practice.length)) { pb.innerHTML = '<p class="note2">Science Quest couldn’t be reached just now.</p>'; return; }
+    const paint = () => {
+      if (PSEL.kind !== "practice" && PSEL.kind !== "story") PSEL.kind = C.stories.length ? "story" : "practice";
+      if (PSEL.kind === "story" && !C.stories.length) PSEL.kind = "practice";
+      if (PSEL.kind === "practice" && !C.practice.length) PSEL.kind = "story";
+      const list = PSEL.kind === "story" ? C.stories : C.practice, nm = x => PSEL.kind === "story" ? x.title : x.short;
+      const cur = list.find(x => x.id === PSEL.item) || list[0];
+      Object.assign(PSEL, { item: cur.id, topic: nm(cur), label: `Science Quest: ${nm(cur)}` });
+      pb.innerHTML = `<div class="row2"><label>Type <select class="field" id="sqKind">${C.stories.length ? `<option value="story" ${PSEL.kind === "story" ? "selected" : ""}>📖 Story</option>` : ""}${C.practice.length ? `<option value="practice" ${PSEL.kind === "practice" ? "selected" : ""}>🧪 Science Practice</option>` : ""}</select></label>
+        <label>${PSEL.kind === "story" ? "Story" : "Objective"} <select class="field" id="sqItem">${list.map(x => `<option value="${esc(x.id)}" ${x.id === cur.id ? "selected" : ""}>${esc(nm(x))}</option>`).join("")}</select></label></div>
+        <small class="note2">${esc(C.name)} Science Quest. ${PSEL.kind === "story" ? "Children read the story and collect its badge." : "Children practise this objective."} It is set for the students in ${esc(CUR.name)} who have a Science Quest account.</small>`;
+      $("sqKind").onchange = e => { PSEL.kind = e.target.value; PSEL.item = null; paint(); fillTitle(); };
+      $("sqItem").onchange = e => { PSEL.item = e.target.value; paint(); fillTitle(); };
+    };
+    paint(); fillTitle();
+  }
   draw();
 }
-async function mqSave(it, row){
-  const had = it && it.platform && it.platform.p === "maths_quest" ? it.platform : null;
-  if (!$("mqOn")) return had || null;                       // picker not shown: keep what was there
-  const tok = await mqLink().catch(() => null); if (!tok) return had || null;
-  if (!MQSEL) { if (had && had.task) { try { await mqCall("nest_mq_task_delete", { p_token: tok, p_task: had.task }); } catch (_) {} } return null; }
-  if (!MQSEL.kinds || !MQSEL.kinds.length) throw new Error("Tick at least one Maths Quest quest.");
-  const r = await mqCall("nest_mq_task_save", { p_token: tok, p_task: (had && had.task) || null, p_refs: classRefs(), p_grade: MQSEL.grade,
-    p_land: MQSEL.land, p_stop: MQSEL.stop, p_kinds: MQSEL.kinds, p_note: row.body || "", p_due: row.on_date, p_by: (ME && (ME.email || ME.full_name)) || "Nestopia" });
-  if (!r || r.error) throw new Error(r && r.error === "nokids" ? "None of the students in this class are matched in Maths Quest for that grade." : "Maths Quest couldn’t save the task.");
-  return { p: "maths_quest", task: r.id, grade: MQSEL.grade, land: MQSEL.land, land_name: MQSEL.land_name, stop: MQSEL.stop, topic: MQSEL.topic, kinds: MQSEL.kinds };
+async function platSave(it, row){
+  const had = it && it.platform && PLAT[it.platform.p] ? it.platform : null;
+  if (!$("pPick")) return had || null;                      // chooser not shown: keep what was there
+  const links = await platLinks().catch(() => ({}));
+  const dropOld = async () => { if (had && had.task && links[had.p]) { try { await mqCall(PLAT[had.p].fn + "task_delete", { p_token: links[had.p], p_task: had.task }); } catch (_) {} } };
+  if (!PSEL) { await dropOld(); return null; }
+  const P = PLAT[PSEL.p], tok = links[PSEL.p]; if (!tok) return had || null;
+  if (PSEL.grade == null) throw new Error(`${P.name} isn’t ready for this class yet.`);
+  let args;
+  if (PSEL.p === "maths_quest") {
+    if (!PSEL.kinds || !PSEL.kinds.length) throw new Error("Tick at least one Maths Quest quest.");
+    args = { p_grade: PSEL.grade, p_land: PSEL.land, p_stop: PSEL.stop, p_kinds: PSEL.kinds };
+  } else {
+    if (!PSEL.item) throw new Error("Choose a story or an objective.");
+    args = { p_grade: PSEL.grade, p_kind: PSEL.kind, p_item: PSEL.item, p_title: PSEL.topic || "" };
+  }
+  const same = had && had.p === PSEL.p ? had.task : null;
+  const r = await mqCall(P.fn + "task_save", Object.assign({ p_token: tok, p_task: same || null, p_refs: classRefs(), p_note: row.body || "", p_due: row.on_date,
+    p_by: (ME && (ME.email || ME.full_name)) || "Nestopia" }, args));
+  if (!r || r.error) throw new Error(r && r.error === "nokids" ? `None of the students in this class are matched in ${P.name} for that grade.` : `${P.name} couldn’t save the task.`);
+  if (!same) await dropOld();
+  const out = Object.assign({}, PSEL, { task: r.id }); delete out.label; return out;
 }
-/* ---------- teacher: who has finished the Maths Quest task ---------- */
-async function mqStatus(box){
-  const els = [...box.querySelectorAll("[data-mqst]")].filter(e => e.dataset.mqst); if (!els.length) return;
-  const tok = await mqLink().catch(() => null); if (!tok) return;
+/* ---------- teacher: who has finished the platform task ---------- */
+async function platStatus(box){
+  const els = [...box.querySelectorAll("[data-mqst]")].filter(e => e.dataset.mqst && PLAT[e.dataset.plat]); if (!els.length) return;
+  const links = await platLinks().catch(() => ({}));
   const byRef = {}; Object.entries(STUDNO).forEach(([id, n]) => { if (n) byRef[normRef(n)] = sname(id); });
   els.forEach(async el => {
+    const tok = links[el.dataset.plat]; if (!tok) return;
     try {
-      const r = await mqCall("nest_mq_task_status", { p_token: tok, p_task: el.dataset.mqst });
-      if (!r || r.error) { el.innerHTML = r && r.error === "gone" ? '<small class="note2">This task was removed in Maths Quest.</small>' : ""; return; }
+      const r = await mqCall(PLAT[el.dataset.plat].fn + "task_status", { p_token: tok, p_task: el.dataset.mqst });
+      if (!r || r.error) { el.innerHTML = r && r.error === "gone" ? `<small class="note2">This task was removed in ${PLAT[el.dataset.plat].name}.</small>` : ""; return; }
       const k = (r.kinds || []).length || 1, st = r.students || [], left = st.filter(x => x.n < k), done = st.length - left.length;
       el.innerHTML = `<span class="ibadge ${st.length && !left.length ? "st-ok" : "due"}">✅ ${done} of ${st.length} finished</span>`
         + (left.length ? `<div class="note2">Still to do: ${left.map(x => esc(byRef[normRef(x.ref)] || x.ref)).join(", ")}</div>` : "");
     } catch (_) {}
   });
 }
-/* ---------- student: open the Maths Quest homework (signed in automatically) ---------- */
+/* ---------- student: open the platform homework (signed in automatically) ---------- */
 document.addEventListener("click", async e => {
   const b = e.target.closest("[data-mqgo]"); if (!b) return;
   const t = store.get(); if (!t || !sb) return toast("Please sign in again.");
@@ -827,7 +880,7 @@ document.addEventListener("click", async e => {
   if (!error && data && data.url) { location.href = data.url; return; }
   b.disabled = false; b.textContent = label;
   const er = data && data.error;
-  toast(er === "noref" ? "Your Maths Quest isn’t linked yet. Ask your teacher. 🐦" : er === "off" ? "Maths Quest isn’t switched on for your school." : er === "signin" ? "Please sign in again." : "That didn’t open. Try again in a moment.");
+  toast(er === "noref" ? "This isn’t linked to your account yet. Ask your teacher. 🐦" : er === "off" ? "This isn’t switched on for your school." : er === "signin" ? "Please sign in again." : "That didn’t open. Try again in a moment.");
 });
 
 function parseLinks(txt){
@@ -864,7 +917,7 @@ function bindForm(kind, it){
         files.push({ path, name: file.name, type: file.type || "", size: file.size });
       }
       if (kind !== "event") row.files = files;
-      if (kind === "homework") row.platform = await mqSave(it, row);
+      if (kind === "homework") row.platform = await platSave(it, row);
       const res = it.id ? await sb.from("nestling_items").update(row).eq("id", it.id) : await sb.from("nestling_items").insert(row);
       if (res.error) throw new Error(res.error.message);
       if (dropped.length) await sb.storage.from("nestlings").remove(dropped.map(x => x.path));
@@ -879,7 +932,8 @@ async function removeItem(id, kind){
   if (!confirm(`Delete “${it.title || "this message"}”? Students won’t see it any more.`)) return;
   const { error } = await sb.from("nestling_items").delete().eq("id", id);
   if (error) return alert("This wasn’t deleted: " + error.message);
-  if (it.platform && it.platform.p === "maths_quest" && it.platform.task) { const tok = await mqLink().catch(() => null); if (tok) mqCall("nest_mq_task_delete", { p_token: tok, p_task: it.platform.task }).catch(() => {}); }
+  if (it.platform && PLAT[it.platform.p] && it.platform.task) { const links = await platLinks().catch(() => ({})); const tok = links[it.platform.p];
+    if (tok) mqCall(PLAT[it.platform.p].fn + "task_delete", { p_token: tok, p_task: it.platform.task }).catch(() => {}); }
   if ((it.files || []).length) await sb.storage.from("nestlings").remove(it.files.map(f => f.path));
   toast("Deleted"); await loadClass(); teacherSection(kind);
 }
