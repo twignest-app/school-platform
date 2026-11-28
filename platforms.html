@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ThinkNest platforms · Nestopia</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+
+:root{--plum:#462D5B;--plum-2:#6A4B85;--plum-soft:#EDE6F5;--sage:#5E8455;--sage-soft:#E6EFE2;--amber:#A86C12;--amber-soft:#FBF0DC;--red:#B4473A;--red-soft:#F8E4E1;--blue:#4E6FB8;--blue-soft:#E4EBF8;--bg:#F7F4FB;--card:#FFFFFF;--ink:#2E2140;--muted:#6F6680;--line:#E4DDEE;--empty:#ECE7F3;color-scheme:light}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--plum:#CDB9EA;--plum-2:#DCCCF2;--plum-soft:#352A45;--sage:#A7C59A;--sage-soft:#26331F;--amber:#E6B566;--amber-soft:#3A2E17;--red:#E8897C;--red-soft:#3D2220;--blue:#9DB4E8;--blue-soft:#1E2A40;--bg:#17131D;--card:#221C2B;--ink:#F1ECF7;--muted:#B2A8C2;--line:#382F45;--empty:#2C2536;color-scheme:dark}}
+*{box-sizing:border-box}html,body{margin:0}
+body{font-family:"Nunito",system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink);font-size:16px;line-height:1.55;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+button,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--plum-2);outline-offset:2px}
+h1,h2,h3,.btn,.brand{font-family:"Poppins","Nunito",system-ui,sans-serif}
+header{display:flex;align-items:center;gap:12px;padding:12px 20px;background:var(--card);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.brand{font-weight:600;font-size:22px;color:var(--plum);text-decoration:none}
+header .who{margin-left:auto;display:flex;gap:10px;align-items:center;font-size:14px;color:var(--muted);flex-wrap:wrap}
+main{max-width:1200px;margin:0 auto;padding:24px 20px 48px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px 24px;margin-bottom:18px}
+.card h2{margin:0 0 8px;font-size:20px;color:var(--plum);font-weight:600}
+.btn{border:0;background:var(--plum);color:#fff;border-radius:999px;padding:10px 20px;font-weight:600;cursor:pointer;text-decoration:none;display:inline-block}
+.btn.ghost{background:var(--bg);color:var(--plum);border:1px solid var(--line)}
+.btn.small{padding:6px 12px;font-size:13px}
+.note{color:var(--muted);font-size:14px}
+.msg{border-radius:12px;padding:10px 14px;margin-top:12px;font-weight:600;font-size:14px;background:var(--red-soft);color:var(--red)}
+.ptitle{margin:0 0 4px;font-weight:600;font-size:26px}
+.phead{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+select{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 10px}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:18px}
+.metric{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 16px}
+.metric span{display:block;font-size:13px;color:var(--muted);font-weight:700}
+.metric b{display:block;font-size:26px;color:var(--plum);font-family:Poppins,Nunito,sans-serif;font-weight:600;line-height:1.3}
+.tablewrap{overflow-x:auto}
+table.grid{border-collapse:separate;border-spacing:8px;min-width:100%}
+table.grid th{font-size:13px;color:var(--muted);text-align:left;font-weight:700;padding:4px}
+.cell{width:100%;min-width:150px;text-align:left;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:10px 12px;cursor:pointer;display:block}
+.cell:hover{border-color:var(--plum-2)}
+.cell b{font-size:20px;font-family:Poppins,Nunito,sans-serif;font-weight:600;color:var(--plum)}
+.cell small{display:block;color:var(--muted);font-size:12.5px}
+.cell.none{cursor:default;color:var(--muted);background:var(--bg)}
+.cell.on{outline:3px solid var(--plum-2)}
+.bar{display:flex;height:8px;border-radius:99px;overflow:hidden;background:var(--empty);margin:6px 0 4px}
+.bar i{display:block;height:100%}
+.bar .a{background:var(--sage)}.bar .t{background:var(--amber)}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin-top:8px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:5px 12px;font-size:13px;font-weight:700;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--plum);color:#fff;border-color:var(--plum)}
+h3.strand{font-size:16px;font-weight:600;margin:18px 0 6px;color:var(--ink)}
+.obj{display:grid;grid-template-columns:150px 1fr auto;gap:12px;align-items:start;padding:10px 0;border-bottom:1px solid var(--line)}
+.obj:last-child{border-bottom:0}
+.st{font-size:12.5px;font-weight:800;padding:3px 10px;border-radius:999px;justify-self:start}
+.st.n{background:var(--empty);color:var(--muted)}.st.p{background:var(--amber-soft);color:var(--amber)}.st.t{background:var(--blue-soft);color:var(--blue)}.st.a{background:var(--sage-soft);color:var(--sage)}
+.obj small{display:block;color:var(--muted);font-size:12.5px}
+.sec{text-align:right;font-size:13px;color:var(--muted);white-space:nowrap}
+.sec b{display:block;font-size:16px;color:var(--ink)}
+@media (max-width:640px){.obj{grid-template-columns:1fr}.sec{text-align:left}}
+
+:root{--plum:#462D5B;--plum-2:#6A4B85;--plum-soft:#EDE6F5;--sage:#5E8455;--sage-soft:#E6EFE2;--amber:#A86C12;--amber-soft:#FBF0DC;--red:#B4473A;--red-soft:#F8E4E1;--blue:#4E6FB8;--blue-soft:#E4EBF8;--bg:#F7F4FB;--card:#FFFFFF;--ink:#2E2140;--muted:#6F6680;--line:#E4DDEE;--empty:#ECE7F3;color-scheme:light}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--plum:#CDB9EA;--plum-2:#DCCCF2;--plum-soft:#352A45;--sage:#A7C59A;--sage-soft:#26331F;--amber:#E6B566;--amber-soft:#3A2E17;--red:#E8897C;--red-soft:#3D2220;--blue:#9DB4E8;--blue-soft:#1E2A40;--bg:#17131D;--card:#221C2B;--ink:#F1ECF7;--muted:#B2A8C2;--line:#382F45;--empty:#2C2536;color-scheme:dark}}
+*{box-sizing:border-box}html,body{margin:0}
+body{font-family:"Nunito",system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink);font-size:16px;line-height:1.55;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+button,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--plum-2);outline-offset:2px}
+h1,h2,h3,.btn,.brand{font-family:"Poppins","Nunito",system-ui,sans-serif}
+header{display:flex;align-items:center;gap:12px;padding:12px 20px;background:var(--card);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.brand{font-weight:600;font-size:22px;color:var(--plum);text-decoration:none}
+header .who{margin-left:auto;display:flex;gap:10px;align-items:center;font-size:14px;color:var(--muted);flex-wrap:wrap}
+main{max-width:1200px;margin:0 auto;padding:24px 20px 48px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px 24px;margin-bottom:18px}
+.card h2{margin:0 0 8px;font-size:20px;color:var(--plum);font-weight:600}
+.btn{border:0;background:var(--plum);color:#fff;border-radius:999px;padding:10px 20px;font-weight:600;cursor:pointer;text-decoration:none;display:inline-block}
+.btn.ghost{background:var(--bg);color:var(--plum);border:1px solid var(--line)}
+.btn.small{padding:6px 12px;font-size:13px}
+.note{color:var(--muted);font-size:14px}
+.msg{border-radius:12px;padding:10px 14px;margin-top:12px;font-weight:600;font-size:14px;background:var(--red-soft);color:var(--red)}
+.ptitle{margin:0 0 4px;font-weight:600;font-size:26px}
+.phead{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+select{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 10px}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:18px}
+.metric{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 16px}
+.metric span{display:block;font-size:13px;color:var(--muted);font-weight:700}
+.metric b{display:block;font-size:26px;color:var(--plum);font-family:Poppins,Nunito,sans-serif;font-weight:600;line-height:1.3}
+.tablewrap{overflow-x:auto}
+table.grid{border-collapse:separate;border-spacing:8px;min-width:100%}
+table.grid th{font-size:13px;color:var(--muted);text-align:left;font-weight:700;padding:4px}
+.cell{width:100%;min-width:150px;text-align:left;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:10px 12px;cursor:pointer;display:block}
+.cell:hover{border-color:var(--plum-2)}
+.cell b{font-size:20px;font-family:Poppins,Nunito,sans-serif;font-weight:600;color:var(--plum)}
+.cell small{display:block;color:var(--muted);font-size:12.5px}
+.cell.none{cursor:default;color:var(--muted);background:var(--bg)}
+.cell.on{outline:3px solid var(--plum-2)}
+.bar{display:flex;height:8px;border-radius:99px;overflow:hidden;background:var(--empty);margin:6px 0 4px}
+.bar i{display:block;height:100%}
+.bar .a{background:var(--sage)}.bar .t{background:var(--amber)}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin-top:8px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:5px 12px;font-size:13px;font-weight:700;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--plum);color:#fff;border-color:var(--plum)}
+h3.strand{font-size:16px;font-weight:600;margin:18px 0 6px;color:var(--ink)}
+.obj{display:grid;grid-template-columns:150px 1fr auto;gap:12px;align-items:start;padding:10px 0;border-bottom:1px solid var(--line)}
+.obj:last-child{border-bottom:0}
+.st{font-size:12.5px;font-weight:800;padding:3px 10px;border-radius:999px;justify-self:start}
+.st.n{background:var(--empty);color:var(--muted)}.st.p{background:var(--amber-soft);color:var(--amber)}.st.t{background:var(--blue-soft);color:var(--blue)}.st.a{background:var(--sage-soft);color:var(--sage)}
+.obj small{display:block;color:var(--muted);font-size:12.5px}
+.sec{text-align:right;font-size:13px;color:var(--muted);white-space:nowrap}
+.sec b{display:block;font-size:16px;color:var(--ink)}
+@media (max-width:640px){.obj{grid-template-columns:1fr}.sec{text-align:left}}
+
+.set{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.set .card{margin:0}
+.set a.btn{margin-top:8px}
+.code{font:inherit;font-size:22px;font-weight:800;letter-spacing:.18em;border:2px dashed var(--line);border-radius:12px;padding:8px 16px;background:var(--card);cursor:pointer}
+.mods{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.mods span{font-size:13px;font-weight:700;border-radius:99px;padding:4px 10px;background:var(--plum-soft);color:var(--plum)}
+.mods span.off{background:var(--empty);color:var(--muted)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--card);padding:10px 18px;border-radius:999px;font-weight:700;opacity:0;transition:.2s;pointer-events:none;z-index:50}.toast.on{opacity:1}
+
+.nl-hero{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.nl-hero svg{flex:none}
+.nl-code{font-family:"Poppins",monospace;font-weight:700;letter-spacing:.14em;font-size:17px;background:var(--blue-soft);color:var(--blue);border-radius:10px;padding:3px 10px;display:inline-block}
+.nl-cls{margin-bottom:16px}
+.nl-cls table{width:100%;border-collapse:collapse}
+.nl-cls td,.nl-cls th{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;font-size:15px}
+.nl-cls th{font-size:13px;color:var(--muted)}
+.nl-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+#cards{display:none}
+.nl-set{display:flex;gap:18px;flex-wrap:wrap;background:var(--bg);border-radius:12px;padding:10px 14px;margin:8px 0 12px}
+.nl-set label{display:flex;gap:8px;align-items:center;font-weight:700;font-size:14.5px;cursor:pointer}
+.nl-set input{width:18px;height:18px;accent-color:var(--plum)}
+.nl-acts{display:flex;gap:6px;flex-wrap:wrap}
+.nl-cls td:last-child{text-align:right;white-space:nowrap}
+@media print{
+  header,.hubside,.hubtoggle,#app,.toast{display:none!important}
+  body{background:#fff}
+  #cards{display:grid;grid-template-columns:repeat(2,1fr);gap:10mm;padding:8mm}
+  .kcard{border:2px dashed #7BB3E6;border-radius:6mm;padding:6mm;break-inside:avoid;color:#33405A;font-family:Nunito,sans-serif}
+  .kcard .t{font-family:Poppins,sans-serif;font-weight:700;font-size:16pt}
+  .kcard .n{font-size:15pt;font-weight:800;margin:3mm 0 1mm}
+  .kcard .c{font-family:Poppins,monospace;font-size:24pt;font-weight:700;letter-spacing:.2em;color:#33405A;background:#FDF3DC;border-radius:3mm;padding:2mm 4mm;display:inline-block;margin:2mm 0}
+  .kcard small{display:block;font-size:10pt;color:#66708A}
+}
+</style><style>
+  .pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
+  .pcard h2{margin:0 0 4px;font-size:20px}
+  .stats{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+  .stat{background:var(--plum-soft);color:var(--plum);border-radius:12px;padding:8px 12px;font-weight:700;font-size:14px}
+  .stat b{font-size:20px;display:block}
+  .stat.ok{background:var(--sage-soft);color:var(--sage)} .stat.warn{background:var(--amber-soft);color:var(--amber)}
+  details.list{margin-top:8px} details.list summary{cursor:pointer;font-weight:700}
+  details.list ul{margin:6px 0 0;padding-left:20px;font-size:14px}
+  .ok-msg{background:var(--sage-soft);color:var(--sage)}
+</style>
+</head>
+<body>
+<header><a class="brand" href="./" id="brand">Nestopia</a><div class="who" id="who"></div></header>
+<main id="app"><p class="note">Loading…</p></main>
+<div class="toast" id="toast" role="status"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="hub.js?v=22"></script>
+<script>
+/* ThinkNest platforms: Nestopia is where children are added. "Sync now" sends each child
+   (student number, first name, last name, class, grade) to Maths Quest, Science Quest and Nestory.
+   Children already on a platform are matched (by student number, or by name, grade and class), so progress is kept. */
+const PLATFORM = "Nestopia";
+const SUPABASE_URL = "https://gvhzbxpgebgjnegdiijp.supabase.co";
+const SUPABASE_KEY = "sb_publishable_aEQ4MVt00kNu8PaVtrNnqQ_9guhxPYM";
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const app = document.getElementById("app"), who = document.getElementById("who");
+const esc = t => String(t ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const toast = m => { const t = document.getElementById("toast"); t.textContent = m; t.style.opacity = 1; setTimeout(() => { t.style.opacity = 0; }, 2600); };
+const QAPI = { url: "https://xpbkdnkfufkahaszfycd.supabase.co", key: "sb_publishable_QIAV_9tLUBbDCu7FHqaTEw_zYQ0teEG" };
+const NAPI = { url: "https://zmncqutjtgwxlvrdgwiq.supabase.co", key: "sb_publishable_blNQT3mGUzNadaRARkRpew_dq-tmD4J" };
+const PLATS = {
+  maths_quest:   { ic: "🧮", name: "Maths Quest",   fn: "nest_mq_sync", api: QAPI, open: "https://school-mathquest.com/teacher.html", grades: "KG2 to Grade 5" },
+  science_quest: { ic: "🔬", name: "Science Quest", fn: "nest_sq_sync", api: QAPI, open: "https://science.thinknest.education/teacher.html", grades: "KG2 to Grade 5" },
+  nestory:       { ic: "📚", name: "Nestory",       fn: "nest_ns_sync", api: NAPI, open: "https://nestory.thinknest.education/app.html", grades: "Pre-K to Grade 5" }
+};
+/* grade name → level: Pre-K -2, KG1 -1, KG2 0, Grade 1 … Grade 5 (Year N = Grade N-1) */
+function levelOf(name){
+  const s = String(name || "").toLowerCase().replace(/[\s\-_.]/g, ""); let m;
+  if (/^(prek|prekg|fs1|nursery|pk)$/.test(s)) return -2;
+  if (/^(kg1|fs2)$/.test(s)) return -1;
+  if (/^(kg2|kg|reception)$/.test(s)) return 0;
+  if ((m = s.match(/^(grade|gr|g)(\d+)$/))) return +m[2];
+  if ((m = s.match(/^(year|yr|y)(\d+)$/))) return +m[2] - 1;
+  return null;
+}
+let S, P, KIDS = [], NONUM = [], NOGRADE = [], LINKS = {}, RES = {};
+
+(async () => {
+  const { data: { session } } = await sb.auth.getSession(); if (!session) { location.href = "./"; return; }
+  const { data: p } = await sb.from("profiles").select("*").eq("id", session.user.id).single();
+  if (!p || !p.school_id) { location.href = "./"; return; }
+  P = p; who.innerHTML = `<span>${esc(p.full_name || p.email)}</span><a class="btn ghost small" href="./">← ${PLATFORM}</a>`;
+  const { data: s } = await sb.from("schools").select("*").eq("id", p.school_id).single(); S = s;
+  hubInit("platforms");
+  if (!["school_lead", "coordinator", "admin"].includes(p.role)) { app.innerHTML = `<div class="card"><h2>ThinkNest platforms</h2><p class="note">Only school leaders can sync children to the platforms.</p></div>`; return; }
+  try { await load(); } catch (e) { app.innerHTML = `<div class="card"><div class="msg">This page couldn’t load: ${esc(e.message || e)}</div></div>`; return; }
+  draw();
+})();
+
+async function fetchAll(q){ const out = []; for (let f = 0; ; f += 1000) { const { data, error } = await q().range(f, f + 999); if (error) throw error; out.push(...data); if (data.length < 1000) break; } return out; }
+
+async function load(){
+  const set = await sb.from("school_setups").select("year,config").eq("school_id", S.id).order("updated_at", { ascending: false }).limit(1);
+  const year = set.data && set.data[0] ? set.data[0].year : null, grades = (set.data && set.data[0] && set.data[0].config.grades) || [];
+  let cq = sb.from("classes").select("id,name,grade_id").eq("school_id", S.id); if (year) cq = cq.eq("year", year);
+  const classes = (await cq).data || [];
+  const studs = await fetchAll(() => sb.from("students").select("id,full_name,first_name,last_name,student_number,class_id").eq("school_id", S.id).eq("archived", false).order("full_name"));
+  const ct = (await sb.from("class_teachers").select("class_id,teacher_id").in("class_id", classes.map(c => c.id))).data || [];
+  const tids = [...new Set(ct.map(x => x.teacher_id))];
+  const profs = tids.length ? ((await sb.from("profiles").select("id,email").in("id", tids)).data || []) : [];
+  const mail = Object.fromEntries(profs.map(x => [x.id, (x.email || "").toLowerCase()]));
+  const byClass = {}; ct.forEach(x => { if (mail[x.teacher_id]) (byClass[x.class_id] = byClass[x.class_id] || new Set()).add(mail[x.teacher_id]); });
+  const gName = id => (grades.find(g => g.id === id) || {}).name || "";
+  KIDS = []; NONUM = []; NOGRADE = [];
+  studs.forEach(st => {
+    const c = classes.find(x => String(x.id) === String(st.class_id)); if (!c) return;
+    const parts = String(st.full_name || "").trim().split(/\s+/);
+    const first = (st.first_name || parts[0] || "").trim(), last = (st.first_name ? st.last_name : parts.slice(1).join(" ")) || "";
+    const lv = levelOf(gName(c.grade_id));
+    if (!String(st.student_number || "").trim()) { NONUM.push(`${st.full_name} (${c.name})`); return; }
+    if (lv === null) { NOGRADE.push(`${st.full_name} (${c.name}, ${gName(c.grade_id) || "no grade"})`); return; }
+    KIDS.push({ ref: String(st.student_number).trim(), first, last, cls: c.name, level: lv, teachers: [...(byClass[c.id] || [])] });
+  });
+  const pl = (await sb.from("platform_links").select("platform,token,enabled").eq("school_id", String(S.id))).data || [];
+  LINKS = {}; pl.forEach(x => { if (x.enabled && x.token && PLATS[x.platform]) LINKS[x.platform] = x.token; });
+}
+
+const li = a => `<ul>${a.map(x => `<li>${esc(typeof x === "string" ? x : x.name + (x.why ? " · " + x.why : ""))}</li>`).join("")}</ul>`;
+const listBox = (title, a, open) => a && a.length ? `<details class="list" ${open ? "open" : ""}><summary>${title} (${a.length})</summary>${li(a)}</details>` : "";
+
+function resultHTML(id){
+  const r = RES[id]; if (!r) return `<p class="note">Not synced yet in this visit.</p>`;
+  if (r.busy) return `<p class="note">Syncing…</p>`;
+  if (r.fail) return `<div class="msg">${esc(r.fail)}</div>`;
+  const skippedN = (r.skipped || []).length;
+  return `<div class="stats"><div class="stat ok"><b>${r.added}</b>added</div><div class="stat ok"><b>${r.linked}</b>matched</div><div class="stat"><b>${r.updated}</b>updated</div><div class="stat"><b>${r.classes}</b>new classes</div>${(r.check || []).length ? `<div class="stat warn"><b>${r.check.length}</b>to check</div>` : ""}</div>
+    ${listBox("⚠️ Need checking", r.check, true)}
+    ${listBox(`On ${PLATS[id].name} but not linked to Nestopia`, r.extra)}
+    ${listBox("Linked, but no longer in Nestopia", r.left)}
+    ${skippedN ? `<p class="note">${skippedN} child${skippedN === 1 ? "" : "ren"} not sent: ${PLATS[id].name} is for ${PLATS[id].grades}.</p>` : ""}
+    <p class="note">New children get their sign-in code in ${PLATS[id].name}. <a href="${PLATS[id].open}" target="_blank" rel="noopener">Open ${PLATS[id].name} ↗</a></p>`;
+}
+
+function draw(){
+  const ids = Object.keys(PLATS), linked = ids.filter(id => LINKS[id]);
+  app.innerHTML = `<div class="phead"><div><h1 class="ptitle">ThinkNest platforms</h1>
+      <p class="note" style="margin:0">Add children in Nestopia. <b>Sync now</b> sends each child’s student number, first name, last name, class and grade to the platforms your school uses.</p></div>
+      ${linked.length ? `<button class="btn" id="syncAll">🔄 Sync all platforms</button>` : ""}</div>
+    <section class="card"><h2>Children ready to sync</h2>
+      <div class="stats"><div class="stat ok"><b>${KIDS.length}</b>ready</div>${NONUM.length ? `<div class="stat warn"><b>${NONUM.length}</b>no student number</div>` : ""}${NOGRADE.length ? `<div class="stat warn"><b>${NOGRADE.length}</b>grade not recognised</div>` : ""}</div>
+      ${listBox("⚠️ Missing a student number (add it in Students, then sync again)", NONUM, NONUM.length <= 15)}
+      ${listBox("⚠️ Grade not recognised (grades should be called Pre-K, KG1, KG2 or Grade 1 to Grade 5)", NOGRADE)}
+      <p class="note" style="margin-bottom:0">Children who are already on a platform are matched by their student number, or by first name, grade and class, so their codes and progress are kept. Nothing is ever deleted by a sync.</p></section>
+    <div class="pgrid">${ids.map(id => `<section class="card pcard"><h2>${PLATS[id].ic} ${PLATS[id].name}</h2>
+      ${LINKS[id] ? `<p class="note" style="margin:0">Linked to your school · ${PLATS[id].grades}</p><div id="res-${id}">${resultHTML(id)}</div>
+        <button class="btn" data-sync="${id}" ${RES[id] && RES[id].busy ? "disabled" : ""}>Sync now</button>`
+      : `<p class="note">Not linked to your school. Email hello@thinknest.education to add ${PLATS[id].name} to your nest.</p>`}</section>`).join("")}</div>`;
+  app.querySelectorAll("[data-sync]").forEach(b => b.onclick = () => syncOne(b.dataset.sync));
+  const all = document.getElementById("syncAll"); if (all) all.onclick = async () => { all.disabled = true; for (const id of linked) await syncOne(id); all.disabled = false; toast("All platforms synced ✓"); };
+}
+
+async function syncOne(id){
+  const Pl = PLATS[id]; RES[id] = { busy: true }; draw();
+  try {
+    const r = await fetch(`${Pl.api.url}/rest/v1/rpc/${Pl.fn}`, { method: "POST", headers: { apikey: Pl.api.key, Authorization: "Bearer " + Pl.api.key, "Content-Type": "application/json" },
+      body: JSON.stringify({ p_token: LINKS[id], p_kids: KIDS }) });
+    const j = await r.json().catch(() => null);
+    if (!r.ok) throw new Error((j && j.message) || `${Pl.name} couldn’t be reached.`);
+    if (j && j.error) throw new Error(j.error === "key" ? `The link to ${Pl.name} needs setting up again.` : j.error === "noteacher" ? `${Pl.name} has no teacher account for your school yet. Add one teacher there first.` : `${Pl.name} said: ${j.error}`);
+    RES[id] = j; toast(`${Pl.name} synced ✓`);
+  } catch (e) { RES[id] = { fail: e.message || String(e) }; }
+  draw();
+}
+</script>
+</body>
+</html>

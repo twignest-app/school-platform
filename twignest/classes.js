@@ -20,7 +20,7 @@
     const wb = XLSX.read(await file.arrayBuffer()), ws = wb.Sheets[wb.SheetNames[0]];
     const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" });
     const hi = rows.findIndex(r => r.some(c => /name/i.test(String(c))));
-    if (hi < 0) throw new Error("I couldn’t find a heading row with a “Name” column. Use the template, or add a heading row: Name, Class, Grade, Groups.");
+    if (hi < 0) throw new Error("I couldn’t find a heading row with a “Name” column. Use the template, or add a heading row: First name, Last name, Student ID, Class, Grade, Groups.");
     const head = rows[hi].map(h => String(h).trim().toLowerCase()), find = re => head.findIndex(h => re.test(h));
     let nameI = find(/^(full ?name|student ?name|name)$/), firstI = find(/^first ?name$/), lastI = find(/^(last ?name|surname|family ?name)$/);
     if (nameI < 0 && firstI < 0) nameI = find(/name/);
@@ -30,6 +30,8 @@
     const out = [];
     rows.slice(hi + 1).forEach((r, i) => {
       const name = (nameI >= 0 ? String(r[nameI]) : [r[firstI], lastI >= 0 ? r[lastI] : ""].join(" ")).replace(/\s+/g, " ").trim();
+      const first = firstI >= 0 ? String(r[firstI] ?? "").replace(/\s+/g, " ").trim() : "", last = lastI >= 0 ? String(r[lastI] ?? "").replace(/\s+/g, " ").trim() : "";
+      const sn = idI >= 0 ? String(r[idI] ?? "").trim() || null : null;
       const cls = String(r[classI] ?? "").trim();
       if (!name && !cls) return;
       let groups = groupsI >= 0 ? String(r[groupsI]).split(/[,;\/]/).map(x => x.trim()).filter(Boolean) : [];
@@ -39,8 +41,8 @@
       const existing = classes.find(c => c.name.toLowerCase() === cls.toLowerCase());
       const grade = existing ? (setup.config.grades || []).find(g => g.id === existing.grade_id) : (gradeI >= 0 ? matchGrade(r[gradeI]) : null);
       let problem = "";
-      if (!name) problem = "No name"; else if (!cls) problem = "No class"; else if (!grade) problem = gradeI >= 0 && String(r[gradeI]).trim() ? `Grade “${r[gradeI]}” isn’t in your setup` : "No grade for a new class";
-      out.push({ row: hi + i + 2, name, sn: idI >= 0 ? String(r[idI] ?? "").trim() || null : null, ar: arI >= 0 ? String(r[arI] ?? "").trim() || null : null, cls, grade, groups: known, unknown, existing, problem });
+      if (!name) problem = "No name"; else if (!sn) problem = "No student number"; else if (!cls) problem = "No class"; else if (!grade) problem = gradeI >= 0 && String(r[gradeI]).trim() ? `Grade “${r[gradeI]}” isn’t in your setup` : "No grade for a new class";
+      out.push({ row: hi + i + 2, name, first, last, sn, ar: arI >= 0 ? String(r[arI] ?? "").trim() || null : null, cls, grade, groups: known, unknown, existing, problem });
     });
     const ok = out.filter(x => !x.problem), seen = new Set();
     ok.forEach(x => { const k = x.cls.toLowerCase() + "|" + x.name.toLowerCase(); x.dupe = seen.has(k); seen.add(k);
@@ -139,7 +141,7 @@
   function studentEditor(c) {
     const list = students.filter(s => s.class_id === c.id), groups = setup.config.groups || [];
     return `<div><label for="st-${c.id}">One student per line: full name, Arabic name, student ID, then any groups, separated by commas</label>
-      <p class="note">The Arabic name and student ID are optional. Groups you can use: ${groups.map(esc).join(", ") || "none set up"}. For example: Layla Hassan, ليلى حسن, 20145, EAL</p>
+      <p class="note">The student ID is needed for every student: it links them to Nestlings, Maths Quest, Science Quest and Nestory. The Arabic name is optional. Groups you can use: ${groups.map(esc).join(", ") || "none set up"}. For example: Layla Hassan, ليلى حسن, 20145, EAL</p>
       <textarea id="st-${c.id}" style="min-height:220px">${esc(list.map(s => [s.full_name, s.arabic_name, s.student_number, ...(s.groups || [])].filter(Boolean).join(", ")).join("\n"))}</textarea>
       <div class="row" style="margin-top:8px"><button class="btn" data-cact="save-students" data-id="${c.id}">Save students</button><span id="stMsg-${c.id}" class="note"></span></div>
       <p class="note">Removing a name archives that student. Their data is kept, not deleted.</p></div>`;
@@ -164,8 +166,8 @@
     if (a === "template") {
       await loadXLSX();
       const g = (setup.config.grades || []), ex = g.find(x => /2/.test(x.name)) || g[0] || { name: "Grade 2" }, grp = setup.config.groups || [];
-      const ws = XLSX.utils.aoa_to_sheet([["Name", "Arabic name", "Student ID", "Class", "Grade", "Groups"], ["Layla Hassan", "ليلى حسن", "20145", "2A", ex.name, grp[2] || "EAL"], ["Omar Khalid", "عمر خالد", "20146", "2A", ex.name, ""], ["Yusuf Rahman", "يوسف رحمن", "20147", "2A", ex.name, [grp[0], grp[3]].filter(Boolean).join(", ")]]);
-      ws["!cols"] = [{ wch: 28 }, { wch: 24 }, { wch: 12 }, { wch: 10 }, { wch: 12 }, { wch: 24 }];
+      const ws = XLSX.utils.aoa_to_sheet([["First name", "Last name", "Arabic name", "Student ID", "Class", "Grade", "Groups"], ["Layla", "Hassan", "ليلى حسن", "20145", "2A", ex.name, grp[2] || "EAL"], ["Omar", "Khalid", "عمر خالد", "20146", "2A", ex.name, ""], ["Yusuf", "Rahman", "يوسف رحمن", "20147", "2A", ex.name, [grp[0], grp[3]].filter(Boolean).join(", ")]]);
+      ws["!cols"] = [{ wch: 16 }, { wch: 18 }, { wch: 24 }, { wch: 12 }, { wch: 10 }, { wch: 12 }, { wch: 24 }];
       const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Students"); XLSX.writeFile(wb, "TwigNest student list template.xlsx"); return;
     }
     if (a === "cancel-import") { preview = null; return render(); }
@@ -174,9 +176,9 @@
       if (p.newClasses.length) { const { error } = await sb.from("classes").insert(p.newClasses.map(c => ({ school_id: ctx.school.id, year: setup.year, grade_id: c.grade.id, name: c.name }))); if (error) { msg.textContent = error.message; return; } }
       await load();
       const ok = p.rows.filter(x => !x.problem && !x.dupe), cid = n => classes.find(c => c.name.toLowerCase() === n.toLowerCase()).id;
-      const ins = ok.filter(x => !x.match).map(x => ({ school_id: ctx.school.id, class_id: cid(x.cls), full_name: x.name, groups: x.groups, student_number: x.sn, arabic_name: x.ar }));
+      const ins = ok.filter(x => !x.match).map(x => ({ school_id: ctx.school.id, class_id: cid(x.cls), full_name: x.name, first_name: x.first || null, last_name: x.first ? (x.last || null) : null, groups: x.groups, student_number: x.sn, arabic_name: x.ar }));
       for (let i = 0; i < ins.length; i += 400) { const { error } = await sb.from("students").insert(ins.slice(i, i + 400)); if (error) { msg.textContent = error.message; return; } msg.textContent = `Importing… ${Math.min(i + 400, ins.length)} of ${ins.length}`; }
-      for (const x of ok.filter(x => x.match)) { const ch = { groups: x.groups, class_id: cid(x.cls) }; if (x.sn) ch.student_number = x.sn; if (x.ar) ch.arabic_name = x.ar; { const { error: saveErr } = await sb.from("students").update(ch).eq("id", x.match.id); if (saveErr) return alert("This wasn’t saved: " + saveErr.message); } }
+      for (const x of ok.filter(x => x.match)) { const ch = { groups: x.groups, class_id: cid(x.cls) }; if (x.sn) ch.student_number = x.sn; if (x.first) { ch.first_name = x.first; ch.last_name = x.last || null; } if (x.ar) ch.arabic_name = x.ar; { const { error: saveErr } = await sb.from("students").update(ch).eq("id", x.match.id); if (saveErr) return alert("This wasn’t saved: " + saveErr.message); } }
       preview = null; await load(); render();
       ctx.el.insertAdjacentHTML("afterbegin", `<div class="msg ok" style="margin-bottom:12px">Imported ${ins.length} student${ins.length === 1 ? "" : "s"}.</div>`); return;
     }
@@ -193,6 +195,8 @@
         const gs = p.filter(x => groups.some(g => norm(g) === norm(x))).map(x => groups.find(g => norm(g) === norm(x)));
         const isAr = x => /[\u0600-\u06ff]/.test(x), all = p.filter(x => !groups.some(g => norm(g) === norm(x))), ar = all.find(isAr), rest = all.filter(x => !isAr(x)), idf = rest.find(x => /\d/.test(x)), nm = rest.find(x => x !== idf) || ar || "";
         return { full_name: nm, arabic_name: ar || null, student_number: idf && idf !== nm ? idf : null, groups: gs, unknown: rest.filter(x => x !== nm && x !== idf) }; }).filter(r => r.full_name);
+      const noNum = rows.filter(r => !r.student_number);
+      if (noNum.length) { msg.textContent = `Every student needs a student ID. Missing for: ${noNum.map(r => r.full_name).join(", ")}`; return; }
       const unknown = [...new Set(rows.flatMap(r => r.unknown))];
       if (unknown.length && !confirm(`These groups aren’t in your setup and will be ignored: ${unknown.join(", ")}. Continue?`)) return;
       const current = students.filter(s => s.class_id === id), keep = new Set();
