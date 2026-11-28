@@ -106,6 +106,10 @@
   .ibody a{word-break:break-all}
   .ipics{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
   .ipics img{height:150px;max-width:100%;object-fit:cover;border-radius:14px;border:2px solid var(--line)}
+  .mqpick{border:3px dashed var(--line);border-radius:18px;padding:12px 14px;margin:12px 0}
+  .mqon{display:flex;gap:8px;align-items:center;font-weight:700;flex-wrap:wrap}
+  .mqkinds{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+  .mqcard{background:var(--sky-soft);border-radius:16px;padding:10px 14px;margin-top:10px;font-weight:700}
   .iatt{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
   .att{display:inline-flex;align-items:center;gap:6px;font-weight:800;font-size:14.5px;text-decoration:none;background:var(--cloud);border:2px solid var(--line);border-radius:14px;padding:7px 12px;color:var(--navy)}
   .att:hover{border-color:var(--sky)}
@@ -244,6 +248,23 @@
 const SUPA = "https://gvhzbxpgebgjnegdiijp.supabase.co";
 const sb = window.supabase ? window.supabase.createClient(SUPA, "sb_publishable_aEQ4MVt00kNu8PaVtrNnqQ_9guhxPYM") : null;
 const $ = id => document.getElementById(id);
+
+/* ---------- ThinkNest platforms: Maths Quest homework (Whole Nest schools) ---------- */
+const MQ = { url: "https://xpbkdnkfufkahaszfycd.supabase.co", key: "sb_publishable_QIAV_9tLUBbDCu7FHqaTEw_zYQ0teEG", site: "https://school-mathquest.com" };
+const MQLAND = { NI: "🏝️", TT: "🏘️", FF: "💧", MM: "🛒", SF: "🌳", DD: "🏜️" };
+const MQKIND = { learn: "📖 Learn", practise: "✏️ Practise", listen: "🎧 Listen", play: "⏱️ Play", think: "🤔 Think", use: "🌍 Use" };
+let STUDNO = {}, MQSEL = null, MQLINKP = null;
+async function mqCall(fn, args){
+  const r = await fetch(`${MQ.url}/rest/v1/rpc/${fn}`, { method: "POST", headers: { apikey: MQ.key, Authorization: "Bearer " + MQ.key, "Content-Type": "application/json" }, body: JSON.stringify(args) });
+  const j = await r.json().catch(() => null); if (!r.ok) throw new Error((j && j.message) || "Maths Quest couldn’t be reached."); return j;
+}
+const MQC = {}; const mqContent = g => MQC[g] || (MQC[g] = fetch(`${MQ.site}/content/grade${g}.json`).then(r => { if (!r.ok) throw new Error("no content"); return r.json(); }));
+const mqLink = () => MQLINKP || (MQLINKP = (async () => {
+  if (!ME || !ME.school_id || !sb) return null;
+  const { data } = await sb.from("platform_links").select("token,enabled").eq("school_id", String(ME.school_id)).eq("platform", "maths_quest");
+  const l = (data || []).find(x => x.enabled && x.token); return l ? l.token : null; })());
+const classRefs = () => Object.values(STUDNO).filter(Boolean);
+const normRef = x => String(x ?? "").trim().replace(/^0+(?=\d)/, "").toLowerCase();
 const esc = t => String(t ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const clean = v => v.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
 const TK = "nestlings_token";
@@ -313,9 +334,14 @@ const linkify = t => esc(t).replace(/(https?:\/\/[^\s<]+)/g, u => `<a href="${u}
 const isImg = f => /^image\//.test(f.type || "") || /\.(png|jpe?g|gif|webp)$/i.test(f.name || "");
 const fileIcon = f => /pdf/i.test(f.type || f.name) ? "📄" : /sheet|excel|xlsx?$/i.test(f.type || f.name) ? "📊" : /presentation|pptx?$/i.test(f.type || f.name) ? "📽️"
   : /word|docx?$/i.test(f.type || f.name) ? "📃" : /audio/i.test(f.type || "") ? "🎧" : /video/i.test(f.type || "") ? "🎬" : "📎";
+function mqBlock(it){
+  const p = it.platform; if (!p || p.p !== "maths_quest") return "";
+  return `<div class="mqcard"><div>🧮 Maths Quest · ${MQLAND[p.land] || ""} ${esc(p.land_name || "")} · ${esc(p.topic || "")}</div>
+    ${KID && !ME ? `<button class="go small" type="button" data-mqgo="${esc(it.id)}">🧮 Open Maths Quest</button>` : `<div data-mqst="${esc(p.task || "")}"></div>`}</div>`;
+}
 function itemBody(it){
   const files = it.files || [], links = it.links || [];
-  return `${it.body ? `<p class="ibody">${linkify(it.body)}</p>` : ""}
+  return `${mqBlock(it)}${it.body ? `<p class="ibody">${linkify(it.body)}</p>` : ""}
     ${files.filter(isImg).length ? `<div class="ipics">${files.filter(isImg).map(f => `<a ${sp(f.path, "nestlings", "href")} target="_blank" rel="noopener"><img ${sp(f.path, "nestlings", "src")} alt="${esc(f.name)}" loading="lazy"></a>`).join("")}</div>` : ""}
     ${files.filter(f => !isImg(f)).length || links.length ? `<div class="iatt">
       ${files.filter(f => !isImg(f)).map(f => `<a class="att" ${sp(f.path, "nestlings", "href")} target="_blank" rel="noopener">${fileIcon(f)} ${esc(f.name)}</a>`).join("")}
@@ -652,12 +678,12 @@ async function loadClass(){
     sb.from("nestling_posts").select("*").eq("class_id", cid).order("created_at", { ascending: false }),
     sb.from("nestling_dms").select("*").eq("class_id", cid).order("created_at", { ascending: true }),
     sb.from("nestling_class_settings").select("approve_posts,student_messages").eq("class_id", cid),
-    sb.from("students").select("id,full_name").eq("class_id", CUR.id).eq("archived", false).order("full_name")]);
+    sb.from("students").select("id,full_name,student_number").eq("class_id", CUR.id).eq("archived", false).order("full_name")]);
   if (it.error) { toast("Couldn’t load this class: " + it.error.message); ITEMS = []; } else ITEMS = it.data || [];
   EVENTS = ev.error ? [] : (ev.data || []);
   POSTS = po.error ? [] : (po.data || []); DMS = dm.error ? [] : (dm.data || []);
   CSET = (!se.error && se.data && se.data[0]) || { approve_posts: true, student_messages: false };
-  STUDS = {}; (st.data || []).forEach(s => { STUDS[String(s.id)] = s.full_name; });
+  STUDS = {}; STUDNO = {}; (st.data || []).forEach(s => { STUDS[String(s.id)] = s.full_name; STUDNO[String(s.id)] = s.student_number || ""; });
 }
 const sname = id => STUDS[String(id)] || "A student";
 
@@ -704,6 +730,7 @@ function teacherSection(kind, editId){
       : sorted.length ? `<h3 class="subh">Posted (${sorted.length})</h3>${sorted.map(i => itemCard(i, tools(i))).join("")}` : `<div class="empty">${S.empty}</div>`}`;
   $("back").onclick = () => classNest();
   bindForm(kind, edit);
+  if (kind === "homework") { mqSetup(edit); mqStatus(box); }
   if (kind === "message") bindDM();
   box.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => { teacherSection(kind, b.dataset.edit); setTimeout(() => $("iform").scrollIntoView({ behavior: "smooth" }), 50); });
   box.querySelectorAll("[data-del]").forEach(b => b.onclick = () => removeItem(b.dataset.del, kind));
@@ -726,11 +753,82 @@ function form(kind, it){
     ${kind !== "event" ? `<label>Links <small>(one per line, optional)</small><textarea class="field" id="fLinks" rows="2" placeholder="https://…">${esc(links)}</textarea></label>
       <label>Files <small>(worksheets, slides, pictures, up to ${MAXMB} MB each)</small><input class="field" type="file" id="fFiles" multiple></label>
       ${(it.files || []).length ? `<div class="iatt" id="keep">${it.files.map((f, ix) => `<label class="att"><input type="checkbox" data-keep="${ix}" checked> ${fileIcon(f)} ${esc(f.name)}</label>`).join("")}</div><small class="note2">Untick a file to remove it.</small>` : ""}` : ""}
+    ${kind === "homework" ? `<div id="mqBox"></div>` : ""}
     <div id="fMsg" role="status" aria-live="polite"></div>
     <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px"><button class="go" type="submit" id="fGo" style="width:auto;padding:12px 26px;font-size:20px;margin:0">${it.id ? "Save changes" : kind === "message" ? "Send to the class" : "Post to the class"}</button>
       ${it.id ? `<button class="btn2 light" type="button" id="fCancel">Cancel</button>` : ""}</div>
   </form>`;
 }
+
+/* ---------- teacher: choose a Maths Quest task for a homework ---------- */
+async function mqSetup(it){
+  const box = $("mqBox"); if (!box) return;
+  const had = it && it.platform && it.platform.p === "maths_quest" ? it.platform : null;
+  MQSEL = had ? Object.assign({}, had) : null;
+  const tok = await mqLink().catch(() => null); if (!tok || !$("mqBox")) { box.innerHTML = ""; return; }
+  let grades = [];
+  try { const r = await mqCall("nest_mq_kids", { p_token: tok, p_refs: classRefs() }); grades = (r && r.grades) || []; } catch (_) {}
+  const cnt = {}; grades.forEach(g => { cnt[g] = (cnt[g] || 0) + 1; });
+  const grade = had ? +had.grade : grades.length ? +Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0] : null;
+  if (grade == null || isNaN(grade)) { box.innerHTML = `<div class="mqpick"><b>🧮 Maths Quest</b><p class="note2">None of the students in ${esc(CUR.name)} are matched in Maths Quest yet. Their Maths Quest accounts need their student numbers.</p></div>`; return; }
+  let C; try { C = await mqContent(grade); } catch (_) { box.innerHTML = ""; return; }
+  const t = $("fTitle"); if (t) t.addEventListener("input", () => { t.dataset.auto = "0"; });
+  const fillTitle = () => { const t = $("fTitle"); if (MQSEL && t && (!t.value.trim() || t.dataset.auto === "1")) { t.value = `Maths Quest: ${MQSEL.topic}`; t.dataset.auto = "1"; } };
+  const draw = () => {
+    if (MQSEL) { const L0 = C.lands.find(l => l.code === MQSEL.land) || C.lands[0], S0 = L0.stops.find(s => s.n === +MQSEL.stop) || L0.stops[0];
+      Object.assign(MQSEL, { grade, land: L0.code, land_name: L0.name, stop: S0.n, topic: S0.topic }); if (!MQSEL.kinds || !MQSEL.kinds.length) MQSEL.kinds = ["practise"]; }
+    const L = MQSEL ? C.lands.find(l => l.code === MQSEL.land) : null, S = L ? L.stops.find(s => s.n === MQSEL.stop) : null;
+    box.innerHTML = `<div class="mqpick"><label class="mqon"><input type="checkbox" id="mqOn" ${MQSEL ? "checked" : ""}> 🧮 Add a Maths Quest task <small>(students open it straight from this homework)</small></label>
+      ${MQSEL ? `<div class="row2"><label>Land <select class="field" id="mqLand">${C.lands.map(l => `<option value="${l.code}" ${l.code === L.code ? "selected" : ""}>${MQLAND[l.code] || "🗺️"} ${esc(l.name)}</option>`).join("")}</select></label>
+        <label>Topic <select class="field" id="mqStop">${L.stops.map(s => `<option value="${s.n}" ${s.n === S.n ? "selected" : ""}>Stop ${s.n}: ${esc(s.topic)}</option>`).join("")}</select></label></div>
+        <div class="mqkinds">${["learn", "practise"].concat((S.listen || []).length ? ["listen"] : []).concat(["play", "think", "use"]).map(k => `<label class="att"><input type="checkbox" value="${k}" ${MQSEL.kinds.includes(k) ? "checked" : ""}> ${MQKIND[k]}</label>`).join("")}</div>
+        <small class="note2">${grade === 0 ? "KG2" : "Grade " + grade} Maths Quest. It is set for the students in ${esc(CUR.name)} who have a Maths Quest account.</small>` : ""}</div>`;
+    $("mqOn").onchange = e => { MQSEL = e.target.checked ? { p: "maths_quest", task: had ? had.task : undefined, land: C.lands[0].code, stop: C.lands[0].stops[0].n, kinds: ["practise"] } : null; draw(); fillTitle(); };
+    if (MQSEL) {
+      $("mqLand").onchange = e => { const nl = C.lands.find(l => l.code === e.target.value); MQSEL.land = nl.code; MQSEL.stop = nl.stops[0].n; draw(); fillTitle(); };
+      $("mqStop").onchange = e => { MQSEL.stop = +e.target.value; draw(); fillTitle(); };
+      box.querySelectorAll(".mqkinds input").forEach(i => i.onchange = () => { MQSEL.kinds = [...box.querySelectorAll(".mqkinds input:checked")].map(x => x.value); });
+    }
+  };
+  draw();
+}
+async function mqSave(it, row){
+  const had = it && it.platform && it.platform.p === "maths_quest" ? it.platform : null;
+  if (!$("mqOn")) return had || null;                       // picker not shown: keep what was there
+  const tok = await mqLink().catch(() => null); if (!tok) return had || null;
+  if (!MQSEL) { if (had && had.task) { try { await mqCall("nest_mq_task_delete", { p_token: tok, p_task: had.task }); } catch (_) {} } return null; }
+  if (!MQSEL.kinds || !MQSEL.kinds.length) throw new Error("Tick at least one Maths Quest quest.");
+  const r = await mqCall("nest_mq_task_save", { p_token: tok, p_task: (had && had.task) || null, p_refs: classRefs(), p_grade: MQSEL.grade,
+    p_land: MQSEL.land, p_stop: MQSEL.stop, p_kinds: MQSEL.kinds, p_note: row.body || "", p_due: row.on_date, p_by: (ME && (ME.email || ME.full_name)) || "Nestopia" });
+  if (!r || r.error) throw new Error(r && r.error === "nokids" ? "None of the students in this class are matched in Maths Quest for that grade." : "Maths Quest couldn’t save the task.");
+  return { p: "maths_quest", task: r.id, grade: MQSEL.grade, land: MQSEL.land, land_name: MQSEL.land_name, stop: MQSEL.stop, topic: MQSEL.topic, kinds: MQSEL.kinds };
+}
+/* ---------- teacher: who has finished the Maths Quest task ---------- */
+async function mqStatus(box){
+  const els = [...box.querySelectorAll("[data-mqst]")].filter(e => e.dataset.mqst); if (!els.length) return;
+  const tok = await mqLink().catch(() => null); if (!tok) return;
+  const byRef = {}; Object.entries(STUDNO).forEach(([id, n]) => { if (n) byRef[normRef(n)] = sname(id); });
+  els.forEach(async el => {
+    try {
+      const r = await mqCall("nest_mq_task_status", { p_token: tok, p_task: el.dataset.mqst });
+      if (!r || r.error) { el.innerHTML = r && r.error === "gone" ? '<small class="note2">This task was removed in Maths Quest.</small>' : ""; return; }
+      const k = (r.kinds || []).length || 1, st = r.students || [], left = st.filter(x => x.n < k), done = st.length - left.length;
+      el.innerHTML = `<span class="ibadge ${st.length && !left.length ? "st-ok" : "due"}">✅ ${done} of ${st.length} finished</span>`
+        + (left.length ? `<div class="note2">Still to do: ${left.map(x => esc(byRef[normRef(x.ref)] || x.ref)).join(", ")}</div>` : "");
+    } catch (_) {}
+  });
+}
+/* ---------- student: open the Maths Quest homework (signed in automatically) ---------- */
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-mqgo]"); if (!b) return;
+  const t = store.get(); if (!t || !sb) return toast("Please sign in again.");
+  const label = b.textContent; b.disabled = true; b.textContent = "Opening…";
+  const { data, error } = await sb.rpc("nestlings_launch", { p_token: t, p_item: b.dataset.mqgo });
+  if (!error && data && data.url) { location.href = data.url; return; }
+  b.disabled = false; b.textContent = label;
+  const er = data && data.error;
+  toast(er === "noref" ? "Your Maths Quest isn’t linked yet. Ask your teacher. 🐦" : er === "off" ? "Maths Quest isn’t switched on for your school." : er === "signin" ? "Please sign in again." : "That didn’t open. Try again in a moment.");
+});
 
 function parseLinks(txt){
   return String(txt || "").split(/\n+/).map(s => s.trim()).filter(Boolean).map(s => {
@@ -766,6 +864,7 @@ function bindForm(kind, it){
         files.push({ path, name: file.name, type: file.type || "", size: file.size });
       }
       if (kind !== "event") row.files = files;
+      if (kind === "homework") row.platform = await mqSave(it, row);
       const res = it.id ? await sb.from("nestling_items").update(row).eq("id", it.id) : await sb.from("nestling_items").insert(row);
       if (res.error) throw new Error(res.error.message);
       if (dropped.length) await sb.storage.from("nestlings").remove(dropped.map(x => x.path));
@@ -780,6 +879,7 @@ async function removeItem(id, kind){
   if (!confirm(`Delete “${it.title || "this message"}”? Students won’t see it any more.`)) return;
   const { error } = await sb.from("nestling_items").delete().eq("id", id);
   if (error) return alert("This wasn’t deleted: " + error.message);
+  if (it.platform && it.platform.p === "maths_quest" && it.platform.task) { const tok = await mqLink().catch(() => null); if (tok) mqCall("nest_mq_task_delete", { p_token: tok, p_task: it.platform.task }).catch(() => {}); }
   if ((it.files || []).length) await sb.storage.from("nestlings").remove(it.files.map(f => f.path));
   toast("Deleted"); await loadClass(); teacherSection(kind);
 }
