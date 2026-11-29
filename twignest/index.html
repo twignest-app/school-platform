@@ -204,7 +204,7 @@ a.btn{text-decoration:none;display:inline-block}
 <script src="../hub-lang.js?v=2"></script>
 <script src="../subjects.js?v=1"></script>
 <script src="setup.js?v=20261116a"></script>
-<script src="classes.js?v=20261113a"></script>
+<script src="classes.js?v=20261129a"></script>
 <script src="sb-spell.js?v=20261124c"></script>
 <script src="bridge.js?v=20261124c"></script>
 <script src="sheet.js?v=20261124c"></script>
@@ -421,7 +421,7 @@ async function render(){
   if (school.status === "suspended") return waitView("Access paused", `${school.name}’s access to TwigNest is paused. Please contact TwigNest.`);
   if (!p.active) return waitView("Waiting for your school lead", `You’ve joined ${school.name}. Your school lead needs to approve your account before you can start.`);
   const items = p.role === "school_lead"
-    ? [["home", "Home"], ["sheets", "My classes"], ["school", "School view"], ["reports", "Report progress"], ["label", "School settings"], ["setup", "Setup"], ["classes", "Classes and students"], ["staff", "Staff"]]
+    ? [["home", "Home"], ["sheets", "My classes"], ["school", "School view"], ["reports", "Report progress"], ["label", "School settings"], ["setup", "Setup"], ["classes", "Classes and teachers"], ["staff", "Staff"]]
     : p.role === "checker" ? [["home", "Home"], ["sheets", "Reports to check"]] : [["home", "Home"], ["sheets", "My classes"]];
   if (!items.some(i => i[0] === page)) page = "home";
   drawSide(p, items);
@@ -432,7 +432,7 @@ async function render(){
     document.getElementById("svUp").onclick = () => TNSchool.upload(); return TNSchool.open({ sb, school, el: document.getElementById("pbody") }); }
   if (page === "reports") { app.innerHTML = pageHead("Report progress", "How far each class has got with report comments.") + `<div id="pbody"></div>`; return TNSchool.open({ sb, school, el: document.getElementById("pbody"), fixedMode: "reports", openClass: c => { TNSchool.close(); TNSheet.open({ sb, cls: c, el: app, role: p.role, mode: "reports", schoolName: school.name, crumb: "Report progress", back: () => go("reports") }); } }); }
   if (page === "setup") { app.innerHTML = `<div id="pbody"></div>`; return TNSetup.open({ sb, school, profile: p, el: document.getElementById("pbody") }); }
-  if (page === "classes") { app.innerHTML = pageHead("Classes and students", "Create classes, choose their teachers and add students.") + `<div id="pbody"></div>`; return TNClasses.open({ sb, school, profile: p, el: document.getElementById("pbody") }); }
+  if (page === "classes") { app.innerHTML = pageHead("Classes and teachers", "Choose each class’s teachers. Classes and children are managed in Admissions.") + `<div id="pbody"></div>`; return TNClasses.open({ sb, school, profile: p, el: document.getElementById("pbody") }); }
   if (page === "staff") { app.innerHTML = pageHead("Staff", "Approve teachers who join, and choose their role.") + `<div class="grid2"><div class="card"><h2>Your school code</h2><p class="note">Give this code to your teachers. They create an account, choose “Join my school” and enter it. You then approve them below.</p><div class="code">${esc(school.join_code)}</div></div></div>
       <div class="card"><h2>Staff</h2><div id="members" class="tablewrap"><p class="note">Loading…</p></div></div>`; return leadPanel(p, school); }
 }

@@ -2,7 +2,21 @@
 (function () {
   const esc = t => String(t ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const lines = v => v.split("\n").map(x => x.trim()).filter(Boolean);
-  let ctx, setup, classes = [], teachers = [], links = [], students = [], openClass = null, bound = false, preview = null;
+  let ctx, setup, classes = [], teachers = [], links = [], students = [], openClass = null, bound = false, preview = null, mode = "twignest";
+  /* mode "admissions": classes and children (add, move, allocate). mode "twignest": teachers; children are shown read-only. */
+  const ADM = () => mode === "admissions";
+  const synced = () => { if (ADM() && window.NestSync) NestSync.soon(ctx.sb, ctx.school.id, ctx.notify); };
+  function nextId() {
+    const used = new Set(students.map(s => norm(s.student_number)).filter(Boolean));
+    document.querySelectorAll(".st-n").forEach(i => { if (i.value.trim()) used.add(norm(i.value)); });
+    const nums = [...used].filter(x => /^\d+$/.test(x)).map(Number);
+    let n = nums.length ? Math.max(...nums) + 1 : Number(String((setup && setup.year) || new Date().getFullYear()).slice(0, 4) + "001");
+    while (used.has(String(n))) n++;
+    return String(n);
+  }
+  function classOptions(sel) {
+    return (setup.config.grades || []).map(g => { const cl = classes.filter(c => c.grade_id === g.id); return cl.length ? `<optgroup label="${esc(g.name)}">${cl.map(c => `<option value="${c.id}" ${c.id === sel ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</optgroup>` : ""; }).join("");
+  }
   const norm = v => String(v ?? "").toLowerCase().replace(/[\s\-_.]/g, "");
   async function loadXLSX() {
     if (window.XLSX) return;
@@ -101,34 +115,43 @@
       .cl-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.cl-head h2{margin:0}
       .cl-chip{display:inline-block;font-size:13px;background:var(--bg,#F3EEF8);border-radius:99px;padding:3px 10px;margin:2px 4px 2px 0}
       .cl-sec{margin:14px 0 6px;font-weight:700}
+      .tablewrap{overflow-x:auto}.colcard{background:var(--bg,#F7F5FB);border-radius:14px;padding:12px 14px}.st-table input,.st-table select{width:100%;box-sizing:border-box}.st-table select.st-c{min-width:150px}
+      .st-table th{font-size:13px;padding:4px 6px;color:var(--muted,#6B6480)}.st-table td{padding:3px 4px}
+      .msg.err{background:#F8E4E1;color:#B4473A;border-radius:12px;padding:10px 14px}.msg.info{background:#E4ECF8;color:#2F4F8F;border-radius:12px;padding:10px 14px}
     </style>
-    <div class="card"><div class="cl-head"><div><h2>Classes and students</h2><p class="note" style="margin:4px 0 0">${esc(setup.year)} · ${classes.length} class${classes.length === 1 ? "" : "es"} · ${totalSt} student${totalSt === 1 ? "" : "s"}</p></div></div>
-      <p class="note">Your classes are listed by grade below. Use <b>Manage</b> on a class to choose its teachers and add or edit its students.</p>
-      <details style="margin-top:10px" ${preview ? "open" : ""}><summary style="cursor:pointer;font-weight:700">Import a whole-school student list from Excel</summary>
+    <div class="card"><div class="cl-head"><div><h2>${ADM() ? "Classes and allocation" : "Classes and teachers"}</h2><p class="note" style="margin:4px 0 0">${esc(setup.year)} · ${classes.length} class${classes.length === 1 ? "" : "es"} · ${totalSt} student${totalSt === 1 ? "" : "s"}</p></div></div>
+      ${ADM() ? `<p class="note">Name your classes for the year and place every child. Use <b>Manage</b> on a class to add, edit or move its students. Every change is sent to Nestlings, TwigNest and the ThinkNest platforms.</p>`
+        : `<p class="note">Use <b>Manage</b> on a class to choose its teachers. Classes and children are added and moved in <a href="/admissions.html#classes"><b>Admissions → Classes and allocation</b></a>.</p>`}
+      ${ADM() ? `<details style="margin-top:10px" ${preview ? "open" : ""}><summary style="cursor:pointer;font-weight:700">Import a whole-school student list from Excel</summary>
         <p class="note">Upload an Excel or CSV file with the columns <b>Name</b>, <b>Arabic name</b>, <b>Student ID</b>, <b>Class</b>, <b>Grade</b> and <b>Groups</b>. TwigNest creates any missing classes and shows you a preview before anything is saved.</p>
         <div class="row"><label class="btn" style="display:inline-block;margin:0;font-size:16px;cursor:pointer">Upload a list<input type="file" id="listFile" accept=".xlsx,.xls,.csv" hidden></label><button class="btn ghost" data-cact="template">Download the template</button></div><div id="upMsg"></div>
-      </details></div>`;
+      </details>` : ""}</div>`;
     if (preview) h += previewCard();
+    const loose = students.filter(s => !classes.some(c => c.id === s.class_id));
+    if (ADM() && loose.length) h += `<div class="card"><h2>🧭 Not in a class yet (${loose.length})</h2><p class="note">These children aren’t in a ${esc(setup.year)} class. Choose a class for each one, then save.</p>
+      <div class="tablewrap"><table class="cl-table"><tr><th>Child</th><th>Student ID</th><th>Class</th></tr>${loose.map(s => `<tr><td><b>${esc(s.full_name)}</b></td><td>${esc(s.student_number || "")}</td><td><select class="plc" data-st="${s.id}"><option value="">Choose…</option>${classOptions(null)}</select></td></tr>`).join("")}</table></div>
+      <div class="row" style="margin-top:10px"><button class="btn" data-cact="place">Save places</button><span id="plMsg" class="note"></span></div></div>`;
     grades.forEach(g => {
       const list = classes.filter(c => c.grade_id === g.id), n = students.filter(s => list.some(c => c.id === s.class_id)).length;
       h += `<div class="card"><div class="cl-head"><div><h2>${esc(g.name)}</h2><p class="note" style="margin:2px 0 0">${list.length} class${list.length === 1 ? "" : "es"} · ${n} student${n === 1 ? "" : "s"}</p></div>
-        <button class="btn ghost small" data-cact="add-open" data-id="${g.id}">+ Add a class</button></div>`;
+        ${ADM() ? `<button class="btn ghost small" data-cact="add-open" data-id="${g.id}">+ Add a class</button>` : ""}</div>`;
       if (addFor === g.id) h += `<div class="cl-panel"><div class="row"><input id="newClass-${g.id}" type="text" placeholder="Class name, for example ${esc(g.name.replace(/^grade\s*/i, ""))}A" aria-label="Class name" style="max-width:260px"><button class="btn" data-cact="add-class" data-id="${g.id}">Add class</button><button class="btn ghost" data-cact="add-open" data-id="${g.id}">Cancel</button></div><div id="cMsg-${g.id}"></div></div>`;
-      if (!list.length) { h += `<p class="note" style="margin:12px 0 0">No classes in ${esc(g.name)} yet.</p></div>`; return; }
+      if (!list.length) { h += `<p class="note" style="margin:12px 0 0">No classes in ${esc(g.name)} yet.${ADM() ? "" : ` Classes are added in <a href="/admissions.html#classes">Admissions</a>.`}</p></div>`; return; }
       h += `<div class="tablewrap" style="margin-top:10px"><table class="cl-table"><tr><th>Class</th><th>Class teachers</th><th>Specialist teachers</th><th>Students</th><th></th></tr>`;
       list.forEach(c => {
         const tIds = links.filter(l => l.class_id === c.id && !l.subject_id).map(l => l.teacher_id), spec = links.filter(l => l.class_id === c.id && l.subject_id), cn = students.filter(s => s.class_id === c.id).length, open = openClass === c.id;
         h += `<tr><td class="cl-name">${esc(c.name)}</td><td>${tIds.length ? tIds.map(id => esc(teacherName(id))).join(", ") : `<span class="note">None yet</span>`}</td>
           <td>${spec.length ? spec.length + " teacher" + (spec.length === 1 ? "" : "s") : `<span class="note">None</span>`}</td><td>${cn}</td>
           <td style="text-align:right"><button class="btn ${open ? "" : "ghost "}small" data-cact="students" data-id="${c.id}">${open ? "Close" : "Manage"}</button></td></tr>`;
-        if (open) h += `<tr><td colspan="5"><div class="cl-panel">
+        if (open) h += `<tr><td colspan="5"><div class="cl-panel">${ADM() ? "" : `
           <div class="cl-sec">Class teachers <span class="note" style="font-weight:400">(teach all subjects)</span></div>
           ${teachers.length ? teachers.map(t => `<label class="check" style="margin:4px 0"><input type="checkbox" data-teach="${c.id}|${t.id}" ${tIds.includes(t.id) ? "checked" : ""}> ${esc(t.full_name || t.email)}</label>`).join("") : `<p class="note">No approved staff yet.</p>`}
           <div class="cl-sec">Specialist teachers <span class="note" style="font-weight:400">(one subject)</span></div>
           ${spec.map(l => { const sb = subs.find(x => x.id === l.subject_id); return `<span class="cl-chip">${esc(teacherName(l.teacher_id))} · <b>${esc(sb ? sb.name : "Removed subject")}</b> <button class="mini" data-cact="del-spec" data-id="${c.id}|${l.teacher_id}|${l.subject_id}" aria-label="Remove">×</button></span>`; }).join("") || `<p class="note" style="margin:0">None yet.</p>`}
           ${teachers.length && subs.length ? `<div class="row" style="margin-top:8px"><select id="spT-${c.id}" aria-label="Teacher" style="width:auto;padding:6px 8px">${teachers.map(t => `<option value="${t.id}">${esc(t.full_name || t.email)}</option>`).join("")}</select><select id="spS-${c.id}" aria-label="Subject" style="width:auto;padding:6px 8px">${subs.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join("")}</select><button class="btn ghost small" data-cact="add-spec" data-id="${c.id}">Add</button></div>` : ""}
-          <div class="cl-sec">Students</div>${studentEditor(c)}
-          <div class="row" style="margin-top:14px;justify-content:flex-end"><button class="btn ghost small" data-cact="del-class" data-id="${c.id}">Remove this class</button></div>
+`}
+          <div class="cl-sec">Students</div>${ADM() ? studentEditor(c) : studentList(c)}
+          ${ADM() ? `<div class="row" style="margin-top:14px;justify-content:flex-end"><button class="btn ghost small" data-cact="del-class" data-id="${c.id}">Remove this class</button></div>` : ""}
         </div></td></tr>`;
       });
       h += `</table></div></div>`;
@@ -142,17 +165,23 @@
     st = st || {}; const parts = String(st.full_name || "").trim().split(/\s+/);
     const first = st.first_name || (st.id ? parts[0] || "" : ""), last = st.first_name ? (st.last_name || "") : (st.id ? parts.slice(1).join(" ") : "");
     return `<tr data-st="${esc(st.id || "")}">
-      <td><input class="st-n" value="${esc(st.student_number || "")}" placeholder="e.g. 20145" aria-label="Student ID" style="width:100%"></td>
+      <td><input class="st-n" value="${esc(st.id ? st.student_number || "" : nextId())}" placeholder="e.g. 20145" aria-label="Student ID" style="width:100%"></td>
       <td><input class="st-f" value="${esc(first)}" aria-label="First name" style="width:100%"></td>
       <td><input class="st-l" value="${esc(last)}" aria-label="Last name" style="width:100%"></td>
       <td><input class="st-a" dir="rtl" value="${esc(st.arabic_name || "")}" aria-label="Arabic name" style="width:100%"></td>
+      <td><select class="st-c" aria-label="Class">${classOptions(st.class_id || cid)}</select></td>
       <td class="st-g" style="white-space:nowrap">${groups.map(g => `<label style="display:inline-flex;gap:3px;align-items:center;margin-right:8px;font-weight:600"><input type="checkbox" value="${esc(g)}" ${(st.groups || []).includes(g) ? "checked" : ""}>${esc(g)}</label>`).join("")}</td>
       <td style="text-align:right"><button type="button" class="btn ghost small" data-cact="st-del" data-id="${esc(cid)}" title="Remove this student" aria-label="Remove this student">✕</button></td></tr>`;
   }
+  function studentList(c) {
+    const list = students.filter(s => s.class_id === c.id);
+    return `<p class="note" style="margin-top:0">Children are added and moved in <a href="/admissions.html#classes">Admissions → Classes and allocation</a>.</p>
+      ${list.length ? `<div>${list.map(s => `<span class="cl-chip">${esc(s.full_name)}${s.student_number ? ` <span class="note">· ${esc(s.student_number)}</span>` : ""}</span>`).join("")}</div>` : `<p class="note">No students in this class yet.</p>`}`;
+  }
   function studentEditor(c) {
     const list = students.filter(s => s.class_id === c.id), groups = setup.config.groups || [];
-    return `<div><p class="note" style="margin-top:0">Every student needs a <b>student ID</b>, a <b>first name</b> and a <b>last name</b>. The student ID links them to Nestlings, Maths Quest, Science Quest and Nestory. The Arabic name and groups are optional.</p>
-      <div style="overflow-x:auto"><table class="st-table" id="stT-${c.id}"><thead><tr><th style="text-align:left;width:14%">Student ID</th><th style="text-align:left;width:20%">First name</th><th style="text-align:left;width:20%">Last name</th><th style="text-align:left;width:20%">Arabic name</th><th style="text-align:left">Groups</th><th></th></tr></thead>
+    return `<div><p class="note" style="margin-top:0">Every student needs a <b>student ID</b>, a <b>first name</b> and a <b>last name</b>. New students get the next student ID automatically (you can change it). To move a child, choose another class for them. The Arabic name and groups are optional.</p>
+      <div style="overflow-x:auto"><table class="st-table" id="stT-${c.id}"><thead><tr><th style="text-align:left;width:14%">Student ID</th><th style="text-align:left;width:20%">First name</th><th style="text-align:left;width:20%">Last name</th><th style="text-align:left;width:16%">Arabic name</th><th style="text-align:left;width:16%">Class</th><th style="text-align:left">Groups</th><th></th></tr></thead>
         <tbody>${list.map(st => stRow(c.id, st, groups)).join("")}${list.length ? "" : stRow(c.id, null, groups)}</tbody></table></div>
       <div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap"><button type="button" class="btn ghost" data-cact="st-add" data-id="${c.id}">+ Add student</button><button class="btn" data-cact="save-students" data-id="${c.id}">Save students</button><span id="stMsg-${c.id}" class="note"></span></div>
       <p class="note">Removing a student (✕) archives them when you save. Their data is kept, not deleted.</p></div>`;
@@ -191,7 +220,7 @@
       for (let i = 0; i < ins.length; i += 400) { const { error } = await sb.from("students").insert(ins.slice(i, i + 400)); if (error) { msg.textContent = error.message; return; } msg.textContent = `Importing… ${Math.min(i + 400, ins.length)} of ${ins.length}`; }
       for (const x of ok.filter(x => x.match)) { const ch = { groups: x.groups, class_id: cid(x.cls) }; if (x.sn) ch.student_number = x.sn; if (x.first) { ch.first_name = x.first; ch.last_name = x.last || null; } if (x.ar) ch.arabic_name = x.ar; { const { error: saveErr } = await sb.from("students").update(ch).eq("id", x.match.id); if (saveErr) return alert("This wasn’t saved: " + saveErr.message); } }
       preview = null; await load(); render();
-      ctx.el.insertAdjacentHTML("afterbegin", `<div class="msg ok" style="margin-bottom:12px">Imported ${ins.length} student${ins.length === 1 ? "" : "s"}.</div>`); return;
+      ctx.el.insertAdjacentHTML("afterbegin", `<div class="msg ok" style="margin-bottom:12px">Imported ${ins.length} student${ins.length === 1 ? "" : "s"}.</div>`); synced(); return;
     }
     if (a === "add-spec") {
       const t = document.getElementById("spT-" + id).value, s = document.getElementById("spS-" + id).value;
@@ -206,7 +235,7 @@
       const msg = document.getElementById("stMsg-" + id);
       const rows = [...document.querySelectorAll(`#stT-${id} tbody tr`)].map(tr => {
         const v = c => (tr.querySelector(c).value || "").replace(/\s+/g, " ").trim();
-        return { sid: tr.dataset.st || null, student_number: v(".st-n") || null, first_name: v(".st-f"), last_name: v(".st-l") || null, arabic_name: v(".st-a") || null,
+        return { sid: tr.dataset.st || null, student_number: v(".st-n") || null, first_name: v(".st-f"), last_name: v(".st-l") || null, arabic_name: v(".st-a") || null, class_id: tr.querySelector(".st-c") ? tr.querySelector(".st-c").value : id,
           groups: [...tr.querySelectorAll(".st-g input:checked")].map(x => x.value) };
       }).filter(r => r.student_number || r.first_name || r.last_name || r.arabic_name);
       rows.forEach(r => { r.full_name = [r.first_name, r.last_name].filter(Boolean).join(" "); });
@@ -214,21 +243,30 @@
       if (bad.length) { msg.textContent = `Every student needs a student ID, first name and last name. Check: ${bad.map(r => r.full_name || r.student_number || "a new row").join(", ")}`; return; }
       const nums = rows.map(r => norm(r.student_number)), dupe = nums.find((n, k) => nums.indexOf(n) !== k);
       if (dupe) { msg.textContent = `Two students have the same student ID (${rows.find(r => norm(r.student_number) === dupe).student_number}). Each ID must be different.`; return; }
+      const clash = rows.find(r => students.some(s => s.class_id !== id && s.student_number && norm(s.student_number) === norm(r.student_number)));
+      if (clash) { const o = students.find(s => s.class_id !== id && norm(s.student_number) === norm(clash.student_number)); msg.textContent = `Student ID ${clash.student_number} already belongs to ${o.full_name} in another class.`; return; }
       const current = students.filter(s => s.class_id === id), keep = new Set();
       const inserts = [], updates = [];
       rows.forEach(r => { const ex = (r.sid && current.find(s => String(s.id) === r.sid)) || current.find(s => !keep.has(s.id) && s.student_number && norm(s.student_number) === norm(r.student_number));
         if (ex) { keep.add(ex.id);
           if (JSON.stringify(ex.groups || []) !== JSON.stringify(r.groups) || (ex.first_name || "") !== r.first_name || (ex.last_name || null) !== r.last_name || ex.full_name !== r.full_name
-              || (ex.student_number || null) !== r.student_number || (ex.arabic_name || null) !== r.arabic_name)
-            updates.push({ id: ex.id, full_name: r.full_name, first_name: r.first_name, last_name: r.last_name, groups: r.groups, student_number: r.student_number, arabic_name: r.arabic_name }); }
-        else inserts.push({ school_id: ctx.school.id, class_id: id, full_name: r.full_name, first_name: r.first_name, last_name: r.last_name, groups: r.groups, student_number: r.student_number, arabic_name: r.arabic_name }); });
+              || (ex.student_number || null) !== r.student_number || (ex.arabic_name || null) !== r.arabic_name || ex.class_id !== r.class_id)
+            updates.push({ id: ex.id, full_name: r.full_name, first_name: r.first_name, last_name: r.last_name, groups: r.groups, student_number: r.student_number, arabic_name: r.arabic_name, class_id: r.class_id }); }
+        else inserts.push({ school_id: ctx.school.id, class_id: r.class_id || id, full_name: r.full_name, first_name: r.first_name, last_name: r.last_name, groups: r.groups, student_number: r.student_number, arabic_name: r.arabic_name }); });
       const archive = current.filter(s => !keep.has(s.id)).map(s => s.id);
       if (archive.length && !confirm(`${archive.length} student${archive.length === 1 ? " was" : "s were"} removed from this class and will be archived. Continue?`)) return;
       msg.textContent = "Saving…";
       if (inserts.length) { const { error } = await sb.from("students").insert(inserts); if (error) { msg.textContent = error.message; return; } }
-      for (const u of updates) { const { error } = await sb.from("students").update({ full_name: u.full_name, first_name: u.first_name, last_name: u.last_name, groups: u.groups, student_number: u.student_number, arabic_name: u.arabic_name }).eq("id", u.id); if (error) { msg.textContent = error.message; return; } }
+      for (const u of updates) { const { error } = await sb.from("students").update({ full_name: u.full_name, first_name: u.first_name, last_name: u.last_name, groups: u.groups, student_number: u.student_number, arabic_name: u.arabic_name, class_id: u.class_id }).eq("id", u.id); if (error) { msg.textContent = error.message; return; } }
       if (archive.length) { const { error } = await sb.from("students").update({ archived: true }).in("id", archive); if (error) { msg.textContent = error.message; return; } }
-      openClass = null;
+      openClass = null; synced();
+    }
+    if (a === "place") {
+      const ch = [...document.querySelectorAll("select.plc")].filter(x => x.value), msg = document.getElementById("plMsg");
+      if (!ch.length) { msg.textContent = "Choose a class for at least one child."; return; }
+      msg.textContent = "Saving…";
+      for (const x of ch) { const { error } = await sb.from("students").update({ class_id: x.value }).eq("id", x.dataset.st); if (error) { msg.textContent = error.message; return; } }
+      synced();
     }
     await load(); render();
   }
@@ -252,7 +290,7 @@
 
   window.TNClasses = {
     async open(context) {
-      ctx = context; ctx.el.innerHTML = `<div class="card"><p class="note">Loading classes…</p></div>`;
+      ctx = context; mode = context.mode || "twignest"; openClass = null; ctx.el.innerHTML = `<div class="card"><p class="note">Loading classes…</p></div>`;
       if (!bound) { document.addEventListener("click", onClick); document.addEventListener("change", onChange); bound = true; }
       try { await load(); render(); } catch (err) { ctx.el.innerHTML = `<div class="card"><div class="msg err">${esc(err.message || err)}</div></div>`; }
     },

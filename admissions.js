@@ -33,14 +33,22 @@ async function start(){
   await load(); window.addEventListener("hashchange", route); route();
 }
 async function load(){ const r = await sb.from("admissions").select("*").eq("school_id", String(school.id)).order("created_at", { ascending: false }); if (r.error) return fail("Please run admissions.sql in Supabase first."); apps = r.data || []; }
-function route(){ const h = location.hash.slice(1); if (h.startsWith("a=")) return detail(h.slice(2)); if (h === "settings") return settings(); list(); }
+function route(){ const h = location.hash.slice(1); if (h.startsWith("a=")) return detail(h.slice(2)); if (h === "settings") return settings(); if (h === "classes") return classesView(); list(); }
+/* Classes and allocation: the one place where classes are named for the year and every child is added, placed or moved.
+   Nestlings, the parent portal and TwigNest read the same list; Maths Quest, Science Quest and Nestory are updated automatically. */
+function classesView(){
+  if (!canEdit) { location.hash = ""; return; }
+  app.innerHTML = `<div class="phead"><div><h1 class="ptitle">🏫 Classes and allocation</h1><p class="note" style="margin:0">${esc(year || "")} · Name your classes and place every child. New families come in through applications and <b>Enrol</b>.</p></div>
+      <div class="row"><a class="btn ghost" href="#">← Applications</a><a class="btn ghost" href="platforms.html">🔄 ThinkNest platforms</a></div></div><div id="pbody"></div>`;
+  TNClasses.open({ sb, school, profile: me, el: document.getElementById("pbody"), mode: "admissions", notify: toast });
+}
 
 function list(){
   const cnt = k => apps.filter(a => k === "open" ? OPEN.includes(a.status) : a.status === k).length;
   const shown = apps.filter(a => (ui.st === "open" ? OPEN.includes(a.status) : a.status === ui.st) && (!ui.grade || a.grade_id === ui.grade));
   const link = location.origin + "/apply.html?s=" + school.id, A = C.admissions || {};
   app.innerHTML = `<div class="phead"><div><h1 class="ptitle">Admissions</h1><p class="note" style="margin:0">Applications from families, from the first form to enrolment.</p></div>
-      <div class="row"><button class="btn ghost" id="cp">🔗 Copy the application link</button>${canEdit ? '<a class="btn ghost" href="#settings">⚙️ Settings</a>' : ""}</div></div>
+      <div class="row">${canEdit ? '<a class="btn" href="#classes">🏫 Classes and allocation</a>' : ""}<button class="btn ghost" id="cp">🔗 Copy the application link</button>${canEdit ? '<a class="btn ghost" href="#settings">⚙️ Settings</a>' : ""}</div></div>
     ${!A.open ? `<p class="okmsg" style="background:var(--amber-soft);color:var(--amber)">Applications are closed. ${canEdit ? 'Open them in <a href="#settings">Settings</a> when you’re ready.' : ""}</p>` : ""}
     <div class="metrics">${[["new", "New"], ["assessment", "Assessments"], ["offered", "Offers out"], ["accepted", "Ready to enrol"], ["enrolled", "Enrolled"]].map(([k, l]) => `<div class="metric"><span>${l}</span><b>${cnt(k)}</b></div>`).join("")}</div>
     <div class="row" style="margin-bottom:10px"><div class="stg">${[["open", "In progress"], ["new", "New"], ["reviewing", "Being reviewed"], ["assessment", "Assessment"], ["offered", "Offer sent"], ["accepted", "Ready to enrol"], ["enrolled", "Enrolled"], ["waitlist", "Waiting list"], ["declined", "Declined"], ["withdrawn", "Withdrawn"]]
@@ -108,21 +116,35 @@ function moveDialog(a, to){
     if (T[2] && document.getElementById("em").checked) mail(a.id);
     dlg.close(); toast(`${first}: ${ST[to][0].toLowerCase()}.`); await load(); detail(a.id); };
 }
-function enrolDialog(a){
+async function enrolDialog(a){
   const g = (a.offer && a.offer.grade_id) || a.grade_id, cl = classes.filter(c => String(c.grade_id) === String(g)), other = classes.filter(c => String(c.grade_id) !== String(g));
   dlg.innerHTML = `<form class="dlg" method="dialog"><h2>🎒 Enrol ${esc(a.child.name)}</h2>
     ${a.status === "offered" ? `<p class="okmsg" style="background:var(--amber-soft);color:var(--amber)">The family hasn’t accepted the offer in Nestopia yet. Enrol only if they told you they accept.</p>` : ""}
-    <label class="f">Name on the school record<input type="text" id="en" value="${esc(a.child.name || "")}" required></label>
+    <div class="two"><label class="f">First name<input type="text" id="enf" value="${esc(String(a.child.name || "").trim().split(/\s+/)[0] || "")}" required></label>
+      <label class="f">Last name<input type="text" id="enl" value="${esc(String(a.child.name || "").trim().split(/\s+/).slice(1).join(" "))}" required></label></div>
+    <label class="f">Student ID <span class="note">(made automatically, you can change it)</span><input type="text" id="eid" required placeholder="Working out the next number…"></label>
     <label class="f">Class<select id="ec" required><option value="">Choose…</option>${cl.length ? `<optgroup label="${esc(gName(g))}">${cl.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join("")}</optgroup>` : ""}${other.length ? `<optgroup label="Other classes">${other.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join("")}</optgroup>` : ""}</select></label>
     ${FEES === "E" && feeItems(g).length ? `<div class="box"><h3>💳 First invoice (optional)</h3><div class="checks">${feeItems(g).map(f => `<label><input type="checkbox" data-fi="${esc(f.id)}"> ${esc(f.label)}: ${esc(((C.fees || {}).currency) || "AED")} ${Number(f.amount).toLocaleString("en-GB")}</label>`).join("")}</div>
       <div class="two" style="margin-top:6px"><label class="f">Title<input type="text" id="fit" value="Registration and fees"></label><label class="f">Due date<input type="date" id="fid"></label></div></div>` : ""}
     <p class="note" style="margin:0">This adds the student to the class, copies their health notes into the medical record and the parents into family contacts, makes the parent portal invitation and emails it to the family.</p>
     <div class="row" style="justify-content:flex-end"><button class="btn ghost" value="cancel" formnovalidate>Cancel</button><button class="btn" value="ok" id="eb">Enrol</button></div></form>`;
   dlg.showModal(); dlg.onchange = null; dlg.onclick = null;
-  dlg.querySelector("form").onsubmit = async e => { if (!e.submitter || e.submitter.value !== "ok") return; e.preventDefault(); document.getElementById("eb").disabled = true;
+  const nums = (await sb.from("students").select("student_number").eq("school_id", school.id)).data || [];
+  const used = new Set(nums.map(x => String(x.student_number || "").trim().toLowerCase()).filter(Boolean)), n0 = [...used].filter(x => /^\d+$/.test(x)).map(Number);
+  let nx = n0.length ? Math.max(...n0) + 1 : Number(String(year || new Date().getFullYear()).slice(0, 4) + "001"); while (used.has(String(nx))) nx++;
+  const eid = document.getElementById("eid"); if (eid && !eid.value) eid.value = String(nx);
+  dlg.querySelector("form").onsubmit = async e => { if (!e.submitter || e.submitter.value !== "ok") return; e.preventDefault();
+    const fn = document.getElementById("enf").value.replace(/\s+/g, " ").trim(), ln = document.getElementById("enl").value.replace(/\s+/g, " ").trim(), sid = document.getElementById("eid").value.trim();
+    if (!fn || !ln || !sid) return alert("Please fill in the first name, last name and student ID.");
+    if (used.has(sid.toLowerCase())) return alert(`Student ID ${sid} is already used by another student. Choose a different number.`);
+    if (!document.getElementById("ec").value) return alert("Please choose a class.");
+    document.getElementById("eb").disabled = true;
     const picked = [...dlg.querySelectorAll("[data-fi]:checked")].map(x => feeItems(g).find(f => f.id === x.dataset.fi)).filter(Boolean), fit = (document.getElementById("fit") || {}).value, fid = (document.getElementById("fid") || {}).value;
-    const { data: newSid, error } = await sb.rpc("admissions_enrol", { p_id: a.id, p_class: document.getElementById("ec").value, p_name: document.getElementById("en").value });
+    const { data: newSid, error } = await sb.rpc("admissions_enrol", { p_id: a.id, p_class: document.getElementById("ec").value, p_name: fn + " " + ln });
     if (error) { document.getElementById("eb").disabled = false; return alert(error.message); }
+    if (newSid) { const { error: ue } = await sb.from("students").update({ first_name: fn, last_name: ln, student_number: sid }).eq("id", newSid);
+      if (ue) alert("The child is enrolled, but the student ID wasn’t saved: " + ue.message + ". Add it in Classes and allocation."); }
+    if (window.NestSync) NestSync.soon(sb, school.id, toast);
     try { await sb.rpc("parent_make_codes"); } catch (_) {}
     if (picked.length && newSid) { const { error: fe } = await sb.rpc("fees_create", { p_students: [String(newSid)], p_title: (fit || "Registration and fees").trim(), p_items: picked.map(f => ({ label: f.label, amount: f.amount })), p_due: fid || null, p_discounts: {} });
       if (fe) alert("The child is enrolled, but the invoice wasn’t made: " + fe.message); }

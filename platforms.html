@@ -165,6 +165,7 @@ h3.strand{font-size:16px;font-weight:600;margin:18px 0 6px;color:var(--ink)}
 <div class="toast" id="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="hub.js?v=22"></script>
+<script src="platform-sync.js?v=1"></script>
 <script>
 /* ThinkNest platforms: Nestopia is where children are added. "Sync now" sends each child
    (student number, first name, last name, class, grade) to Maths Quest, Science Quest and Nestory.
@@ -176,23 +177,7 @@ const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const app = document.getElementById("app"), who = document.getElementById("who");
 const esc = t => String(t ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const toast = m => { const t = document.getElementById("toast"); t.textContent = m; t.style.opacity = 1; setTimeout(() => { t.style.opacity = 0; }, 2600); };
-const QAPI = { url: "https://xpbkdnkfufkahaszfycd.supabase.co", key: "sb_publishable_QIAV_9tLUBbDCu7FHqaTEw_zYQ0teEG" };
-const NAPI = { url: "https://zmncqutjtgwxlvrdgwiq.supabase.co", key: "sb_publishable_blNQT3mGUzNadaRARkRpew_dq-tmD4J" };
-const PLATS = {
-  maths_quest:   { ic: "🧮", name: "Maths Quest",   fn: "nest_mq_sync", api: QAPI, open: "https://school-mathquest.com/teacher.html", grades: "KG2 to Grade 5" },
-  science_quest: { ic: "🔬", name: "Science Quest", fn: "nest_sq_sync", api: QAPI, open: "https://science.thinknest.education/teacher.html", grades: "KG2 to Grade 5" },
-  nestory:       { ic: "📚", name: "Nestory",       fn: "nest_ns_sync", api: NAPI, open: "https://nestory.thinknest.education/app.html", grades: "Pre-K to Grade 5" }
-};
-/* grade name → level: Pre-K -2, KG1 -1, KG2 0, Grade 1 … Grade 5 (Year N = Grade N-1) */
-function levelOf(name){
-  const s = String(name || "").toLowerCase().replace(/[\s\-_.]/g, ""); let m;
-  if (/^(prek|prekg|fs1|nursery|pk)$/.test(s)) return -2;
-  if (/^(kg1|fs2)$/.test(s)) return -1;
-  if (/^(kg2|kg|reception)$/.test(s)) return 0;
-  if ((m = s.match(/^(grade|gr|g)(\d+)$/))) return +m[2];
-  if ((m = s.match(/^(year|yr|y)(\d+)$/))) return +m[2] - 1;
-  return null;
-}
+const PLATS = NestSync.PLATS;
 let S, P, KIDS = [], NONUM = [], NOGRADE = [], LINKS = {}, RES = {};
 
 (async () => {
@@ -207,32 +192,9 @@ let S, P, KIDS = [], NONUM = [], NOGRADE = [], LINKS = {}, RES = {};
   draw();
 })();
 
-async function fetchAll(q){ const out = []; for (let f = 0; ; f += 1000) { const { data, error } = await q().range(f, f + 999); if (error) throw error; out.push(...data); if (data.length < 1000) break; } return out; }
-
 async function load(){
-  const set = await sb.from("school_setups").select("year,config").eq("school_id", S.id).order("updated_at", { ascending: false }).limit(1);
-  const year = set.data && set.data[0] ? set.data[0].year : null, grades = (set.data && set.data[0] && set.data[0].config.grades) || [];
-  let cq = sb.from("classes").select("id,name,grade_id").eq("school_id", S.id); if (year) cq = cq.eq("year", year);
-  const classes = (await cq).data || [];
-  const studs = await fetchAll(() => sb.from("students").select("id,full_name,first_name,last_name,student_number,class_id").eq("school_id", S.id).eq("archived", false).order("full_name"));
-  const ct = (await sb.from("class_teachers").select("class_id,teacher_id").in("class_id", classes.map(c => c.id))).data || [];
-  const tids = [...new Set(ct.map(x => x.teacher_id))];
-  const profs = tids.length ? ((await sb.from("profiles").select("id,email").in("id", tids)).data || []) : [];
-  const mail = Object.fromEntries(profs.map(x => [x.id, (x.email || "").toLowerCase()]));
-  const byClass = {}; ct.forEach(x => { if (mail[x.teacher_id]) (byClass[x.class_id] = byClass[x.class_id] || new Set()).add(mail[x.teacher_id]); });
-  const gName = id => (grades.find(g => g.id === id) || {}).name || "";
-  KIDS = []; NONUM = []; NOGRADE = [];
-  studs.forEach(st => {
-    const c = classes.find(x => String(x.id) === String(st.class_id)); if (!c) return;
-    const parts = String(st.full_name || "").trim().split(/\s+/);
-    const first = (st.first_name || parts[0] || "").trim(), last = (st.first_name ? st.last_name : parts.slice(1).join(" ")) || "";
-    const lv = levelOf(gName(c.grade_id));
-    if (!String(st.student_number || "").trim()) { NONUM.push(`${st.full_name} (${c.name})`); return; }
-    if (lv === null) { NOGRADE.push(`${st.full_name} (${c.name}, ${gName(c.grade_id) || "no grade"})`); return; }
-    KIDS.push({ ref: String(st.student_number).trim(), first, last, cls: c.name, level: lv, teachers: [...(byClass[c.id] || [])] });
-  });
-  const pl = (await sb.from("platform_links").select("platform,token,enabled").eq("school_id", String(S.id))).data || [];
-  LINKS = {}; pl.forEach(x => { if (x.enabled && x.token && PLATS[x.platform]) LINKS[x.platform] = x.token; });
+  const c = await NestSync.collect(sb, S.id);
+  KIDS = c.kids; NONUM = c.nonum; NOGRADE = c.nograde; LINKS = c.links;
 }
 
 const li = a => `<ul>${a.map(x => `<li>${esc(typeof x === "string" ? x : x.name + (x.why ? " · " + x.why : ""))}</li>`).join("")}</ul>`;
@@ -271,13 +233,7 @@ function draw(){
 
 async function syncOne(id){
   const Pl = PLATS[id]; RES[id] = { busy: true }; draw();
-  try {
-    const r = await fetch(`${Pl.api.url}/rest/v1/rpc/${Pl.fn}`, { method: "POST", headers: { apikey: Pl.api.key, Authorization: "Bearer " + Pl.api.key, "Content-Type": "application/json" },
-      body: JSON.stringify({ p_token: LINKS[id], p_kids: KIDS }) });
-    const j = await r.json().catch(() => null);
-    if (!r.ok) throw new Error((j && j.message) || `${Pl.name} couldn’t be reached.`);
-    if (j && j.error) throw new Error(j.error === "key" ? `The link to ${Pl.name} needs setting up again.` : j.error === "noteacher" ? `${Pl.name} has no teacher account for your school yet. Add one teacher there first.` : `${Pl.name} said: ${j.error}`);
-    RES[id] = j; toast(`${Pl.name} synced ✓`);
+  try { RES[id] = await NestSync.push(id, KIDS, LINKS[id]); toast(`${Pl.name} synced ✓`);
   } catch (e) { RES[id] = { fail: e.message || String(e) }; }
   draw();
 }
