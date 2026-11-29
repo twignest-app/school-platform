@@ -220,7 +220,7 @@ function draw(){
       ${linked.length ? `<button class="btn" id="syncAll">🔄 Sync all platforms</button>` : ""}</div>
     <section class="card"><h2>Children ready to sync</h2>
       <div class="stats"><div class="stat ok"><b>${KIDS.length}</b>ready</div>${NONUM.length ? `<div class="stat warn"><b>${NONUM.length}</b>no student number</div>` : ""}${NOGRADE.length ? `<div class="stat warn"><b>${NOGRADE.length}</b>grade not recognised</div>` : ""}</div>
-      ${listBox("⚠️ Missing a student number", NONUM, NONUM.length <= 15)}${NONUM.length ? `<p class="note" style="margin:6px 0 0">Open <a href="admissions.html#classes"><b>Admissions → Classes and allocation</b></a>, click <b>Manage</b> on the class: the next student IDs are filled in for you. Press <b>Save students</b> and they are sent to the platforms.</p>` : ""}}
+      ${listBox("⚠️ Missing a student number", NONUM, NONUM.length <= 15)}${NONUM.length ? `<p class="note" style="margin:6px 0 0">Open <a href="admissions.html#classes"><b>Admissions → Classes and allocation</b></a>, click <b>Manage</b> on the class: the next student IDs are filled in for you. Press <b>Save students</b> and they are sent to the platforms.</p>` : ""}
       ${listBox("⚠️ Grade not recognised (grades should be called Pre-K, KG1, KG2 or Grade 1 to Grade 5)", NOGRADE)}
       <p class="note" style="margin-bottom:0">Children who are already on a platform are matched by their student number, or by first name, grade and class, so their codes and progress are kept. Nothing is ever deleted by a sync.</p></section>
     <div class="pgrid">${ids.map(id => `<section class="card pcard"><h2>${PLATS[id].ic} ${PLATS[id].name}</h2>
