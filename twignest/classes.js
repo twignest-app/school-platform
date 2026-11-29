@@ -6,13 +6,14 @@
   /* mode "admissions": classes and children (add, move, allocate). mode "twignest": teachers; children are shown read-only. */
   const ADM = () => mode === "admissions";
   const synced = () => { if (ADM() && window.NestSync) NestSync.soon(ctx.sb, ctx.school.id, ctx.notify); };
+  let RESERVED = new Set();   /* IDs handed out while drawing, so two rows never get the same one */
   function nextId() {
-    const used = new Set(students.map(s => norm(s.student_number)).filter(Boolean));
+    const used = new Set([...students.map(s => norm(s.student_number)).filter(Boolean), ...RESERVED]);
     document.querySelectorAll(".st-n").forEach(i => { if (i.value.trim()) used.add(norm(i.value)); });
     const nums = [...used].filter(x => /^\d+$/.test(x)).map(Number);
     let n = nums.length ? Math.max(...nums) + 1 : Number(String((setup && setup.year) || new Date().getFullYear()).slice(0, 4) + "001");
     while (used.has(String(n))) n++;
-    return String(n);
+    RESERVED.add(String(n)); return String(n);
   }
   function classOptions(sel) {
     return (setup.config.grades || []).map(g => { const cl = classes.filter(c => c.grade_id === g.id); return cl.length ? `<optgroup label="${esc(g.name)}">${cl.map(c => `<option value="${c.id}" ${c.id === sel ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</optgroup>` : ""; }).join("");
@@ -104,7 +105,7 @@
   let addFor = null;
   function teacherName(id) { const t = teachers.find(x => x.id === id); return t ? (t.full_name || t.email) : "Former staff"; }
   function render() {
-    const el = ctx.el;
+    const el = ctx.el; RESERVED = new Set();
     if (!setup) { el.innerHTML = `<div class="card"><h2>Classes and students</h2><p class="note">Finish the school setup first, so TwigNest knows your grades and student groups.</p></div>`; return; }
     const grades = setup.config.grades || [], subs = setup.config.subjects || [];
     const totalSt = students.length;
@@ -165,7 +166,7 @@
     st = st || {}; const parts = String(st.full_name || "").trim().split(/\s+/);
     const first = st.first_name || (st.id ? parts[0] || "" : ""), last = st.first_name ? (st.last_name || "") : (st.id ? parts.slice(1).join(" ") : "");
     return `<tr data-st="${esc(st.id || "")}">
-      <td><input class="st-n" value="${esc(st.id ? st.student_number || "" : nextId())}" placeholder="e.g. 20145" aria-label="Student ID" style="width:100%"></td>
+      <td><input class="st-n" value="${esc(st.id ? st.student_number || nextId() : nextId())}" placeholder="e.g. 20145" aria-label="Student ID" style="width:100%"></td>
       <td><input class="st-f" value="${esc(first)}" aria-label="First name" style="width:100%"></td>
       <td><input class="st-l" value="${esc(last)}" aria-label="Last name" style="width:100%"></td>
       <td><input class="st-a" dir="rtl" value="${esc(st.arabic_name || "")}" aria-label="Arabic name" style="width:100%"></td>
@@ -180,7 +181,7 @@
   }
   function studentEditor(c) {
     const list = students.filter(s => s.class_id === c.id), groups = setup.config.groups || [];
-    return `<div><p class="note" style="margin-top:0">Every student needs a <b>student ID</b>, a <b>first name</b> and a <b>last name</b>. New students get the next student ID automatically (you can change it). To move a child, choose another class for them. The Arabic name and groups are optional.</p>
+    return `<div><p class="note" style="margin-top:0">Every student needs a <b>student ID</b>, a <b>first name</b> and a <b>last name</b>. New students, and students who don’t have one yet, get the next student ID automatically (you can change it), then press <b>Save students</b>. To move a child, choose another class for them. The Arabic name and groups are optional.</p>
       <div style="overflow-x:auto"><table class="st-table" id="stT-${c.id}"><thead><tr><th style="text-align:left;width:14%">Student ID</th><th style="text-align:left;width:20%">First name</th><th style="text-align:left;width:20%">Last name</th><th style="text-align:left;width:16%">Arabic name</th><th style="text-align:left;width:16%">Class</th><th style="text-align:left">Groups</th><th></th></tr></thead>
         <tbody>${list.map(st => stRow(c.id, st, groups)).join("")}${list.length ? "" : stRow(c.id, null, groups)}</tbody></table></div>
       <div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap"><button type="button" class="btn ghost" data-cact="st-add" data-id="${c.id}">+ Add student</button><button class="btn" data-cact="save-students" data-id="${c.id}">Save students</button><span id="stMsg-${c.id}" class="note"></span></div>
