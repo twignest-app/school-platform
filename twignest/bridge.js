@@ -1,8 +1,9 @@
 /* ThinkNest platforms → Nestopia (Whole Nest schools)
-   Reads a summary from Maths Quest, Science Quest and Spelling Bee and matches it to the school's own curriculum objectives.
+   Reads a summary from Maths Quest, Science Quest, Spelling Bee and Nestory and matches it to the school's own curriculum objectives.
    Nothing is saved here: teachers decide what to record. */
 (function () {
   const API = { url: "https://xpbkdnkfufkahaszfycd.supabase.co", key: "sb_publishable_QIAV_9tLUBbDCu7FHqaTEw_zYQ0teEG" };
+  const NAPI = { url: "https://zmncqutjtgwxlvrdgwiq.supabase.co", key: "sb_publishable_blNQT3mGUzNadaRARkRpew_dq-tmD4J" };
   const SQY = { kg2: 1, g1: 2, g2: 3, g3: 4, g4: 5, g5: 6 };
   const P = {
     maths_quest: { label: "Maths Quest", icon: "🧮", rpc: "nest_bridge_mq", nc: "mq-nc.json", subj: /math|numeracy/i,
@@ -10,7 +11,9 @@
     science_quest: { label: "Science Quest", icon: "🔬", rpc: "nest_bridge_sq", nc: "sq-nc.json", subj: /science/i,
       own: (k, NC, g) => !!NC[k] && NC[k].g === String(g) },            // keys look like y3-pl-1, each tagged with its grade
     spelling_bee: { label: "Spelling Bee", icon: "🐝", rpc: "nest_bridge_sb", nc: "sb-nc.json", subj: /english|literacy/i, strand: /spell|transcription/i,
-      own: () => true, prep: x => sbPrep(x) }                           // words are sorted into spelling objectives here
+      own: () => true, prep: x => sbPrep(x) },                          // words are sorted into spelling objectives here
+    nestory: { label: "Nestory", icon: "📚", rpc: "nest_bridge_ns", nc: "ns-nc.json", api: NAPI, subj: /english|literacy/i, strand: /writ|grammar|punctuation|composition|read/i,
+      own: (k, NC, g) => !!NC[k] && +NC[k].y === +g }                   // grammar quiz topics, each tagged with its National Curriculum year
   };
   // Spelling Bee: each word → the spelling objectives it practises, for the child's year (grade 0 = KG2 = Year 1)
   const SUF = new Set(["dbl", "drope", "yi", "ful", "ies", "es", "tion", "sion", "cian", "ture", "sure", "ous", "able", "ance", "cious", "cial", "ly", "ment", "ed", "ing", "pre"]);
@@ -43,7 +46,7 @@
   const norm = v => String(v ?? "").trim().replace(/^0+(?=\d)/, "").toLowerCase();
   const NCS = {}, maps = new Map();
 
-  async function loadNC(id) { if (!NCS[id]) NCS[id] = await fetch(P[id].nc + "?v=20261124c").then(r => r.json()); return NCS[id]; }
+  async function loadNC(id) { if (!NCS[id]) NCS[id] = await fetch(P[id].nc + "?v=20261129").then(r => r.json()); return NCS[id]; }
 
   // Each platform objective is split into its parts; each part goes to the school objective it matches best.
   function mapFor(id, list) {
@@ -60,7 +63,8 @@
   async function one(id, token, studs) {
     const p = P[id]; let j;
     try {
-      const r = await fetch(API.url + "/rest/v1/rpc/" + p.rpc, { method: "POST", headers: { apikey: API.key, Authorization: "Bearer " + API.key, "Content-Type": "application/json" }, body: JSON.stringify({ p_token: token }) });
+      const A = p.api || API;
+      const r = await fetch(A.url + "/rest/v1/rpc/" + p.rpc, { method: "POST", headers: { apikey: A.key, Authorization: "Bearer " + A.key, "Content-Type": "application/json" }, body: JSON.stringify({ p_token: token }) });
       j = await r.json(); if (!r.ok) return { id, p, error: p.label + " couldn’t be reached just now." };
     } catch (e) { return { id, p, error: p.label + " couldn’t be reached just now." }; }
     if (j.error) return { id, p, error: j.error === "off" ? p.label + " sharing is switched off for your school." : "The link to " + p.label + " needs setting up again." };
@@ -70,7 +74,7 @@
     (j.students || []).forEach(x => {
       const sid = byNum[norm(x.ref)]; if (!sid) return; linked++;
       const m = {}; Object.entries(p.prep ? p.prep(x) : (x.nc || {})).forEach(([k, cw]) => { if (p.own(k, NC, x.grade)) m[k] = cw; });   // their own grade's objectives only
-      ev[sid] = { nc: m, last: x.last_seen };
+      ev[sid] = { nc: m, last: x.last_seen, ra: x.reading_age != null ? Math.round(x.reading_age / 12 * 10) / 10 : null, band: x.band ?? null, raAt: x.ra_at || null };
     });
     return { id, p, ev, linked, inClass: studs.length };
   }

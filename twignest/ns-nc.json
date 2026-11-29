@@ -1,0 +1,197 @@
+{
+ "y1-caps": {
+  "y": 1,
+  "s": "Capital letters and full stops",
+  "o": "Beginning to punctuate sentences using a capital letter and a full stop."
+ },
+ "y1-qe": {
+  "y": 1,
+  "s": "Question marks and exclamation marks",
+  "o": "Beginning to punctuate sentences using a capital letter and a full stop, question mark or exclamation mark."
+ },
+ "y1-names": {
+  "y": 1,
+  "s": "Capital letters for names and 'I'",
+  "o": "Using a capital letter for names of people, places, the days of the week, and the personal pronoun 'I'."
+ },
+ "y1-and": {
+  "y": 1,
+  "s": "Joining words and sentences with 'and'",
+  "o": "Joining words and joining clauses using 'and'."
+ },
+ "y1-plural": {
+  "y": 1,
+  "s": "Plurals with -s and -es",
+  "o": "Regular plural noun suffixes -s or -es."
+ },
+ "y1-suffix": {
+  "y": 1,
+  "s": "Endings -ing, -ed, -er and -est",
+  "o": "Suffixes that can be added to verbs where no change is needed in the spelling of root words (-ing, -ed, -er); adding -er and -est to adjectives."
+ },
+ "y1-un": {
+  "y": 1,
+  "s": "The prefix un-",
+  "o": "How the prefix un- changes the meaning of verbs and adjectives."
+ },
+ "y2-types": {
+  "y": 2,
+  "s": "Statements, questions, exclamations and commands",
+  "o": "How the grammatical patterns in a sentence indicate its function as a statement, question, exclamation or command."
+ },
+ "y2-tense": {
+  "y": 2,
+  "s": "Past and present tense",
+  "o": "Correct choice and consistent use of present tense and past tense throughout writing, including the progressive form."
+ },
+ "y2-join": {
+  "y": 2,
+  "s": "Joining words: and, or, but, when, if, that, because",
+  "o": "Subordination (using when, if, that, or because) and co-ordination (using or, and, or but)."
+ },
+ "y2-enp": {
+  "y": 2,
+  "s": "Expanded noun phrases",
+  "o": "Expanded noun phrases for description and specification, for example: the blue butterfly, plain flour, the man in the moon."
+ },
+ "y2-apos": {
+  "y": 2,
+  "s": "Apostrophes",
+  "o": "Apostrophes to mark where letters are missing in spelling and to mark singular possession in nouns."
+ },
+ "y2-commas": {
+  "y": 2,
+  "s": "Commas in lists",
+  "o": "Commas to separate items in a list."
+ },
+ "y2-suffix": {
+  "y": 2,
+  "s": "Endings -ness, -er, -ful, -less, -ly and compound words",
+  "o": "Formation of nouns using suffixes such as -ness, -er and by compounding; formation of adjectives using suffixes such as -ful, -less; use of the suffixes -er, -est in adjectives and -ly to turn adjectives into adverbs."
+ },
+ "y3-conj": {
+  "y": 3,
+  "s": "Conjunctions for time and cause",
+  "o": "Expressing time, place and cause using conjunctions, for example: when, before, after, while, so, because."
+ },
+ "y3-advprep": {
+  "y": 3,
+  "s": "Adverbs and prepositions for time, place and cause",
+  "o": "Expressing time, place and cause using adverbs (then, next, soon, therefore) and prepositions (before, after, during, in, because of)."
+ },
+ "y3-aan": {
+  "y": 3,
+  "s": "A or an",
+  "o": "Use of the forms a or an according to whether the next word begins with a consonant or a vowel."
+ },
+ "y3-perf": {
+  "y": 3,
+  "s": "Present perfect tense",
+  "o": "Use of the present perfect form of verbs instead of the simple past, for example: He has gone out to play, contrasted with He went out to play."
+ },
+ "y3-prefix": {
+  "y": 3,
+  "s": "Prefixes",
+  "o": "Formation of nouns using a range of prefixes, such as super-, anti-, auto-; and words with prefixes such as un-, dis-, mis-, in-, re-, sub-, inter-."
+ },
+ "y3-family": {
+  "y": 3,
+  "s": "Word families",
+  "o": "Word families based on common words, showing how words are related in form and meaning, for example: solve, solution, solver, dissolve, insoluble."
+ },
+ "y3-speech": {
+  "y": 3,
+  "s": "Inverted commas for speech",
+  "o": "Introduction to inverted commas to punctuate direct speech."
+ },
+ "y4-front": {
+  "y": 4,
+  "s": "Fronted adverbials",
+  "o": "Fronted adverbials, for example: Later that day, I heard the bad news. Use of commas after fronted adverbials."
+ },
+ "y4-std": {
+  "y": 4,
+  "s": "Standard English verb forms",
+  "o": "The grammatical difference between plural and possessive -s; Standard English forms for verb inflections instead of local spoken forms, for example: we were instead of we was, or I did instead of I done."
+ },
+ "y4-enp": {
+  "y": 4,
+  "s": "Expanded noun phrases with prepositional phrases",
+  "o": "Noun phrases expanded by the addition of modifying adjectives, nouns and preposition phrases, for example: the strict maths teacher with curly hair."
+ },
+ "y4-poss": {
+  "y": 4,
+  "s": "Plural and possessive -s",
+  "o": "The grammatical difference between plural and possessive -s; apostrophes to mark plural possession."
+ },
+ "y4-pron": {
+  "y": 4,
+  "s": "Pronouns and nouns for clarity",
+  "o": "Appropriate choice of pronoun or noun within and across sentences to aid cohesion and avoid repetition."
+ },
+ "y4-speech": {
+  "y": 4,
+  "s": "Punctuating direct speech",
+  "o": "Use of inverted commas and other punctuation to indicate direct speech, for example, a comma after the reporting clause; end punctuation within inverted commas."
+ },
+ "y5-rel": {
+  "y": 5,
+  "s": "Relative clauses",
+  "o": "Relative clauses beginning with who, which, where, when, whose, that, or an omitted relative pronoun."
+ },
+ "y5-modal": {
+  "y": 5,
+  "s": "Modal verbs and adverbs of possibility",
+  "o": "Indicating degrees of possibility using adverbs (perhaps, surely) or modal verbs (might, should, will, must)."
+ },
+ "y5-paren": {
+  "y": 5,
+  "s": "Parenthesis: brackets, dashes and commas",
+  "o": "Brackets, dashes or commas to indicate parenthesis."
+ },
+ "y5-commas": {
+  "y": 5,
+  "s": "Commas to make meaning clear",
+  "o": "Use of commas to clarify meaning or avoid ambiguity in writing."
+ },
+ "y5-verbs": {
+  "y": 5,
+  "s": "Making verbs: -ate, -ise, -ify and verb prefixes",
+  "o": "Converting nouns or adjectives into verbs using suffixes (-ate, -ise, -ify); verb prefixes (dis-, de-, mis-, over-, re-)."
+ },
+ "y5-cohesion": {
+  "y": 5,
+  "s": "Linking ideas across paragraphs",
+  "o": "Linking ideas across paragraphs using adverbials of time (later), place (nearby) and number (secondly) or tense choices."
+ },
+ "y6-formal": {
+  "y": 6,
+  "s": "Formal and informal language",
+  "o": "The difference between vocabulary typical of informal speech and vocabulary appropriate for formal speech and writing, for example: find out – discover; ask for – request; go in – enter."
+ },
+ "y6-subj": {
+  "y": 6,
+  "s": "The subjunctive",
+  "o": "The difference between structures typical of informal speech and structures appropriate for formal speech and writing, such as the use of subjunctive forms."
+ },
+ "y6-passive": {
+  "y": 6,
+  "s": "Active and passive voice",
+  "o": "Use of the passive to affect the presentation of information in a sentence, for example: I broke the window in the greenhouse versus The window in the greenhouse was broken (by me)."
+ },
+ "y6-syn": {
+  "y": 6,
+  "s": "Synonyms and antonyms",
+  "o": "How words are related by meaning as synonyms and antonyms, for example: big, large, little."
+ },
+ "y6-semi": {
+  "y": 6,
+  "s": "Semi-colons, colons and dashes",
+  "o": "Use of the semi-colon, colon and dash to mark the boundary between independent clauses; use of the colon to introduce a list and use of semi-colons within lists."
+ },
+ "y6-hyphen": {
+  "y": 6,
+  "s": "Hyphens and bullet points",
+  "o": "Use of hyphens to avoid ambiguity, for example: man eating shark versus man-eating shark; punctuation of bullet points to list information."
+ }
+}

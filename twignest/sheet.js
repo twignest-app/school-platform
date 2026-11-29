@@ -458,12 +458,28 @@
     termObjs(tc, t).forEach(o => visible().forEach(s => { if (stat(s.id, o.id)) return; const sg = mqSug(NestBridge.forObj(R, s.id, o.id, list)); if (sg) out.push({ student_id: s.id, obj_id: o.id, status: sg }); }));
     return out;
   }
+  /* Nestory: fill empty Reading age cells with each child's latest Nestory reading age (in years) */
+  function nsRaPending(P, tc, t) {
+    if (!P || P.id !== "nestory" || !P.ev) return [];
+    const k = String(t), out = [];
+    tc.filter(c => c.type === "readingAge").forEach(c => visible().forEach(s => { const e = P.ev[s.id];
+      if (e && e.ra != null && (val(s.id, c.id, k) ?? "") === "") out.push({ student_id: s.id, col_id: c.id, term: k, value: String(e.ra) }); }));
+    return out;
+  }
+  async function nsRaApply() {
+    const [, st] = findStrand(ui.strand), P = platFor(C.subjects.find(x => x.id === ui.sub), st), rows = nsRaPending(P, st.cols.filter(c => !c.baseline), ui.term);
+    if (!rows.length) return;
+    if (!confirm(`Fill ${rows.length} empty Reading age cell${rows.length === 1 ? "" : "s"} from Nestory?\n\nOnly empty cells change, and you can change any of them afterwards.`)) return;
+    rows.forEach(r => { ((R[r.student_id] = R[r.student_id] || {})[r.col_id] = (R[r.student_id] || {})[r.col_id] || {})[r.term] = r.value; });
+    render(); await run(ctx.sb.from("results").upsert(rows));
+  }
   function mqBar(R, tc, t) {
     if (!R) return "";
     if (R.error) return `<div class="mqbar"><b>${R.p.icon} ${esc(R.p.label)}</b> <span class="note">${esc(R.error)}</span></div>`;
     const p = mqPending(R, tc, t);
     return `<div class="mqbar"><div><b>${R.p.icon} ${esc(R.p.label)} results</b> <span class="note">${R.linked} of ${R.inClass} student${R.inClass === 1 ? "" : "s"} linked by student number. The % under a circle is how many ${esc(R.p.label)} answers were right for that objective.</span></div>
-      ${p.length ? `<button class="btn small" data-mqapply="1">Fill ${p.length} empty circle${p.length === 1 ? "" : "s"} from ${esc(R.p.label)}</button>` : `<span class="note">No suggestions for empty circles right now.</span>`}</div>`;
+      ${p.length ? `<button class="btn small" data-mqapply="1">Fill ${p.length} empty circle${p.length === 1 ? "" : "s"} from ${esc(R.p.label)}</button>` : `<span class="note">No suggestions for empty circles right now.</span>`}
+      ${(() => { const ra = nsRaPending(R, tc, t); return ra.length ? `<button class="btn small" data-nsra="1">Fill ${ra.length} Reading age${ra.length === 1 ? "" : "s"} from Nestory</button>` : ""; })()}</div>`;
   }
   async function mqApply() {
     const [, st] = findStrand(ui.strand), R = platFor(C.subjects.find(x => x.id === ui.sub), st), tc = st.cols.filter(c => !c.baseline), rows = mqPending(R, tc, ui.term);
@@ -753,6 +769,7 @@ dialog#tnGaps{border:0;border-radius:18px;padding:0;width:min(860px,95vw);max-he
     }
     if (t.dataset.all) return markAll(t.dataset.all);
     if (t.dataset.mqapply) { t.disabled = true; try { await mqApply(); } finally { t.disabled = false; } return; }
+    if (t.dataset.nsra) { t.disabled = true; try { await nsRaApply(); } finally { t.disabled = false; } return; }
   }
   async function onChange(e) {
     const t = e.target; if (!ctx || !(ctx.el.contains(t) || (t.closest && (t.closest("#tnProfile") || t.closest("#tnGaps"))))) return;
