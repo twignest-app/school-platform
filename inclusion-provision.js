@@ -24,7 +24,7 @@ async function provPane(){
   const regIds = reg.filter(r => r.active !== false).map(r => String(r.student_id)), noProv = regIds.filter(id => !inAny.has(id) && !plans.some(p => String(p.student_id) === id && p.status === "active"));
   pane.innerHTML = `<div class="metrics"><div class="metric"><span>Interventions running</span><b>${running.length}</b></div><div class="metric"><span>Students in an intervention</span><b>${inAny.size}</b></div>
       <div class="metric"><span>On the register with no plan or intervention</span><b style="color:${noProv.length ? "var(--red)" : "var(--plum)"}">${noProv.length}</b></div></div>
-    <div class="card"><div class="row" style="justify-content:space-between"><h2>🧩 Provision map</h2><div class="row"><button class="btn ghost small" id="pmWord">⬇ Word</button><button class="btn small" id="pmNew">+ Add an intervention</button></div></div>
+    <div class="card"><div class="row" style="justify-content:space-between"><h2>Provision map</h2><div class="row"><button class="btn ghost small" id="pmWord">Word</button><button class="btn small" id="pmNew">+ Add an intervention</button></div></div>
       <p class="note" style="margin-top:0">Every intervention, who it’s for, and whether it’s working. Record a starting and finishing measure for each student to show impact.</p>
       ${byArea.length ? byArea.map(([a, list]) => `<h3 style="color:var(--plum);margin:14px 0 6px">${esc(a)}</h3><div class="tablewrap"><table class="reg"><tr><th>Intervention</th><th class="hide-sm">Who and how often</th><th>Students</th><th>Impact</th><th>Status</th></tr>
         ${list.map(i => { const im = impactOf(i.id); return `<tr><td><button class="nm" data-iv="${i.id}">${esc(i.name)}</button>${i.start_date ? `<br><span class="note">${fmt(i.start_date)}${i.end_date ? " to " + fmt(i.end_date) : ""}</span>` : ""}</td><td class="hide-sm">${esc([i.staff, i.frequency, i.weeks ? i.weeks + " weeks" : ""].filter(Boolean).join(" · "))}</td>
@@ -80,7 +80,7 @@ function examPane(){
   const by = {}; rows.forEach(([s, a]) => { const k = String(s.id); by[k] = by[k] || [s, new Set()]; a.forEach(x => by[k][1].add(x)); });
   const list = Object.values(by).sort((a, b) => String((cls(a[0].class_id) || {}).name).localeCompare(String((cls(b[0].class_id) || {}).name), undefined, { numeric: true }) || a[0].full_name.localeCompare(b[0].full_name));
   const counts = {}; list.forEach(([, a]) => a.forEach(x => counts[x] = (counts[x] || 0) + 1));
-  pane.innerHTML = `<div class="card"><div class="row" style="justify-content:space-between"><h2>📝 Exam arrangements</h2>${list.length ? '<button class="btn ghost small" id="exWord">⬇ Word: list for exam week</button>' : ""}</div>
+  pane.innerHTML = `<div class="card"><div class="row" style="justify-content:space-between"><h2>Exam arrangements</h2>${list.length ? '<button class="btn ghost small" id="exWord">Word: list for exam week</button>' : ""}</div>
     <p class="note" style="margin-top:0">Made automatically from the exam and assessment arrangements ticked in each student’s IEP. To change one, edit the student’s IEP.</p>
     ${list.length ? `<p style="margin:0 0 10px">${Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([k, n]) => `<span class="tag eal">${esc(k)} · ${n}</span>`).join("")}</p>
       <div class="tablewrap"><table class="reg"><tr><th>Class</th><th>Student</th><th>Arrangements</th></tr>${list.map(([s, a]) => `<tr><td>${esc((cls(s.class_id) || {}).name || "")}</td><td><b>${esc(s.full_name)}</b></td><td>${[...a].map(x => `<span class="tag other">${esc(x)}</span>`).join("")}</td></tr>`).join("")}</table></div>`
@@ -98,14 +98,14 @@ async function transPane(){
   if (!(await provLoad())) { pane.innerHTML = '<div class="card"><div class="msg">Transition notes need their database step first. Please run the Inclusion provision update in Supabase.</div></div>'; return; }
   const yr = acYear(), list = reg.filter(r => r.active !== false && stud(r.student_id)).map(r => stud(r.student_id)).sort((a, b) => String((cls(a.class_id) || {}).name).localeCompare(String((cls(b.class_id) || {}).name), undefined, { numeric: true }) || a.full_name.localeCompare(b.full_name));
   const noteOf = id => trans.find(t => t.student_id === String(id) && t.year === yr), done = list.filter(s => noteOf(s.id)).length;
-  pane.innerHTML = `<div class="card"><div class="row" style="justify-content:space-between"><h2>🔄 Transition notes · ${esc(yr)}</h2><span class="note">${done} of ${list.length} written</span></div>
+  pane.innerHTML = `<div class="card"><div class="row" style="justify-content:space-between"><h2>Transition notes · ${esc(yr)}</h2><span class="note">${done} of ${list.length} written</span></div>
     <p class="note" style="margin-top:0">A short handover for each student on the register, for next year’s teachers. They see it on the student in Inclusion.</p>
     ${list.length ? `<div class="tablewrap"><table class="reg"><tr><th>Student</th><th>Class</th><th>Note</th></tr>${list.map(s => { const n = noteOf(s.id); return `<tr><td><b>${esc(s.full_name)}</b></td><td>${esc((cls(s.class_id) || {}).name || "")}</td><td>${n ? `<span class="tag eal">✓ Written</span> ` : ""}<button class="btn ghost small" data-tn="${esc(s.id)}">${n ? "Edit" : "Write"}</button></td></tr>`; }).join("")}</table></div>` : '<p class="note" style="margin:0">No students on the register.</p>'}</div>`;
   pane.querySelectorAll("[data-tn]").forEach(b => b.onclick = () => editTrans(b.dataset.tn));
 }
 function editTrans(sid){
   const yr = acYear(), n = trans.find(t => t.student_id === String(sid) && t.year === yr) || {}, s = stud(sid);
-  dlg.innerHTML = `<form class="dlg"><h2>🔄 Transition note · ${esc(s.full_name)}</h2><p class="note" style="margin-top:0">${esc(yr)} · for next year’s teachers</p>
+  dlg.innerHTML = `<form class="dlg"><h2>Transition note · ${esc(s.full_name)}</h2><p class="note" style="margin-top:0">${esc(yr)} · for next year’s teachers</p>
     <label class="f">What works well <textarea name="w" rows="3" placeholder="For example: short tasks with a visual timer; praise in private">${esc(n.works || "")}</textarea></label>
     <label class="f">Strategies to keep using <textarea name="s" rows="3">${esc(n.strategies || "")}</textarea></label>
     <label class="f">Things to watch <textarea name="t" rows="2" placeholder="For example: anxious at the start of term; struggles with change">${esc(n.watch || "")}</textarea></label>
@@ -120,6 +120,6 @@ function editTrans(sid){
 async function provStudentHtml(sid){
   try { const [a, b] = await Promise.all([sb.from("inclusion_intervention_students").select("*, inclusion_interventions(name,frequency,status)").eq("student_id", String(sid)), sb.from("inclusion_transitions").select("*").eq("student_id", String(sid)).order("year", { ascending: false }).limit(1)]);
     const iv = (a.data || []).filter(x => x.inclusion_interventions), t = (b.data || [])[0];
-    return `${iv.length ? `<div class="box"><h3>🧩 Interventions</h3>${iv.map(x => `<p style="margin:4px 0">${esc(x.inclusion_interventions.name)} <span class="note">· ${esc(x.inclusion_interventions.frequency || "")}${x.impact ? " · " + IMPACT[x.impact][0] : ""}</span></p>`).join("")}</div>` : ""}
-      ${t ? `<div class="box"><h3>🔄 Transition note (${esc(t.year)})</h3>${t.works ? `<p style="margin:4px 0"><b>What works:</b> ${esc(t.works)}</p>` : ""}${t.strategies ? `<p style="margin:4px 0"><b>Strategies:</b> ${esc(t.strategies)}</p>` : ""}${t.watch ? `<p style="margin:4px 0"><b>Watch for:</b> ${esc(t.watch)}</p>` : ""}${t.contact ? `<p class="note" style="margin:4px 0">Contact: ${esc(t.contact)}</p>` : ""}</div>` : ""}`; } catch (_) { return ""; }
+    return `${iv.length ? `<div class="box"><h3>Interventions</h3>${iv.map(x => `<p style="margin:4px 0">${esc(x.inclusion_interventions.name)} <span class="note">· ${esc(x.inclusion_interventions.frequency || "")}${x.impact ? " · " + IMPACT[x.impact][0] : ""}</span></p>`).join("")}</div>` : ""}
+      ${t ? `<div class="box"><h3>Transition note (${esc(t.year)})</h3>${t.works ? `<p style="margin:4px 0"><b>What works:</b> ${esc(t.works)}</p>` : ""}${t.strategies ? `<p style="margin:4px 0"><b>Strategies:</b> ${esc(t.strategies)}</p>` : ""}${t.watch ? `<p style="margin:4px 0"><b>Watch for:</b> ${esc(t.watch)}</p>` : ""}${t.contact ? `<p class="note" style="margin:4px 0">Contact: ${esc(t.contact)}</p>` : ""}</div>` : ""}`; } catch (_) { return ""; }
 }

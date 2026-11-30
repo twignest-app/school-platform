@@ -147,7 +147,7 @@ const FW = [
   ["6.5", "Management, staffing, facilities and resources", ["Staffing and professional development", "Use of premises and resources", "Day-to-day management"]]
 ];
 const fw = ref => FW.find(f => f[0] === ref) || [ref, "", []];
-const KINDS = { photo: "📷 Photo", file: "📄 Document", link: "🔗 Link", note: "📝 Write-up", data: "📊 Data" };
+const KINDS = { photo: "Photo", file: "Document", link: "Link", note: "Write-up", data: "Data" };
 
 let me, school, isLead = false, packs = [], items = [], urls = {}, gnCounts = {}, gnPhotos = [];
 const KIND_GN = { formal_observation: "Lesson observation", learning_walk: "Learning walk", appraisal: "Appraisal" };
@@ -183,7 +183,7 @@ function home(){
     ${packs.length ? `<div class="packs">${packs.map(p => { const n = itemsOf(p.id).length; return `<button class="pk" data-pack="${esc(p.id)}"><span class="ref">SEF EVIDENCE: ${esc(p.standard)}</span><h3 style="margin:6px 0 4px">${esc(p.title || fw(p.standard)[1])}</h3><p class="note" style="margin:0">${n} piece${n === 1 ? "" : "s"} of evidence${gnCounts[p.standard] ? ` · 📷 ${gnCounts[p.standard]} from GrowNest` : ""}${p.year ? " · " + esc(p.year) : ""}</p></button>`; }).join("")}</div>`
       : `<div class="card empty"><p class="note">No evidence packs yet.${isLead ? " Start one for the standard you’re working on." : " Your school leaders will start one."}</p></div>`}`;
   const waiting = Object.entries(gnCounts).filter(([std]) => fw(std)[1] && !packs.some(p => p.standard === std)).sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true }));
-  if (waiting.length) app.insertAdjacentHTML("beforeend", `<div class="card" style="margin-top:16px;border-left:5px solid var(--plum)"><h2>📷 Photos from GrowNest waiting for a pack</h2><p class="note" style="margin-top:0">Photos taken in lesson observations and learning walks go to the pack for the standard of the indicator chosen for each photo.</p>
+  if (waiting.length) app.insertAdjacentHTML("beforeend", `<div class="card" style="margin-top:16px;border-left:5px solid var(--plum)"><h2>Photos from GrowNest waiting for a pack</h2><p class="note" style="margin-top:0">Photos taken in lesson observations and learning walks go to the pack for the standard of the indicator chosen for each photo.</p>
     ${waiting.map(([std, n]) => `<div class="row" style="justify-content:space-between;border-top:1px solid var(--line);padding:8px 0"><span><b>${esc(std)} ${esc(fw(std)[1])}</b> <span class="note">· ${n} photo${n === 1 ? "" : "s"}</span></span>${isLead ? `<button class="btn small" data-mk="${esc(std)}">Create the pack</button>` : ""}</div>`).join("")}</div>`);
   app.querySelectorAll("[data-mk]").forEach(b => b.onclick = async () => { const yr = new Date().getMonth() >= 7 ? new Date().getFullYear() + "–" + (new Date().getFullYear() + 1) : (new Date().getFullYear() - 1) + "–" + new Date().getFullYear();
     const { data, error } = await sb.from("evidence_packs").insert({ school_id: school.id, standard: b.dataset.mk, year: yr, created_by: me.id }).select().single(); if (error) return toast(error.message);
@@ -222,12 +222,12 @@ async function packView(id){
   const covered = el => its.some(i => (i.elements || []).includes(el));
   app.innerHTML = `<div class="phead"><div><button class="btn ghost small" id="back">← All packs</button>
       <p class="ref" style="margin:12px 0 0;font-weight:800;color:var(--plum)">SEF EVIDENCE: ${esc(p.standard)}</p><h1 class="ptitle" style="margin-top:2px">${esc(p.title || F[1])}</h1><p class="note">${esc(F[1])}${p.year ? " · " + esc(p.year) : ""}</p></div>
-    <div class="row">${isLead ? '<button class="btn ghost" id="editP">Edit</button>' : ""}<button class="btn ghost" id="pptx">⬇ PowerPoint</button><button class="btn ghost" id="word">⬇ Word</button><button class="btn" id="addE">+ Add evidence</button></div></div>
+    <div class="row">${isLead ? '<button class="btn ghost" id="editP">Edit</button>' : ""}<button class="btn ghost" id="pptx">PowerPoint</button><button class="btn ghost" id="word">Word</button><button class="btn" id="addE">+ Add evidence</button></div></div>
     ${p.context ? `<div class="card"><h2>Context</h2><p style="margin:0;white-space:pre-line">${esc(p.context)}</p></div>` : ""}
     <div class="card"><h2>What inspectors usually look for</h2><ul class="chk" style="margin:0;padding-left:0;list-style:none">${F[2].map(el => `<li class="${covered(el) ? "ok" : ""}">${covered(el) ? "✅" : "⬜"} ${esc(el)}</li>`).join("")}</ul>
       <p class="note" style="margin:8px 0 0">Tag each piece of evidence with what it shows, and this list fills in.</p></div>
     <div class="card"><h2>Evidence <span class="note">(${its.length})</span></h2>${its.length ? its.map(evHtml).join("") : '<p class="note" style="margin:0">No evidence yet. Add photos of students’ work and learning, documents, links or a short write-up.</p>'}</div>
-    <div class="card" id="gnBox"><h2>📷 From GrowNest observations and learning walks</h2><p class="note">Loading photos…</p></div>`;
+    <div class="card" id="gnBox"><h2>From GrowNest observations and learning walks</h2><p class="note">Loading photos…</p></div>`;
   document.getElementById("back").onclick = () => { history.pushState(null, "", "evidence.html"); home(); };
   const ep = document.getElementById("editP"); if (ep) ep.onclick = () => editPack(p);
   document.getElementById("addE").onclick = () => editItem(p, null);
@@ -243,12 +243,12 @@ async function packView(id){
 }
 async function gnSection(p){
   const box = document.getElementById("gnBox"); if (!box) return;
-  try { const { data, error } = await sb.rpc("ev_grownest_photos", { p_standard: p.standard }); if (error) throw error; gnPhotos = data || []; } catch (e) { box.innerHTML = '<h2>📷 From GrowNest</h2><p class="note" style="margin:0">Photos from GrowNest need the database step for this update.</p>'; gnPhotos = []; return; }
+  try { const { data, error } = await sb.rpc("ev_grownest_photos", { p_standard: p.standard }); if (error) throw error; gnPhotos = data || []; } catch (e) { box.innerHTML = '<h2>From GrowNest</h2><p class="note" style="margin:0">Photos from GrowNest need the database step for this update.</p>'; gnPhotos = []; return; }
   const hidden = new Set(p.hidden_photos || []), shown = gnPhotos.filter(x => !hidden.has(String(x.id))), hid = gnPhotos.filter(x => hidden.has(String(x.id)));
   const card = (x, isHidden) => `<div style="border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--card);${isHidden ? "opacity:.5" : ""}"><img data-path="${esc(x.path)}" alt="${esc(x.caption || x.indicator || "Evidence photo")}" style="width:100%;height:160px;object-fit:cover;background:var(--empty);display:block">
     <div style="padding:10px 12px"><b style="font-size:14px">${esc(x.caption || x.indicator || "Photo")}</b><br><span class="note" style="font-size:12.5px">${esc([x.ref, x.indicator].filter(Boolean).join(" "))}<br>${esc([KIND_GN[x.kind] || "Observation", x.grade, x.subject].filter(Boolean).join(" · "))}${x.date ? " · " + fmt(x.date) : ""}</span>
     ${isLead ? `<p style="margin:8px 0 0"><button class="btn ghost small" data-hide="${esc(x.id)}">${isHidden ? "Show in the pack" : "Hide from the pack"}</button></p>` : ""}</div></div>`;
-  box.innerHTML = `<h2>📷 From GrowNest observations and learning walks <span class="note">(${shown.length})</span></h2>
+  box.innerHTML = `<h2>From GrowNest observations and learning walks <span class="note">(${shown.length})</span></h2>
     <p class="note" style="margin-top:0">Photos tagged with a ${esc(p.standard)} indicator in GrowNest appear here automatically, and go into the PowerPoint and Word. Teachers’ names are never shown.</p>
     ${shown.length ? `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px">${shown.map(x => card(x, false)).join("")}</div>` : '<p class="note" style="margin:0">No photos yet for this standard. In GrowNest, choose a ' + esc(p.standard) + ' indicator for a photo and it will appear here.</p>'}
     ${hid.length ? `<details style="margin-top:12px"><summary class="note">Hidden from this pack (${hid.length})</summary><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;margin-top:10px">${hid.map(x => card(x, true)).join("")}</div></details>` : ""}`;

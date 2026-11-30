@@ -50,7 +50,7 @@ function draw(){
   if (ui.sid) return student(ui.sid);
   const toCheck = people.filter(p => p.kind === "collector" && p.id_path && !p.verified_at).length;
   app.innerHTML = `<div class="phead"><div><h1 class="ptitle">Pick-up and contacts</h1><p class="note" style="margin:0">Who can collect each child, who to call in an emergency, and who must not collect them. Parents keep this up to date in the Parent Portal.</p></div>
-      <div class="row"><button class="btn ghost" id="prt">🖨️ Print a class list</button></div></div>
+      <div class="row"><button class="btn ghost" id="prt">Print a class list</button></div></div>
     <div class="tabs" role="tablist"><button class="tab" data-t="find" aria-selected="${ui.tab === "find"}">Find a student</button>${lead ? `<button class="tab" data-t="check" aria-selected="${ui.tab === "check"}">Needs attention${toCheck ? ` (${toCheck})` : ""}</button>` : ""}</div><div id="pane"></div>`;
   app.querySelectorAll("[data-t]").forEach(b => b.onclick = () => { ui.tab = b.dataset.t; history.replaceState(null, "", "#" + ui.tab); draw(); });
   document.getElementById("prt").onclick = printDialog;
@@ -73,9 +73,9 @@ function check(){
   const pane = document.getElementById("pane"), ids = people.filter(p => p.kind === "collector" && p.id_path && !p.verified_at);
   const noC = studs.filter(s => !of(s.id).some(p => p.kind === "collector")), noE = studs.filter(s => !of(s.id).some(p => p.kind === "emergency"));
   const sn = id => (studs.find(s => String(s.id) === String(id)) || {}).full_name || "";
-  pane.innerHTML = `<div class="card"><h2>🪪 IDs to check (${ids.length})</h2>${ids.length ? ids.map(p => `<button class="srow" data-s="${p.student_id}"><span class="grow"><b>${esc(p.name)}</b>${p.relation ? " · " + esc(p.relation) : ""}<br><span class="note">For ${esc(sn(p.student_id))} (${esc(clsName((studs.find(s => String(s.id) === String(p.student_id)) || {}).class_id))})</span></span><span class="cnt part">Check the ID</span></button>`).join("") : '<p class="note">All IDs are checked. ✨</p>'}</div>
-    <div class="card"><h2>🚗 No one listed to collect (${noC.length})</h2><p class="note" style="margin-top:0">${noC.length ? esc(noC.slice(0, 60).map(s => s.full_name).join(", ")) + (noC.length > 60 ? "…" : "") : "Every student has someone listed. ✨"}</p></div>
-    <div class="card"><h2>📞 No emergency contact (${noE.length})</h2><p class="note" style="margin-top:0">${noE.length ? esc(noE.slice(0, 60).map(s => s.full_name).join(", ")) + (noE.length > 60 ? "…" : "") : "Every student has an emergency contact. ✨"}</p></div>`;
+  pane.innerHTML = `<div class="card"><h2>IDs to check (${ids.length})</h2>${ids.length ? ids.map(p => `<button class="srow" data-s="${p.student_id}"><span class="grow"><b>${esc(p.name)}</b>${p.relation ? " · " + esc(p.relation) : ""}<br><span class="note">For ${esc(sn(p.student_id))} (${esc(clsName((studs.find(s => String(s.id) === String(p.student_id)) || {}).class_id))})</span></span><span class="cnt part">Check the ID</span></button>`).join("") : '<p class="note">All IDs are checked.</p>'}</div>
+    <div class="card"><h2>No one listed to collect (${noC.length})</h2><p class="note" style="margin-top:0">${noC.length ? esc(noC.slice(0, 60).map(s => s.full_name).join(", ")) + (noC.length > 60 ? "…" : "") : "Every student has someone listed."}</p></div>
+    <div class="card"><h2>No emergency contact (${noE.length})</h2><p class="note" style="margin-top:0">${noE.length ? esc(noE.slice(0, 60).map(s => s.full_name).join(", ")) + (noE.length > 60 ? "…" : "") : "Every student has an emergency contact."}</p></div>`;
   pane.querySelectorAll("[data-s]").forEach(b => b.onclick = () => { ui.sid = b.dataset.s; history.replaceState(null, "", "#s=" + ui.sid); draw(); });
 }
 
@@ -87,14 +87,14 @@ async function student(sid){
   app.innerHTML = `<p><a href="#" class="note" id="back">← All students</a></p>
     <div class="phead"><div><h1 class="ptitle">${esc(s.full_name)}</h1><p class="note" style="margin:0">${esc(clsName(s.class_id))}</p></div>${lead ? '<div class="row"><button class="btn" id="add">+ Add a person</button></div>' : ""}</div>
     ${block.length ? `<div class="blk">⛔ Must NOT collect ${esc(s.full_name.split(" ")[0])}: ${block.map(p => esc(p.name) + (p.relation ? " (" + esc(p.relation) + ")" : "") + (p.note ? " · " + esc(p.note) : "")).join("; ")}. If this person comes to collect, do not release the child and tell a school leader straight away.</div>` : ""}
-    ${info && (info.allergies || info.conditions) ? `<div class="blk" style="border-color:var(--amber);background:var(--amber-soft);color:var(--amber)">🩺 ${info.allergies ? "Allergies: " + esc(info.allergies) : ""}${info.allergies && info.conditions ? " · " : ""}${info.conditions ? "Medical: " + esc(info.conditions) : ""}</div>` : ""}
+    ${info && (info.allergies || info.conditions) ? `<div class="blk" style="border-color:var(--amber);background:var(--amber-soft);color:var(--amber)">${info.allergies ? "Allergies: " + esc(info.allergies) : ""}${info.allergies && info.conditions ? " · " : ""}${info.conditions ? "Medical: " + esc(info.conditions) : ""}</div>` : ""}
     ${["collector", "emergency", "blocked"].map(k => { const list = L.filter(p => p.kind === k);
       return `<div class="card"><h2>${KIND[k][0]} ${KIND[k][1]}</h2>${list.length ? list.map(p => `<div class="pp"><div class="ph" data-ph="${esc(p.photo_path || "")}">${p.photo_path ? "" : KIND[k][0]}</div>
-        <div><b>${esc(p.name)}</b>${p.relation ? " · " + esc(p.relation) : ""}${p.phone ? `<small>📞 <a href="tel:${esc(p.phone.replace(/[^\d+]/g, ""))}">${esc(p.phone)}</a></small>` : ""}${p.note ? `<small>${esc(p.note)}</small>` : ""}
+        <div><b>${esc(p.name)}</b>${p.relation ? " · " + esc(p.relation) : ""}${p.phone ? `<small><a href="tel:${esc(p.phone.replace(/[^\d+]/g, ""))}">${esc(p.phone)}</a></small>` : ""}${p.note ? `<small>${esc(p.note)}</small>` : ""}
           <small>${p.by_staff ? "Added by the school" : "Added by a parent"}${k === "collector" ? (p.verified_at ? " · <b style='color:var(--sage)'>✓ ID checked</b>" : p.id_path ? " · <b style='color:var(--amber)'>ID not checked yet</b>" : " · no ID photo") : ""}</small></div>
-        <div class="row">${lead && p.id_path ? `<button class="btn ghost small" data-id="${p.id}">🪪 ${p.verified_at ? "See ID" : "Check ID"}</button>` : ""}${lead ? `<button class="mini" data-rm="${p.id}">Remove</button>` : ""}</div></div>`).join("")
+        <div class="row">${lead && p.id_path ? `<button class="btn ghost small" data-id="${p.id}">${p.verified_at ? "See ID" : "Check ID"}</button>` : ""}${lead ? `<button class="mini" data-rm="${p.id}">Remove</button>` : ""}</div></div>`).join("")
         : `<p class="note">${k === "blocked" ? "No restrictions." : "No one yet."}</p>`}
-        ${k === "emergency" && info && ((info.contacts || []).length || (info.emergency || []).length) ? `<h3 style="margin:12px 0 4px;font-size:15px">On the school record</h3>${[...(info.contacts || []).filter(x => x && x.from !== "parent"), ...(info.emergency || [])].filter(x => x && (x.name || x.phone)).map(x => `<div class="pp" style="grid-template-columns:64px 1fr"><div class="ph">👪</div><div><b>${esc(x.name || "")}</b>${x.relation ? " · " + esc(x.relation) : ""}${x.phone ? `<small>📞 <a href="tel:${esc(String(x.phone).replace(/[^\d+]/g, ""))}">${esc(x.phone)}</a></small>` : ""}</div></div>`).join("")}` : ""}</div>`; }).join("")}`;
+        ${k === "emergency" && info && ((info.contacts || []).length || (info.emergency || []).length) ? `<h3 style="margin:12px 0 4px;font-size:15px">On the school record</h3>${[...(info.contacts || []).filter(x => x && x.from !== "parent"), ...(info.emergency || [])].filter(x => x && (x.name || x.phone)).map(x => `<div class="pp" style="grid-template-columns:64px 1fr"><div class="ph">👪</div><div><b>${esc(x.name || "")}</b>${x.relation ? " · " + esc(x.relation) : ""}${x.phone ? `<small><a href="tel:${esc(String(x.phone).replace(/[^\d+]/g, ""))}">${esc(x.phone)}</a></small>` : ""}</div></div>`).join("")}` : ""}</div>`; }).join("")}`;
   document.getElementById("back").onclick = e => { e.preventDefault(); ui.sid = null; history.replaceState(null, "", "#" + ui.tab); draw(); };
   const ad = document.getElementById("add"); if (ad) ad.onclick = () => addDialog(s);
   app.querySelectorAll("[data-ph]").forEach(async el => { if (!el.dataset.ph) return; const u = await signed(el.dataset.ph); if (u) el.innerHTML = `<img src="${u}" alt="" class="ph">`; });
@@ -104,7 +104,7 @@ async function student(sid){
 }
 async function idDialog(p){
   const u = await signed(p.id_path);
-  dlg.innerHTML = `<form class="dlg" method="dialog"><h2>🪪 ${esc(p.name)}</h2>${u ? `<img src="${u}" class="idimg" alt="ID photo">` : '<p class="msg">The ID photo couldn’t be loaded.</p>'}
+  dlg.innerHTML = `<form class="dlg" method="dialog"><h2>${esc(p.name)}</h2>${u ? `<img src="${u}" class="idimg" alt="ID photo">` : '<p class="msg">The ID photo couldn’t be loaded.</p>'}
     <p class="note" style="margin:0">Check the name matches and the ID is in date. ${p.verified_at ? `Checked on ${new Date(p.verified_at).toLocaleDateString("en-GB")}.` : ""}</p>
     <div class="row" style="justify-content:flex-end"><button class="btn ghost" value="cancel">Close</button>${p.verified_at ? "" : '<button class="btn" value="ok">✓ ID checked</button>'}</div></form>`;
   dlg.showModal(); dlg.onchange = null; dlg.onclick = null;

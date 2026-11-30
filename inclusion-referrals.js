@@ -30,7 +30,7 @@ async function refLoad(){
 /* ===== Teacher: refer a student ===== */
 function openReferral(rid){
   const r = rid ? refs.find(x => String(x.id) === String(rid)) : null;
-  dlg.innerHTML = `<form class="dlg"><h2>${r ? "Edit referral" : "🙋 Refer a student to the inclusion team"}</h2>
+  dlg.innerHTML = `<form class="dlg"><h2>${r ? "Edit referral" : "Refer a student to the inclusion team"}</h2>
     <p class="note" style="margin:0">The inclusion head will review this and may ask a team member to observe the student in your lesson.</p>
     ${r ? `<p><b>${esc(stud(r.student_id).full_name)}</b></p>` : `<label class="f">Student <select name="s" required><option value="">Choose…</option>${studs.map(s => `<option value="${esc(s.id)}">${esc(s.full_name)}${cls(s.class_id) ? " · " + esc(cls(s.class_id).name) : ""}</option>`).join("")}</select></label>`}
     ${r && r.status === "more_info" && r.head_note ? `<div class="box"><b>The inclusion head asked:</b> ${esc(r.head_note)}</div>` : ""}
@@ -81,7 +81,7 @@ function tasksHtml(){
 /* Teacher's Inclusion page: their referrals and requests */
 function refTeacherHtml(){
   const mine = refs.filter(r => r.teacher_id === me.id || events.some(e => String(e.referral_id) === String(r.id) && e.teacher_id === me.id));
-  return tasksHtml() + `<div class="card"><div class="row" style="justify-content:space-between"><h2>My referrals</h2><button class="btn" id="newref">🙋 Refer a student</button></div>
+  return tasksHtml() + `<div class="card"><div class="row" style="justify-content:space-between"><h2>My referrals</h2><button class="btn" id="newref">Refer a student</button></div>
     ${mine.length ? `<div class="tablewrap"><table class="reg"><tr><th>Student</th><th>Sent</th><th>Where it is now</th></tr>${mine.map(r => `<tr><td><button class="nm" data-ref="${esc(r.id)}">${esc(stud(r.student_id) ? stud(r.student_id).full_name : "Student")}</button></td><td>${fmt((r.created_at || "").slice(0, 10))}</td><td>${refTag(r)}</td></tr>`).join("")}</table></div>`
       : '<p class="note" style="margin:0">If you’re worried about a student, refer them here. The inclusion team will follow it up with you.</p>'}</div>`;
 }
@@ -106,7 +106,7 @@ function openRefCase(rid){
       ${!ev || ev.status === "reschedule" ? propForm("observation") : ev.status === "proposed" ? `<p class="note" style="margin:0">Waiting for the teacher to confirm ${dt(ev.starts_at)}.</p>` : `<p class="note" style="margin:0">Booked for ${dt(ev.starts_at)}.</p>`}
       ${r.status === "scheduled" && !o ? `<p style="margin:10px 0 0"><button class="btn" id="writeObs">Write the observation feedback</button></p>` : ""}</div>`;
   if (ev && ev.teacher_id === me.id && ev.status === "proposed" && ev.proposed_by !== me.id) act += `<div class="box"><h3>${ev.kind === "parent_meeting" ? "Parent meeting" : "Observation"} request</h3><p style="margin:0 0 8px">${esc(nameOf(ev.staff_id) || "The inclusion team")} proposed <b>${dt(ev.starts_at)}</b>${ev.location ? " · " + esc(ev.location) : ""}.</p>
-      <div class="row"><button class="btn" id="evOk">✅ Confirm</button></div>
+      <div class="row"><button class="btn" id="evOk">Confirm</button></div>
       <div class="two" style="margin-top:10px"><label class="f">Or suggest another time <input type="datetime-local" id="sugAt"></label><label class="f">Note <input type="text" id="sugNote" placeholder="For example: I teach PE then; Tuesday after break works"></label></div><button class="btn ghost small" id="evSug" style="margin-top:8px">Suggest this time</button></div>`;
   if (teacher && r.status === "more_info") act += `<div class="box"><p style="margin:0 0 8px"><b>The inclusion head asked:</b> ${esc(r.head_note || "")}</p><button class="btn" id="editRef">Add the information</button></div>`;
   if (head && r.status === "observed") act += `<div class="box"><h3>Decide next steps</h3><div class="checks">${Object.entries(OUTCOMES).map(([k, v]) => `<label><input type="radio" name="oc" value="${k}" ${o && o.recommendation === k ? "checked" : ""}> ${v}</label>`).join("")}</div>
@@ -123,7 +123,7 @@ function openRefCase(rid){
     ${r.decline_reason ? `<div class="box"><b>Why it wasn’t taken forward:</b> ${esc(r.decline_reason)}</div>` : ""}
     ${o && (isMgr) ? `<div class="box"><h3>Observation feedback · ${esc(nameOf(o.observer_id))} · ${fmt((o.observed_on || "").slice(0, 10))}</h3>${o.lesson ? `<p class="note" style="margin:0">${esc(o.lesson)}</p>` : ""}<p style="margin:6px 0 0"><b>Strengths:</b> ${esc(o.strengths || "–")}</p><p style="margin:6px 0 0"><b>Difficulties seen:</b> ${esc(o.difficulties || "–")}</p><p style="margin:6px 0 0"><b>Strategies tried or suggested:</b> ${esc(o.strategies || "–")}</p><p style="margin:6px 0 0"><b>Recommendation:</b> ${esc(OUTCOMES[o.recommendation] || "")}${o.notes ? " · " + esc(o.notes) : ""}</p></div>` : ""}
     ${r.outcome_note ? `<div class="box"><b>Next steps from the inclusion team:</b> ${esc(r.outcome_note)}</div>` : ""}
-    ${evs.length ? `<div class="box"><h3>Calendar</h3>${evs.map(e => `<p style="margin:4px 0" class="note">${e.kind === "parent_meeting" ? "👪 Parent meeting" : "👀 Observation"} · ${dt(e.starts_at)} · ${esc({ proposed: "waiting for confirmation", confirmed: "confirmed", reschedule: "new time suggested", done: "done", cancelled: "cancelled" }[e.status] || e.status)}</p>`).join("")}</div>` : ""}</div>`;
+    ${evs.length ? `<div class="box"><h3>Calendar</h3>${evs.map(e => `<p style="margin:4px 0" class="note">${e.kind === "parent_meeting" ? "Parent meeting" : "Observation"} · ${dt(e.starts_at)} · ${esc({ proposed: "waiting for confirmation", confirmed: "confirmed", reschedule: "new time suggested", done: "done", cancelled: "cancelled" }[e.status] || e.status)}</p>`).join("")}</div>` : ""}</div>`;
   const $ = id => document.getElementById(id), upd = async (row) => { const { error } = await sb.from("inclusion_referrals").update(Object.assign(row, { updated_at: new Date().toISOString() })).eq("id", r.id); if (error) { toast(error.message); return false; } if (window.nestMail) nestMail("referral", r.id); return true; };
   const done = async (msg) => { await refLoad(); render(); openRefCase(r.id); toast(msg); };
   dlg.querySelector("[data-x]").onclick = () => dlg.close();
@@ -210,7 +210,7 @@ function refPane(){
   const pane = document.getElementById("pane");
   const open = refs.filter(r => !["closed", "declined"].includes(r.status)), shut = refs.filter(r => ["closed", "declined"].includes(r.status));
   const row = r => `<tr><td><button class="nm" data-ref="${esc(r.id)}">${esc(stud(r.student_id) ? stud(r.student_id).full_name : "Student")}</button><br><span class="note">${esc((cls((stud(r.student_id) || {}).class_id) || {}).name || "")}</span></td><td class="hide-sm">${esc(nameOf(r.teacher_id))}</td><td>${(r.concerns || []).slice(0, 2).map(c => `<span class="tag other">${esc(c)}</span>`).join("")}</td><td class="hide-sm">${esc(URGENCY[r.urgency] || "")}</td><td class="hide-sm">${esc(nameOf(r.assigned_to))}</td><td>${refTag(r)}</td></tr>`;
-  pane.innerHTML = tasksHtml() + `<div class="card"><div class="row" style="justify-content:space-between"><h2>Referrals</h2><button class="btn ghost" id="newref">🙋 Refer a student</button></div>
+  pane.innerHTML = tasksHtml() + `<div class="card"><div class="row" style="justify-content:space-between"><h2>Referrals</h2><button class="btn ghost" id="newref">Refer a student</button></div>
     ${open.length ? `<div class="tablewrap"><table class="reg"><tr><th>Student</th><th class="hide-sm">From</th><th>Concern</th><th class="hide-sm">Urgency</th><th class="hide-sm">Assigned to</th><th>Where it is now</th></tr>${open.map(row).join("")}</table></div>` : '<p class="note">No open referrals.</p>'}
     ${shut.length ? `<details style="margin-top:14px"><summary class="note">Closed (${shut.length})</summary><div class="tablewrap"><table class="reg">${shut.map(row).join("")}</table></div></details>` : ""}</div>`;
   refBind(pane);

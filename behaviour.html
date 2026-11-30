@@ -200,7 +200,7 @@ async function fetchAll(q){ const out = []; for (let f = 0; ; f += 1000) { const
 async function load(){ try { const { data } = await sb.from("bh_avatars").select("student_id,avatar").eq("school_id", String(school.id)); avatars = {}; (data || []).forEach(a => avatars[a.student_id] = a.avatar); } catch (_) {} const since = ymd(new Date(Date.now() - 365 * 864e5)); evs = await fetchAll(() => sb.from("behaviour_events").select("*").eq("school_id", school.id).gte("happened_on", since).order("created_at", { ascending: false })); }
 
 function draw(){
-  const tabs = [["log", "Log"], ["steps", "🌱 Steps"], ["cards", "📅 Daily cards"], ["recent", lead ? "Recent" : "My classes"], ...(lead ? [["overview", "Overview"], ["settings", "Settings"]] : [])];
+  const tabs = [["log", "Log"], ["steps", "Steps"], ["cards", "Daily cards"], ["recent", lead ? "Recent" : "My classes"], ...(lead ? [["overview", "Overview"], ["settings", "Settings"]] : [])];
   const open = evs.filter(e => e.kind === "incident" && e.level === "high" && e.status === "open").length;
   app.innerHTML = `<div class="phead"><div><h1 class="ptitle">Behaviour</h1><p class="note">${esc(school.name)} · Celebrate the positives, and follow up incidents.</p></div></div>
     <div class="tabs" role="tablist">${tabs.map(([k, l]) => `<button class="tab" role="tab" aria-selected="${ui.tab === k}" data-tab="${k}">${l}${k === "recent" && lead && open ? ` (${open})` : ""}</button>`).join("")}</div><div id="pane"></div>`;
@@ -219,9 +219,9 @@ function logPane(){
     <div class="kids">${kids.map(k => { const w = wk(k.id), m = w.filter(e => e.kind === "merit").reduce((a, e) => a + (e.points || 1), 0), n = w.filter(e => e.kind === "incident").length;
       const yr = meritPts(k.id, yearStart()), bd = badgeOf(yr), st = typeof files !== "undefined" && files[String(k.id)] ? files[String(k.id)].step : 0;
       const m4 = meritPts(k.id, ymd(new Date(Date.now() - 27 * 864e5))), i4 = evs.filter(e => String(e.student_id) === String(k.id) && e.kind === "incident" && e.happened_on >= ymd(new Date(Date.now() - 27 * 864e5))).length;
-      return `<button class="kid" data-k="${esc(k.id)}" aria-pressed="${ui.pick.has(String(k.id))}">${bd ? `<span class="bdg" title="${esc(bd[2])} badge">${bd[1]}</span>` : ""}<span class="av">${avOf(k.id)}</span><b>${esc(k.full_name.split(" ")[0])}</b><small>${esc(k.full_name.split(" ").slice(1).join(" "))}</small><span class="stars">⭐ ${yr}</span><small>+${m} this week${n ? ` · ⚠️ ${n}` : ""}</small>${st ? `<small title="${esc(STEPS[st][1])}">${STEPS[st][0]} ${esc(STEPS[st][1].split(" · ")[0])}</small>` : ""}${i4 && m4 < i4 * 4 ? '<small style="color:#B07A1E" title="Aim for 4 positives for every correction">💛 catch them being good</small>' : ""}</button>`; }).join("") || '<p class="note">No students.</p>'}</div>
-    <p style="margin:12px 0 0" class="row"><button class="btn ghost small" id="chars">🎭 Choose characters</button><button class="btn ghost small" id="board1">🌟 Show the class display</button></p></div>
-    <div class="card"><h2>⭐ Give a merit</h2><div class="row" style="margin-bottom:8px"><label class="f" style="flex-direction:row;display:flex;gap:8px;align-items:center">Points <input type="number" id="pts" min="1" max="10" value="1" style="width:80px"></label></div>
+      return `<button class="kid" data-k="${esc(k.id)}" aria-pressed="${ui.pick.has(String(k.id))}">${bd ? `<span class="bdg" title="${esc(bd[2])} badge">${bd[1]}</span>` : ""}<span class="av">${avOf(k.id)}</span><b>${esc(k.full_name.split(" ")[0])}</b><small>${esc(k.full_name.split(" ").slice(1).join(" "))}</small><span class="stars">${yr}</span><small>+${m} this week${n ? ` · ⚠️ ${n}` : ""}</small>${st ? `<small title="${esc(STEPS[st][1])}">${STEPS[st][0]} ${esc(STEPS[st][1].split(" · ")[0])}</small>` : ""}${i4 && m4 < i4 * 4 ? '<small style="color:#B07A1E" title="Aim for 4 positives for every correction">catch them being good</small>' : ""}</button>`; }).join("") || '<p class="note">No students.</p>'}</div>
+    <p style="margin:12px 0 0" class="row"><button class="btn ghost small" id="chars">Choose characters</button><button class="btn ghost small" id="board1">Show the class display</button></p></div>
+    <div class="card"><h2>Give a merit</h2><div class="row" style="margin-bottom:8px"><label class="f" style="flex-direction:row;display:flex;gap:8px;align-items:center">Points <input type="number" id="pts" min="1" max="10" value="1" style="width:80px"></label></div>
       <div class="vals">${cfg.merits.map(v => `<button class="val" data-merit="${esc(v)}"><span class="em">${emOf(v)}</span>${esc(v)}</button>`).join("")}</div></div>
     <div class="card"><div class="row" style="justify-content:space-between"><h2>⚠️ Log an incident</h2><button class="btn" id="inc">Log an incident</button></div><p class="note" style="margin:0">Choose one student, then log what happened.</p></div>`;
   document.getElementById("lc").onchange = e => { ui.cls = e.target.value; ui.pick.clear(); logPane(); };
@@ -267,7 +267,7 @@ function incidentForm(s, e){
 
 /* ---------- Recent ---------- */
 function evRow(e){ return `<tr><td>${fmt(e.happened_on)}</td><td><a class="nm" href="students.html?id=${esc(e.student_id)}">${esc(sName(e.student_id))}</a><br><span class="note">${esc(cls(e.class_id).name || "")}</span></td>
-  <td>${e.kind === "merit" ? `<span class="lv merit">⭐ ${e.points || 1}</span> ${esc(e.category)}` : `<span class="lv ${e.level}">${LV[e.level]}</span> ${esc(e.category)}${e.status === "open" ? ' <b style="color:var(--red)">· open</b>' : ""}`}</td>
+  <td>${e.kind === "merit" ? `<span class="lv merit">${e.points || 1}</span> ${esc(e.category)}` : `<span class="lv ${e.level}">${LV[e.level]}</span> ${esc(e.category)}${e.status === "open" ? ' <b style="color:var(--red)">· open</b>' : ""}`}</td>
   <td class="hide-sm">${esc(e.kind === "incident" ? (e.details || "").slice(0, 90) : "")}</td><td>${e.kind === "incident" ? `<button class="btn ghost small" data-ev="${esc(e.id)}">Open</button>` : ""}</td></tr>`; }
 function recentPane(){
   const pane = document.getElementById("pane");
@@ -288,8 +288,8 @@ function overviewPane(){
   const byClass = classes.filter(c => studs.some(s => String(s.class_id) === String(c.id))).map(c => { const l = E.filter(e => String(e.class_id) === String(c.id)); return [c.name, l.filter(e => e.kind === "merit").reduce((a, e) => a + (e.points || 1), 0), l.filter(e => e.kind === "incident").length]; });
   pane.innerHTML = `<div class="row" style="margin-bottom:12px"><select id="rg">${[[7, "Last 7 days"], [30, "Last 30 days"], [90, "Last 90 days"], [365, "This year"]].map(([v, l]) => `<option value="${v}" ${ui.range === v ? "selected" : ""}>${l}</option>`).join("")}</select></div>
     <div class="metrics"><div class="metric"><span>Merit points</span><b style="color:var(--sage)">${pts}</b></div><div class="metric"><span>Incidents</span><b>${I.length}</b></div><div class="metric"><span>High-level</span><b style="color:var(--red)">${I.filter(e => e.level === "high").length}</b></div><div class="metric"><span>Positives for every incident</span><b>${I.length ? (M.length / I.length).toFixed(1) : "–"}</b></div></div>
-    <div class="two"><div class="card"><h2>Top merits</h2>${top(M, "category").map(([k, n]) => `<p style="margin:4px 0">⭐ ${esc(k)} <span class="note">· ${n} points</span></p>`).join("") || '<p class="note">None yet.</p>'}</div>
-      <div class="card"><h2>Most common incidents</h2>${top(I, "category").map(([k, n]) => `<p style="margin:4px 0">⚠️ ${esc(k)} <span class="note">· ${n}</span></p>`).join("") || '<p class="note">None. 🎉</p>'}</div></div>
+    <div class="two"><div class="card"><h2>Top merits</h2>${top(M, "category").map(([k, n]) => `<p style="margin:4px 0">${esc(k)} <span class="note">· ${n} points</span></p>`).join("") || '<p class="note">None yet.</p>'}</div>
+      <div class="card"><h2>Most common incidents</h2>${top(I, "category").map(([k, n]) => `<p style="margin:4px 0">⚠️ ${esc(k)} <span class="note">· ${n}</span></p>`).join("") || '<p class="note">None.</p>'}</div></div>
     <div class="card"><h2>3 or more incidents in 30 days <span class="note">(${rep.length})</span></h2>${rep.length ? `<p class="note" style="margin-top:0">These students may need extra support. Consider a wellbeing concern or an inclusion referral.</p><div class="tablewrap"><table class="reg"><tr><th>Student</th><th>Class</th><th>Incidents</th></tr>${rep.map(([id, n]) => `<tr><td><a class="nm" href="students.html?id=${esc(id)}">${esc(sName(id))}</a></td><td>${esc(cls((studs.find(s => String(s.id) === String(id)) || {}).class_id).name || "")}</td><td><b>${n}</b></td></tr>`).join("")}</table></div>` : '<p class="note" style="margin:0">No student has 3 or more incidents.</p>'}</div>
     <div class="card"><h2>By class</h2><div class="tablewrap"><table class="reg"><tr><th>Class</th><th>Merit points</th><th>Incidents</th></tr>${byClass.map(([n, m, i]) => `<tr><td>${esc(n)}</td><td>${m}</td><td>${i}</td></tr>`).join("")}</table></div></div>`;
   document.getElementById("rg").onchange = e => { ui.range = +e.target.value; overviewPane(); };
@@ -298,7 +298,7 @@ function overviewPane(){
 /* ---------- Leaders: the school's own values and types ---------- */
 function chooseChars(kids){
   let cur = null;
-  dlg.innerHTML = `<div class="dlg"><div class="row" style="justify-content:space-between"><h2>🎭 Choose characters</h2><button class="btn ghost small" data-x>Done</button></div><p class="note" style="margin-top:0">Tap a child, then tap their character. Children can choose their own!</p>
+  dlg.innerHTML = `<div class="dlg"><div class="row" style="justify-content:space-between"><h2>Choose characters</h2><button class="btn ghost small" data-x>Done</button></div><p class="note" style="margin-top:0">Tap a child, then tap their character. Children can choose their own!</p>
     <div class="kids" id="ck">${kids.map(k => `<button class="kid" data-ck="${esc(k.id)}"><span class="av">${avOf(k.id)}</span><b>${esc(k.full_name.split(" ")[0])}</b></button>`).join("")}</div>
     <div id="cp" style="margin-top:12px" hidden><p style="margin:0 0 6px;font-weight:700" id="cpn"></p><div class="avgrid">${AVATARS.map(a => `<button type="button" data-av="${a}">${a}</button>`).join("")}</div></div></div>`;
   dlg.querySelector("[data-x]").onclick = () => { dlg.close(); logPane(); };
@@ -311,16 +311,16 @@ function chooseChars(kids){
 }
 function classBoard(classId){
   const c = classes.find(x => String(x.id) === String(classId)) || {}, kids = studs.filter(s => String(s.class_id) === String(classId));
-  const wk = ymd(new Date(Date.now() - 6 * 864e5)), goal = cfg.class_goal || { points: 200, reward: "a class party 🎉" };
+  const wk = ymd(new Date(Date.now() - 6 * 864e5)), goal = cfg.class_goal || { points: 200, reward: "a class party" };
   const total = kids.reduce((a, k) => a + meritPts(k.id, yearStart()), 0), pct = Math.min(100, Math.round(total / (goal.points || 200) * 100));
   const shining = kids.filter(k => meritPts(k.id, wk) > 0);
   const el = document.getElementById("board") || Object.assign(document.createElement("div"), { id: "board" }); document.body.appendChild(el); el.hidden = false;
   el.innerHTML = `<div class="row" style="justify-content:flex-end"><button class="btn ghost small" id="bClose">Close</button></div>
-    <h1>🌟 ${esc(c.name || "Our class")} Superstars 🌟</h1>
-    <div class="goal"><b>🎯 Class goal: ${goal.points} stars = ${esc(goal.reward)}</b><span class="note" style="float:right">${total} of ${goal.points} ⭐</span><div class="bar"><i style="width:${pct}%"></i></div>${pct >= 100 ? '<p style="margin:8px 0 0;text-align:center;font-size:20px">🎉 You did it! 🎉</p>' : ""}</div>
-    ${shining.length ? `<p style="text-align:center;font-size:18px;margin:0 0 14px">✨ <b>This week’s shining stars:</b> ${shining.map(k => avOf(k.id) + " " + esc(k.full_name.split(" ")[0])).join(" · ")}</p>` : ""}
+    <h1>${esc(c.name || "Our class")} Superstars</h1>
+    <div class="goal"><b>Class goal: ${goal.points} stars = ${esc(goal.reward)}</b><span class="note" style="float:right">${total} of ${goal.points}</span><div class="bar"><i style="width:${pct}%"></i></div>${pct >= 100 ? '<p style="margin:8px 0 0;text-align:center;font-size:20px">You did it!</p>' : ""}</div>
+    ${shining.length ? `<p style="text-align:center;font-size:18px;margin:0 0 14px"><b>This week’s shining stars:</b> ${shining.map(k => avOf(k.id) + " " + esc(k.full_name.split(" ")[0])).join(" · ")}</p>` : ""}
     <div class="bgrid">${kids.map(k => { const y = meritPts(k.id, yearStart()), b = badgeOf(y), nx = nextBadge(y);
-      return `<div class="bkid ${meritPts(k.id, wk) ? "shine" : ""}"><span class="av">${avOf(k.id)}</span><b>${esc(k.full_name.split(" ")[0])}</b><br><span class="stars">⭐ ${y}</span> ${b ? `<span title="${esc(b[2])}" style="font-size:22px">${b[1]}</span>` : ""}${nx ? `<br><span class="note" style="font-size:12.5px">${nx[0] - y} to ${nx[1]}</span>` : ""}</div>`; }).join("")}</div>
+      return `<div class="bkid ${meritPts(k.id, wk) ? "shine" : ""}"><span class="av">${avOf(k.id)}</span><b>${esc(k.full_name.split(" ")[0])}</b><br><span class="stars">${y}</span> ${b ? `<span title="${esc(b[2])}" style="font-size:22px">${b[1]}</span>` : ""}${nx ? `<br><span class="note" style="font-size:12.5px">${nx[0] - y} to ${nx[1]}</span>` : ""}</div>`; }).join("")}</div>
     <p style="text-align:center;margin-top:18px" class="note">${badgesCfg().map(b => `${b[1]} ${esc(b[2])} ${b[0]}`).join(" · ")}</p>`;
   try { document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); } catch (_) {}
   el.querySelector("#bClose").onclick = () => { el.hidden = true; try { document.fullscreenElement && document.exitFullscreen(); } catch (_) {} };
@@ -330,10 +330,10 @@ function settingsPane(){
   pane.innerHTML = `<form class="card" id="sf"><h2>Your school’s values and incident types</h2><p class="note">One per line. Change these to match your school’s values and behaviour policy.</p>
     <label class="f">Merit values, each with its emoji <span class="note">(one per line, for example: Kindness 💛)</span><textarea name="m" rows="8">${esc(cfg.merits.map(v => v + " " + emOf(v)).join("\n"))}</textarea></label>
     <div class="two"><label class="f">Badges <span class="note">(stars, emoji, name, one per line)</span><textarea name="bd" rows="4">${esc(badgesCfg().map(b => b.join(" ")).join("\n"))}</textarea></label>
-      <div><label class="f">Class goal (stars) <input type="number" name="gp" min="10" max="5000" value="${(cfg.class_goal || {}).points || 200}"></label><label class="f" style="margin-top:8px">Class reward <input type="text" name="gr" value="${esc((cfg.class_goal || {}).reward || "a class party 🎉")}"></label></div></div>
+      <div><label class="f">Class goal (stars) <input type="number" name="gp" min="10" max="5000" value="${(cfg.class_goal || {}).points || 200}"></label><label class="f" style="margin-top:8px">Class reward <input type="text" name="gr" value="${esc((cfg.class_goal || {}).reward || "a class party")}"></label></div></div>
     <div class="two"><label class="f">Low-level incidents <textarea name="lo" rows="6">${esc(L(cfg.incidents.low))}</textarea></label><label class="f">Medium-level incidents <textarea name="me" rows="6">${esc(L(cfg.incidents.medium))}</textarea></label></div>
     <div class="two"><label class="f">High-level incidents <textarea name="hi" rows="6">${esc(L(cfg.incidents.high))}</textarea></label><label class="f">Actions taken <textarea name="ac" rows="6">${esc(L(cfg.actions))}</textarea></label></div>
-    <h3 style="color:var(--plum);margin:18px 0 6px">🌱 Positive Steps</h3>
+    <h3 style="color:var(--plum);margin:18px 0 6px">Positive Steps</h3>
     <div><b>Grades that use the steps</b> <span class="note">(other grades: positive strategies only, and serious incidents go to a leader)</span><div class="checks">${setupGrades.map(g => `<label><input type="checkbox" name="sg" value="${esc(g.id)}" ${stepGrades().includes(g.id) ? "checked" : ""}> ${esc(g.name)}</label>`).join("") || '<span class="note">Set up grades in TwigNest first.</span>'}</div></div>
     <div class="two"><label class="f">Step 2 after this many incidents <input type="number" name="s2" min="1" max="20" value="${S().s2}"></label><label class="f">Step 3 after this many incidents <input type="number" name="s3" min="2" max="30" value="${S().s3}"></label></div>
     <div class="two"><label class="f">…within this many days <input type="number" name="sw" min="7" max="90" value="${S().window}"></label><label class="f">Calm days to step down <input type="number" name="sd" min="7" max="90" value="${S().down}"></label></div>
@@ -342,7 +342,7 @@ function settingsPane(){
     const ems = {}, merits = sp(f.m.value).map(l => { const m = l.match(/^(.*?)\s+(\S+)$/); if (m && !/[A-Za-z0-9]/.test(m[2])) { ems[m[1].trim()] = m[2]; return m[1].trim(); } return l; });
     const badges = sp(f.bd.value).map(l => { const m = l.match(/^(\d+)\s+(\S+)\s+(.+)$/); return m ? [+m[1], m[2], m[3].trim()] : null; }).filter(Boolean).sort((a, b) => a[0] - b[0]);
     const steps = { grades: [...f.querySelectorAll("input[name=sg]:checked")].map(x => x.value), s2: +f.s2.value || 3, s3: +f.s3.value || 5, window: +f.sw.value || 28, down: +f.sd.value || 28 };
-    const config = { steps, merits, emojis: ems, badges, class_goal: { points: +f.gp.value || 200, reward: f.gr.value.trim() || "a class party 🎉" }, incidents: { low: sp(f.lo.value), medium: sp(f.me.value), high: sp(f.hi.value) }, actions: sp(f.ac.value) };
+    const config = { steps, merits, emojis: ems, badges, class_goal: { points: +f.gp.value || 200, reward: f.gr.value.trim() || "a class party" }, incidents: { low: sp(f.lo.value), medium: sp(f.me.value), high: sp(f.hi.value) }, actions: sp(f.ac.value) };
     const { error } = await sb.from("behaviour_settings").upsert({ school_id: school.id, config, updated_at: new Date().toISOString() }); if (error) return toast(error.message); cfg = Object.assign({}, DEFAULTS, config); toast("Saved"); };
 }
 </script>

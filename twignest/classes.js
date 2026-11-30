@@ -129,7 +129,7 @@
       </details>` : ""}</div>`;
     if (preview) h += previewCard();
     const loose = students.filter(s => !classes.some(c => c.id === s.class_id));
-    if (ADM() && loose.length) h += `<div class="card"><h2>🧭 Not in a class yet (${loose.length})</h2><p class="note">These children aren’t in a ${esc(setup.year)} class. Choose a class for each one, then save.</p>
+    if (ADM() && loose.length) h += `<div class="card"><h2>Not in a class yet (${loose.length})</h2><p class="note">These children aren’t in a ${esc(setup.year)} class. Choose a class for each one, then save.</p>
       <div class="tablewrap"><table class="cl-table"><tr><th>Child</th><th>Student ID</th><th>Class</th></tr>${loose.map(s => `<tr><td><b>${esc(s.full_name)}</b></td><td>${esc(s.student_number || "")}</td><td><select class="plc" data-st="${s.id}"><option value="">Choose…</option>${classOptions(null)}</select></td></tr>`).join("")}</table></div>
       <div class="row" style="margin-top:10px"><button class="btn" data-cact="place">Save places</button><span id="plMsg" class="note"></span></div></div>`;
     grades.forEach(g => {

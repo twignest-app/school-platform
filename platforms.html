@@ -217,7 +217,7 @@ function draw(){
   const ids = Object.keys(PLATS), linked = ids.filter(id => LINKS[id]);
   app.innerHTML = `<div class="phead"><div><h1 class="ptitle">ThinkNest platforms</h1>
       <p class="note" style="margin:0">Add children in Nestopia. <b>Sync now</b> sends each child’s student number, first name, last name, class and grade to the platforms your school uses.</p></div>
-      ${linked.length ? `<button class="btn" id="syncAll">🔄 Sync all platforms</button>` : ""}</div>
+      ${linked.length ? `<button class="btn" id="syncAll">Sync all platforms</button>` : ""}</div>
     <section class="card"><h2>Children ready to sync</h2>
       <div class="stats"><div class="stat ok"><b>${KIDS.length}</b>ready</div>${NONUM.length ? `<div class="stat warn"><b>${NONUM.length}</b>no student number</div>` : ""}${NOGRADE.length ? `<div class="stat warn"><b>${NOGRADE.length}</b>grade not recognised</div>` : ""}</div>
       ${listBox("⚠️ Missing a student number", NONUM, NONUM.length <= 15)}${NONUM.length ? `<p class="note" style="margin:6px 0 0">Open <a href="admissions.html#classes"><b>Admissions → Classes and allocation</b></a>, click <b>Manage</b> on the class: the next student IDs are filled in for you. Press <b>Save students</b> and they are sent to the platforms.</p>` : ""}

@@ -8,7 +8,7 @@ const TEMPLATES = {
   staff: ["I feel valued at work", "My workload is manageable", "I feel supported by school leaders", "I have the resources I need to teach well", "I feel part of a team", "My wellbeing is taken seriously here", "I would recommend this school as a place to work", "?One thing that would improve your wellbeing at work"],
   parents: ["My child is happy at school", "My child feels safe at school", "The school keeps me well informed", "My child’s teachers know my child well", "The school deals well with any concerns I raise", "My child is making good progress", "I would recommend this school to other families", "?Any other comments"]
 };
-const AUD = { students: "🧒 Students", staff: "👩‍🏫 Staff", parents: "👪 Parents" };
+const AUD = { students: "Students", staff: "Staff", parents: "Parents" };
 const tplQs = a => TEMPLATES[a].map((t, i) => t.startsWith("?") ? { id: "q" + (i + 1), type: "text", text: t.slice(1) } : { id: "q" + (i + 1), type: "scale", text: t });
 
 async function svLoad(){ const r = await sb.from("wb_surveys").select("*").eq("school_id", String(school.id)).order("created_at", { ascending: false }); surveys = r.error ? [] : r.data || []; return !r.error; }
@@ -21,8 +21,8 @@ async function surveysPane(){
   let mine = []; try { const { data } = await sb.rpc("wb_my_staff_surveys"); mine = data || []; } catch (_) {}
   const myCls = classes.filter(c => (typeof myClassIds !== "undefined" ? myClassIds : []).includes(String(c.id)) || isTeam);
   const studentOpen = surveys.filter(s => s.audience === "students" && s.status === "open");
-  pane.innerHTML = `${mine.map(s => `<div class="card" style="border-left:5px solid var(--plum)"><h2>📋 ${esc(s.title)}</h2><p class="note" style="margin-top:0">${esc(s.intro || "A short, anonymous survey for staff. Your name is not saved with your answers.")}</p><button class="btn" data-take="${s.id}">Take the survey</button></div>`).join("")}
-    ${studentOpen.length && myCls.length ? `<div class="card"><h2>🧒 Run a student survey in class</h2><p class="note" style="margin-top:0">Students answer one by one on your screen with big faces. Answers are anonymous: only the class is saved.</p>
+  pane.innerHTML = `${mine.map(s => `<div class="card" style="border-left:5px solid var(--plum)"><h2>${esc(s.title)}</h2><p class="note" style="margin-top:0">${esc(s.intro || "A short, anonymous survey for staff. Your name is not saved with your answers.")}</p><button class="btn" data-take="${s.id}">Take the survey</button></div>`).join("")}
+    ${studentOpen.length && myCls.length ? `<div class="card"><h2>Run a student survey in class</h2><p class="note" style="margin-top:0">Students answer one by one on your screen with big faces. Answers are anonymous: only the class is saved.</p>
       ${studentOpen.map(s => `<div class="row" style="border-top:1px solid var(--line);padding:8px 0;justify-content:space-between"><b>${esc(s.title)}</b><span class="row"><select data-cls="${s.id}" aria-label="Class">${myCls.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("")}</select><button class="btn small" data-run="${s.id}">▶ Start in class</button></span></div>`).join("")}</div>` : ""}
     ${isTeam ? (await scheduleHtml()) + (await progressHtml()) : ""}
     ${isTeam ? `<div class="card"><div class="row" style="justify-content:space-between"><h2>Surveys</h2><div class="row">${Object.entries(AUD).map(([k, v]) => `<button class="btn ghost small" data-new="${k}">+ ${v} survey</button>`).join("")}</div></div>
@@ -79,11 +79,11 @@ function formHtml(s, lab){
 }
 const collect = (f, s) => { const a = {}; (s.questions || []).forEach(q => { if (q.type === "text") { const v = (f[q.id] && f[q.id].value || "").trim(); if (v) a[q.id] = v; } else { const c = f.querySelector(`input[name="${q.id}"]:checked`); if (c) a[q.id] = +c.value; } }); return a; };
 function takeStaff(s){
-  dlg.innerHTML = `<form class="dlg"><h2>📋 ${esc(s.title)}</h2><p class="note" style="margin-top:0">${esc(s.intro || "")} Your answers are anonymous: your name is not saved with them.</p>${formHtml(s, SCALE.other)}
+  dlg.innerHTML = `<form class="dlg"><h2>${esc(s.title)}</h2><p class="note" style="margin-top:0">${esc(s.intro || "")} Your answers are anonymous: your name is not saved with them.</p>${formHtml(s, SCALE.other)}
     <div class="row" style="justify-content:flex-end"><button type="button" class="btn ghost" data-x>Later</button><button class="btn">Send my answers</button></div></form>`;
   const f = dlg.querySelector("form"); dlg.querySelector("[data-x]").onclick = () => dlg.close();
   f.onsubmit = async e => { e.preventDefault(); const a = collect(f, s); if (!Object.keys(a).length) return toast("Answer at least one question.");
-    const { error } = await sb.rpc("wb_submit_staff", { p_survey: s.id, p_answers: a }); if (error) return toast(error.message); dlg.close(); toast("💛 Thank you. Your answers have been sent anonymously."); surveysPane(); };
+    const { error } = await sb.rpc("wb_submit_staff", { p_survey: s.id, p_answers: a }); if (error) return toast(error.message); dlg.close(); toast("Thank you. Your answers have been sent anonymously."); surveysPane(); };
   dlg.showModal();
 }
 
@@ -101,7 +101,7 @@ function runClass(s, classId){
     if (i >= qs.length) return send(a); const q = qs[i];
     kiosk.innerHTML = `<p class="note" style="text-align:center">Question ${i + 1} of ${qs.length}</p><h1>${esc(q.text)}</h1>
       ${q.type === "scale" ? `<div class="faces">${SCALE.students.map((l, k) => `<button class="face" data-v="${k + 1}" aria-label="${l}">${SFACES[k]}<span>${l}</span></button>`).join("")}</div>`
-        : q.type === "yesno" ? `<div class="yn"><button style="background:var(--plum);color:#fff" data-v="1">👍 Yes</button><button style="background:var(--card);border:2px solid var(--line);color:var(--ink)" data-v="0">👎 No</button></div>`
+        : q.type === "yesno" ? `<div class="yn"><button style="background:var(--plum);color:#fff" data-v="1">Yes</button><button style="background:var(--card);border:2px solid var(--line);color:var(--ink)" data-v="0">No</button></div>`
         : `<div style="max-width:700px;margin:0 auto"><textarea id="tx" rows="4" style="width:100%;font-size:20px;padding:12px;border-radius:14px;border:2px solid var(--line)"></textarea><p style="text-align:center"><button class="btn" id="nx" style="font-size:20px;padding:14px 30px">Next</button></p></div>`}
       <p style="text-align:center;margin-top:18px"><button class="btn ghost small" id="skip">Skip this question</button></p>`;
     kiosk.querySelectorAll("[data-v]").forEach(b => b.onclick = () => { a[q.id] = +b.dataset.v; ask(i + 1, a); });
@@ -131,7 +131,7 @@ async function results(s){
       <div class="legend">${lab.map((l, i) => `<span><i style="background:${COL[i]}"></i>${esc(l)}</span>`).join("")}</div>
       ${groups.length ? `<h3 style="color:var(--plum);margin:14px 0 6px">By class <span class="note">(only classes with 5 or more answers, to keep them anonymous)</span></h3><div class="tablewrap"><table class="reg"><tr><th>Question</th>${groups.map(([g]) => `<th>${esc(g)}</th>`).join("")}</tr>${scaleQs.filter(q => q.type === "scale").map(q => `<tr><td>${esc(q.text)}</td>${groups.map(([, l]) => { const st = stat(q, l); return `<td>${st ? st.pos + "%" : "–"}</td>`; }).join("")}</tr>`).join("")}</table></div>` : ""}
       ${textQs.map(q => { const t = R.map(r => r.answers[q.id]).filter(x => typeof x === "string"); return `<h3 style="color:var(--plum);margin:14px 0 6px">${esc(q.text)} <span class="note">(${t.length})</span></h3>${t.length ? `<ul style="max-height:220px;overflow:auto;margin:0">${t.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : '<p class="note">No comments.</p>'}`; }).join("")}
-      <div class="row" style="margin-top:14px"><button class="btn ghost" id="svWord">⬇ Word</button><button class="btn ghost" id="svPack">📁 Add to an evidence pack</button></div>` : '<p class="note">No answers yet.</p>'}</div>`;
+      <div class="row" style="margin-top:14px"><button class="btn ghost" id="svWord">Word</button><button class="btn ghost" id="svPack">Add to an evidence pack</button></div>` : '<p class="note">No answers yet.</p>'}</div>`;
   dlg.querySelector("[data-x]").onclick = () => dlg.close();
   const w = document.getElementById("svWord"); if (w) w.onclick = () => {
     const html = `<!doctype html><html><head><meta charset="utf-8"><style>body{font-family:Arial,sans-serif}h1{color:#462D5B}td,th{border:1px solid #bbb;padding:6px;text-align:left}table{border-collapse:collapse;width:100%}th{background:#EDE6F5}</style></head><body><h1>${esc(s.title)}</h1><p>${esc(school.name)} · ${n} anonymous responses</p>
@@ -157,7 +157,7 @@ async function scheduleHtml(){
   const r = await sb.from("wb_schedules").select("*").eq("school_id", String(school.id)).order("audience");
   if (r.error) return `<div class="card"><p class="note" style="margin:0">Scheduled surveys need their database step first (Wellbeing schedule update).</p></div>`;
   const list = r.data || []; window.WB_SCHED = list;
-  return `<div class="card"><div class="row" style="justify-content:space-between"><h2>📅 Survey schedule</h2><button class="btn small" id="schNew">+ Schedule a survey</button></div>
+  return `<div class="card"><div class="row" style="justify-content:space-between"><h2>Survey schedule</h2><button class="btn small" id="schNew">+ Schedule a survey</button></div>
     <p class="note" style="margin-top:0">Scheduled surveys open by themselves on the date, close after the days you choose, and tell staff, parents or class teachers. Every round appears in <b>Progress over time</b>.</p>
     ${list.length ? `<div class="tablewrap"><table class="reg"><tr><th>Survey</th><th>How often</th><th>Next round</th><th></th></tr>${list.map(s => `<tr><td><b>${AUD[s.audience]}</b> · ${esc(s.title)}<br><span class="note">${s.questions.length} questions · open for ${s.open_days} days${s.email ? " · with emails" : ""}</span></td><td>${FREQ[s.frequency]}</td>
       <td>${s.active ? new Date(s.next_open + "T00:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : '<span class="note">Paused</span>'}</td>
@@ -198,14 +198,14 @@ async function progressHtml(){
     R.filter(r => r.survey_id === s.id).forEach(r => qs.forEach(q => { const v = r.answers[q.id]; if (typeof v === "number") { n++; if (v >= 4) p++; } })); return n ? Math.round(p / n * 100) : null; };
   const COLS = { students: "#3F8A4B", staff: "#6E9BD8", parents: "#B07A1E" };
   const pts = Object.keys(AUD).map(a => [a, done.filter(s => s.audience === a).map(s => [s, pos(s)]).filter(x => x[1] != null)]).filter(([, l]) => l.length);
-  if (!pts.length) return `<div class="card"><h2>📈 Progress over time</h2><p class="note" style="margin:0">The graph appears once surveys have answers.</p></div>`;
+  if (!pts.length) return `<div class="card"><h2>Progress over time</h2><p class="note" style="margin:0">The graph appears once surveys have answers.</p></div>`;
   const times = [...new Set(pts.flatMap(([, l]) => l.map(([s]) => (s.opened_at || s.created_at).slice(0, 7))))].sort();
   const W = 700, H = 230, pad = 40, xs = k => times.length === 1 ? W / 2 : pad + k * (W - 2 * pad) / (times.length - 1), ys = v => H - pad - v / 100 * (H - 2 * pad);
   const lines = pts.map(([a, l]) => { const p = l.map(([s, v]) => [times.indexOf((s.opened_at || s.created_at).slice(0, 7)), v]);
     return `<path d="${p.map(([k, v], i) => (i ? "L" : "M") + xs(k).toFixed(1) + " " + ys(v).toFixed(1)).join(" ")}" fill="none" stroke="${COLS[a]}" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>` + p.map(([k, v], i) => `<circle cx="${xs(k)}" cy="${ys(v)}" r="5" fill="${COLS[a]}"><title>${AUD[a]}: ${v}%</title></circle>${i === p.length - 1 ? `<text x="${xs(k) + 9}" y="${ys(v) + 4}" font-size="12" font-weight="800" fill="${COLS[a]}">${v}%</text>` : ""}`).join(""); }).join("");
   const label = t => new Date(t + "-01T00:00:00").toLocaleDateString("en-GB", { month: "short", year: "2-digit" });
   const sel = window.WB_TREND || pts[0][0], sl = done.filter(s => s.audience === sel), qTexts = [...new Set(sl.flatMap(s => (s.questions || []).filter(q => q.type === "scale").map(q => q.text)))];
-  return `<div class="card"><h2>📈 Progress over time</h2><p class="note" style="margin-top:0">% of positive answers in each round (Often or Yes, always for students; Agree or Strongly agree for staff and parents).</p>
+  return `<div class="card"><h2>Progress over time</h2><p class="note" style="margin-top:0">% of positive answers in each round (Often or Yes, always for students; Agree or Strongly agree for staff and parents).</p>
     <svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Wellbeing survey results over time">${[25, 50, 75, 100].map(v => `<line x1="${pad}" x2="${W - pad}" y1="${ys(v)}" y2="${ys(v)}" stroke="var(--line)"/><text x="4" y="${ys(v) + 4}" font-size="10" fill="var(--muted)">${v}%</text>`).join("")}${lines}${times.map((t, k) => `<text x="${xs(k)}" y="${H - 8}" text-anchor="middle" font-size="11" fill="var(--muted)">${label(t)}</text>`).join("")}</svg>
     <div class="legend">${pts.map(([a]) => `<span><i style="background:${COLS[a]}"></i>${AUD[a]}</span>`).join("")}</div>
     <div class="row" style="margin:14px 0 6px">${pts.map(([a]) => `<button class="btn ${a === sel ? "" : "ghost"} small" data-trend="${a}">${AUD[a]}: question by question</button>`).join("")}</div>
@@ -220,10 +220,10 @@ async function wbEvidencePane(){
   const [{ data: packs, error }, { data: items }] = await Promise.all([sb.from("evidence_packs").select("*").eq("school_id", school.id), sb.from("evidence_items").select("id,pack_id,kind,title,evidence_date").eq("school_id", school.id).order("created_at", { ascending: false })]);
   if (error) { pane.innerHTML = '<div class="card"><div class="msg">Evidence packs need to be switched on and set up first.</div></div>'; return; }
   const yr = () => { const d = new Date(), y = d.getMonth() >= 7 ? d.getFullYear() : d.getFullYear() - 1; return y + "–" + (y + 1); };
-  pane.innerHTML = `<div class="card"><h2>📁 Wellbeing evidence</h2><p class="note" style="margin:0">Evidence for the inspection framework indicators linked to wellbeing. Everything you add here goes straight into the matching evidence pack.</p></div>
+  pane.innerHTML = `<div class="card"><h2>Wellbeing evidence</h2><p class="note" style="margin:0">Evidence for the inspection framework indicators linked to wellbeing. Everything you add here goes straight into the matching evidence pack.</p></div>
     ${WB_STD.map(([ref, name]) => { const p = (packs || []).find(x => x.standard === ref), its = p ? (items || []).filter(i => i.pack_id === p.id) : [];
       return `<div class="card"><div class="row" style="justify-content:space-between"><div><p class="note" style="margin:0;font-weight:800;color:var(--plum)">SEF EVIDENCE: ${ref}</p><h2 style="margin:2px 0 0">${esc(name)}</h2></div>
-        <div class="row"><button class="btn small" data-add="${ref}">+ Add evidence</button><button class="btn ghost small" data-sum="${ref}">📊 Add this month’s summary</button>${p ? `<a class="btn ghost small" href="evidence.html?pack=${p.id}">Open the pack →</a>` : ""}</div></div>
+        <div class="row"><button class="btn small" data-add="${ref}">+ Add evidence</button><button class="btn ghost small" data-sum="${ref}">Add this month’s summary</button>${p ? `<a class="btn ghost small" href="evidence.html?pack=${p.id}">Open the pack →</a>` : ""}</div></div>
         ${its.length ? `<ul style="margin:10px 0 0;padding-left:18px">${its.slice(0, 5).map(i => `<li>${esc({ photo: "📷", file: "📄", link: "🔗", note: "📝", data: "📊" }[i.kind] || "")} ${esc(i.title)}${i.evidence_date ? ` <span class="note">· ${new Date(i.evidence_date + "T00:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</span>` : ""}</li>`).join("")}</ul>${its.length > 5 ? `<p class="note" style="margin:4px 0 0">and ${its.length - 5} more in the pack</p>` : ""}`
           : `<p class="note" style="margin:10px 0 0">${p ? "No evidence yet." : "The pack will be created when you add the first piece of evidence."}</p>`}</div>`; }).join("")}`;
   const ensure = async ref => { let p = (packs || []).find(x => x.standard === ref); if (p) return p;

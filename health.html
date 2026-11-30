@@ -86,13 +86,13 @@ const missingErr = e => e && /does not exist|Could not find|PGRST20[0-5]|schema 
   who.innerHTML = `<span>${esc(p.full_name || p.email)}</span><a class="btn ghost small" href="./">← Nestopia</a>`;
   if (window.hubInit) hubInit("settings");
   if (!["school_lead", "admin", "coordinator"].includes(p.role)) { app.innerHTML = '<div class="card"><p class="note" style="margin:0">The system health check is for school leaders and the Nestopia admin.</p></div>'; return; }
-  app.innerHTML = `<div class="phead"><div><h1 class="ptitle">🩺 System health</h1><p class="note">Checks that every file, database update, storage folder and the email service are in place. Run it after every update.</p></div><button class="btn" id="again">Check again</button></div>
+  app.innerHTML = `<div class="phead"><div><h1 class="ptitle">System health</h1><p class="note">Checks that every file, database update, storage folder and the email service are in place. Run it after every update.</p></div><button class="btn" id="again">Check again</button></div>
     <div class="sum"><div><span class="note">Website files</span><b id="sF">…</b></div><div><span class="note">Database updates</span><b id="sD">…</b></div><div><span class="note">Storage folders</span><b id="sB">…</b></div><div><span class="note">Email service</span><b id="sE">…</b></div></div>
     <div id="todo"></div>
-    <section class="card"><h2>🗄️ Database updates</h2><div id="db"></div></section>
-    <section class="card"><h2>📁 Storage folders</h2><div id="bk"></div></section>
-    <section class="card"><h2>✉️ Email service</h2><div id="em"></div></section>
-    <section class="card"><h2>📄 Website files <span class="note" id="fN"></span></h2><div id="fl"></div></section>`;
+    <section class="card"><h2>Database updates</h2><div id="db"></div></section>
+    <section class="card"><h2>Storage folders</h2><div id="bk"></div></section>
+    <section class="card"><h2>Email service</h2><div id="em"></div></section>
+    <section class="card"><h2>Website files <span class="note" id="fN"></span></h2><div id="fl"></div></section>`;
   document.getElementById("again").onclick = () => location.reload();
   const todo = [];
   // database
@@ -132,6 +132,6 @@ const missingErr = e => e && /does not exist|Could not find|PGRST20[0-5]|schema 
   document.getElementById("sF").innerHTML = `<span class="${miss.length ? "bad" : "ok"}">${fOk} / ${FILES.length}</span>`;
   document.getElementById("fN").textContent = miss.length ? `(${miss.length} missing)` : "(all present)";
   flBox.innerHTML = miss.length ? miss.map(f => `<div class="hl"><span class="bad">✗</span><span>${esc(f)}</span><span></span></div>`).join("") : '<p class="ok" style="margin:0">✓ Every file is in place.</p>';
-  document.getElementById("todo").innerHTML = todo.length ? `<section class="card" style="border-left:5px solid #B4473A"><h2>What to fix (${todo.length})</h2><ol style="margin:0;padding-left:20px">${todo.map(t => `<li style="margin:6px 0">${t}</li>`).join("")}</ol></section>` : '<section class="card" style="border-left:5px solid #3F8A4B"><h2 style="margin:0">✅ Everything is in place.</h2></section>';
+  document.getElementById("todo").innerHTML = todo.length ? `<section class="card" style="border-left:5px solid #B4473A"><h2>What to fix (${todo.length})</h2><ol style="margin:0;padding-left:20px">${todo.map(t => `<li style="margin:6px 0">${t}</li>`).join("")}</ol></section>` : '<section class="card" style="border-left:5px solid #3F8A4B"><h2 style="margin:0">Everything is in place.</h2></section>';
 })();
 </script></body></html>

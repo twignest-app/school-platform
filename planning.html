@@ -210,7 +210,7 @@ function detail(){
     <div class="chips">${[["", "All " + rows.length], ["n", "Not taught yet " + n("n")], ["p", "Some classes " + n("p")], ["t", "Taught " + n("t")], ["a", "Assessed " + n("a")], ["np", "Not in a unit " + rows.filter(r => !r.units.length).length]]
       .map(([k, l]) => `<button type="button" class="chip" data-f="${k}" aria-pressed="${ui.filter === k}">${l}</button>`).join("")}</div>
     ${strands.map(st => `<h3 class="strand">${esc(st)}</h3>${shown.filter(r => r.strand === st).map(r => `<div class="obj"><span class="st ${r.kind}">${LABEL[r.kind]}</span>
-        <div>${esc(r.o.text)}${r.units.map(u => ` <a class="tag sod" href="units.html#unit=${esc(u.id)}">📘 ${esc(u.title)}</a>`).join("")}<small>${esc(r.term)}${gc.length > 1 ? ` · taught in ${r.taughtIn.length} of ${gc.length} classes${r.taughtIn.length && r.taughtIn.length < gc.length ? " (" + esc(r.taughtIn.map(c => c.name).join(", ")) + ")" : ""}` : ""}</small></div>
+        <div>${esc(r.o.text)}${r.units.map(u => ` <a class="tag sod" href="units.html#unit=${esc(u.id)}">${esc(u.title)}</a>`).join("")}<small>${esc(r.term)}${gc.length > 1 ? ` · taught in ${r.taughtIn.length} of ${gc.length} classes${r.taughtIn.length && r.taughtIn.length < gc.length ? " (" + esc(r.taughtIn.map(c => c.name).join(", ")) + ")" : ""}` : ""}</small></div>
         <div class="sec">${r.marks ? `<b>${pct(r.secure, r.marks)}%</b>secure (${r.marks} marked)` : ""}</div></div>`).join("")}`).join("") || `<p class="note">No objectives in this group.</p>`}</div>`;
   box.querySelectorAll("[data-f]").forEach(b => b.onclick = () => { ui.filter = b.dataset.f; detail(); });
   document.getElementById("close").onclick = () => { ui.pick = null; render(); };

@@ -176,7 +176,7 @@ const cmOf = (sid, stid, t) => cms.find(c => String(c.student_id) === String(sid
 
 function draw(){
   const tabs = [["cards", "Report cards"], ["progress", "Progress"]].concat(lead ? [["template", "Template settings"]] : []);
-  app.innerHTML = `<div class="phead"><div><h1 class="ptitle">Report cards</h1><p class="note">${esc(school.name)} · Report cards made from the comments in TwigNest, ready to print or share.</p></div><a class="btn ghost" href="twignest/#sheets">✏️ Write comments in TwigNest</a></div>
+  app.innerHTML = `<div class="phead"><div><h1 class="ptitle">Report cards</h1><p class="note">${esc(school.name)} · Report cards made from the comments in TwigNest, ready to print or share.</p></div><a class="btn ghost" href="twignest/#sheets">Write comments in TwigNest</a></div>
     <div class="row" style="margin-bottom:12px"><select id="tm" aria-label="Term">${C.terms.map((t, k) => `<option value="${k}" ${+ui.term === k ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></div>
     <div class="tabs" role="tablist">${tabs.map(([k, l]) => `<button class="tab" role="tab" aria-selected="${ui.tab === k}" data-tab="${k}">${l}</button>`).join("")}</div><div id="pane"></div>`;
   document.getElementById("tm").onchange = e => { ui.term = +e.target.value; draw(); };
@@ -199,9 +199,9 @@ function myRoles(s){ const r = new Set(); if (lead) r.add("lead"); if (myClassId
 function canEdit(s, t){ const st = rcOf(s.id, t).stage, r = myRoles(s); if (st === "sent") return false; if (r.has("lead")) return true;
   if (st === "draft") return r.has("teacher") || r.has("spec"); if (st === "ready") return r.has("1"); return r.has(String(done(st) + 1)); }
 function nextActions(s, t){ const st = rcOf(s.id, t).stage, r = myRoles(s), S = steps(), d = done(st), out = [];
-  if (st === "draft" && (r.has("teacher") || r.has("lead"))) out.push(["ready", S.length ? "✅ Ready for checking" : "✅ Finished"]);
+  if (st === "draft" && (r.has("teacher") || r.has("lead"))) out.push(["ready", S.length ? "Ready for checking" : "Finished"]);
   if (st !== "draft" && st !== "sent" && d < S.length && (r.has(String(d + 1)) || r.has("lead"))) { out.push(["check", `✔ Checked by ${S[d].name}`]); out.push(["back", "↩ Send back to teacher"]); }
-  if (st !== "draft" && st !== "sent" && d >= S.length && (r.has("lead") || (S.length ? r.has(String(S.length)) : r.has("teacher")))) out.push(["send", "📤 Send to parents"]);
+  if (st !== "draft" && st !== "sent" && d >= S.length && (r.has("lead") || (S.length ? r.has(String(S.length)) : r.has("teacher")))) out.push(["send", "Send to parents"]);
   if (st === "sent" && r.has("lead")) out.push(["reopen", "Take back from parents"]);
   return out; }
 async function loadCards(list){
@@ -225,7 +225,7 @@ async function cardsPane(){
   const S = steps(), filters = [["", `All (${kids.length})`], ["mine", "Waiting for me"], ["draft", "Draft"], ["ready", S.length ? `Waiting for ${S[0].name}` : "Ready"]]
     .concat(S.map((x, k) => ["checked:" + (k + 1), `Checked by ${x.name}`])).concat([["sent", "Sent"]]);
   pane.innerHTML = `<div class="card"><div class="row" style="margin-bottom:12px"><select id="rc" aria-label="Class">${choices.map(c => `<option value="${esc(c.id)}" ${String(c.id) === String(ui.cls) ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select>
-      <button class="btn ghost" id="pdfAll">🖨 Print or PDF: whole class</button><button class="btn ghost" id="wordAll">⬇ Word: whole class</button></div>
+      <button class="btn ghost" id="pdfAll">Print or PDF: whole class</button><button class="btn ghost" id="wordAll">Word: whole class</button></div>
     <div class="row" style="margin-bottom:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg)"><b style="font-size:14px">How report cards move:</b>
       <span class="note">Teacher writes → Ready for checking → ${S.length ? S.map(x => "Checked by " + esc(x.name)).join(" → ") + " → " : ""}Sent to parents</span>
       ${lead ? `<button class="btn ghost small" style="margin-left:auto" data-gotab="template">Change the checking steps</button>` : ""}</div>
@@ -234,7 +234,7 @@ async function cardsPane(){
     <div class="tablewrap"><table class="reg"><tr><th>Student</th><th>Comments</th><th>Stage</th><th></th></tr>${shown.map(s => { const n = statusCount([s], t), w = n.total - n.none, [sl, sc] = stageName(rcOf(s.id, t).stage);
       return `<tr><td><b>${esc(s.full_name)}</b>${s.arabic_name ? ` <span class="note" dir="rtl" lang="ar">${esc(s.arabic_name)}</span>` : ""}</td><td><span class="cnt ${w === n.total ? "ok" : w ? "part" : "none"}">${w} of ${n.total}</span> <span class="note">written</span></td>
         <td><span class="cnt ${sc}">${esc(sl)}</span></td>
-        <td style="text-align:right;white-space:nowrap"><button class="btn small" data-open="${esc(s.id)}">${canEdit(s, t) ? "✏️ Open and edit" : "Open"}</button> <button class="btn ghost small" data-pdf="${esc(s.id)}">🖨 PDF</button></td></tr>`; }).join("") || `<tr><td colspan="4" class="note">No report cards here.</td></tr>`}</table></div>
+        <td style="text-align:right;white-space:nowrap"><button class="btn small" data-open="${esc(s.id)}">${canEdit(s, t) ? "Open and edit" : "Open"}</button> <button class="btn ghost small" data-pdf="${esc(s.id)}">PDF</button></td></tr>`; }).join("") || `<tr><td colspan="4" class="note">No report cards here.</td></tr>`}</table></div>
     <p class="note" style="margin:10px 0 0">Open a report card to write or fix comments and levels, save it as a PDF, and move it to the next step. Changes also show in TwigNest.</p></div>`;
   document.getElementById("rc").onchange = e => { ui.cls = e.target.value; cardsPane(); };
   document.getElementById("wordAll").onclick = () => makeWord(kids);
@@ -294,12 +294,12 @@ async function openCard(sid, order){
     <div class="row" style="gap:4px">${stepper.map(([n, ok], k) => `${k ? '<span class="note">→</span>' : ""}<span class="cnt ${ok ? "ok" : "none"}">${ok ? "✔ " : ""}${esc(n)}</span>`).join("")}</div>
     ${(info.history || []).length ? `<details><summary class="note" style="cursor:pointer">History (${info.history.length})</summary><ul class="note" style="margin:6px 0 0;padding-left:18px">${info.history.map(h => `<li>${esc(h.by || "Someone")} ${esc(ACT[h.action] || h.action)} · ${new Date(h.at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}${h.note ? ` · “${esc(h.note)}”` : ""}</li>`).join("")}</ul></details>` : ""}
     ${(() => { const back = (info.history || []).filter(h => h.action === "back").pop(); return info.stage === "draft" && back && back.note ? `<div class="msg" style="margin:0">Sent back by ${esc(back.by || "the checker")}: ${esc(back.note)}</div>` : ""; })()}
-    <div class="tabs" role="tablist" style="margin:0"><button class="tab" role="tab" aria-selected="${edit}" data-v="edit" ${edit ? "" : "disabled"}>✏️ Edit comments</button><button class="tab" role="tab" aria-selected="${!edit}" data-v="card">📄 Report card</button>
+    <div class="tabs" role="tablist" style="margin:0"><button class="tab" role="tab" aria-selected="${edit}" data-v="edit" ${edit ? "" : "disabled"}>Edit comments</button><button class="tab" role="tab" aria-selected="${!edit}" data-v="card">Report card</button>
       <span class="note" id="svmsg" style="margin-left:auto;align-self:center">${edit ? "Changes save automatically." : info.stage === "sent" ? "Sent to parents, so it can’t be changed." : "You can’t change this report card at this step."}</span></div>
     <div id="ed" class="prev" style="background:var(--card);color:var(--ink);max-height:56vh" ${edit ? "" : "hidden"}>${SAT.gen.length ? `<p class="note" style="margin:0 0 6px"><b>SAT results</b> (from Units and lessons)</p><div>${satChips(SAT.gen)}</div>` : ""}${editor()}</div>
     <div id="cv" class="prev" style="max-height:56vh" ${edit ? "hidden" : ""}></div>
     <div class="row" style="justify-content:space-between;border-top:1px solid var(--line);padding-top:12px">
-      <div class="row"><button class="btn ghost" data-pdf1>🖨 Save as PDF</button><button class="btn ghost" data-word1>⬇ Word</button></div>
+      <div class="row"><button class="btn ghost" data-pdf1>Save as PDF</button><button class="btn ghost" data-word1>Word</button></div>
       <div class="row">${nextActions(s, t).map(([a, l]) => `<button class="btn ${a === "back" || a === "reopen" ? "ghost" : ""}" data-act="${a}">${esc(l)}</button>`).join("")}</div></div></div>`;
   const cv = dlg.querySelector("#cv"), ed = dlg.querySelector("#ed"), msg = dlg.querySelector("#svmsg");
   const paintCard = () => cv.innerHTML = cardHtml(s, att);
@@ -393,7 +393,7 @@ function pubBar(){
   return `<div class="row" style="margin:0 0 12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg)">
     <span class="pub ${on ? "on" : "off"}">${on ? "Published to parents" : "Not published yet"}</span>
     <span class="note">${on ? `Parents can see ${esc(C.terms[t])} report cards for this class${when ? " since " + new Date(when).toLocaleDateString("en-GB") : ""}. Only approved comments are shown.` : `Parents can’t see ${esc(C.terms[t])} report cards for this class until they are published.`}</span>
-    ${lead ? `<button class="btn ${on ? "ghost " : ""}small" id="pubBtn" style="margin-left:auto">${on ? "Unpublish" : "📤 Publish to parents"}</button>` : ""}</div>`;
+    ${lead ? `<button class="btn ${on ? "ghost " : ""}small" id="pubBtn" style="margin-left:auto">${on ? "Unpublish" : "Publish to parents"}</button>` : ""}</div>`;
 }
 async function publish(on){
   const t = ui.term, key = t + "|" + ui.cls, kids = studs.filter(s => String(s.class_id) === String(ui.cls)), n = statusCount(kids, t);

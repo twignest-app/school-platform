@@ -52,7 +52,7 @@ async function load(){ slots = await fetchAll(() => sb.from("timetable_slots").s
 function draw(){
   if (ui.tab === "settings" && !lead) ui.tab = "class";
   app.innerHTML = `<div class="phead"><div><h1 class="ptitle">Timetable</h1><p class="note" style="margin:0">${lead ? "Build each class’s week. Teachers see their own timetable, parents see their child’s, and cover is listed lesson by lesson." : "Your week, and the timetable for every class."}</p></div>
-      <div class="row noprint"><button class="btn ghost" id="prt">🖨️ Print</button></div></div>
+      <div class="row noprint"><button class="btn ghost" id="prt">Print</button></div></div>
     <div class="tabs" role="tablist">${[["mine", "My timetable"], ["class", "Classes"], ["teacher", "Teachers"], lead && ["settings", "⚙️ Days and periods"]].filter(Boolean)
       .map(([k, l]) => `<button class="tab" data-t="${k}" aria-selected="${ui.tab === k}">${l}</button>`).join("")}</div><div id="pane"></div>`;
   app.querySelectorAll("[data-t]").forEach(b => b.onclick = () => { ui.tab = b.dataset.t; history.replaceState(null, "", "#" + ui.tab); draw(); });
@@ -79,7 +79,7 @@ function classView(){
   const count = {}; mine.forEach(s => { const n = subjName(s); count[n] = (count[n] || 0) + 1; });
   const nClash = mine.filter(s => clashes(s).length).length;
   pane.innerHTML = `<div class="row noprint" style="margin-bottom:12px"><label class="f" style="display:flex;gap:8px;align-items:center">Class <select id="cs">${opts}</select></label><span style="flex:1"></span>
-      ${lead ? '<button class="btn ghost small" id="copy">📋 Copy from another class</button><button class="btn ghost small" id="clr">🗑 Clear</button>' : ""}</div>
+      ${lead ? '<button class="btn ghost small" id="copy">Copy from another class</button><button class="btn ghost small" id="clr">Clear</button>' : ""}</div>
     <h2 style="margin:0 0 8px;color:var(--plum)">${esc(clsName(cid))}</h2>
     ${nClash ? `<p class="msg">⚠️ ${nClash} lesson${nClash === 1 ? " has a teacher" : "s have teachers"} booked in two places at once (shown in red).</p>` : ""}
     ${grid((d, p) => { const here = mine.filter(s => s.day === d && s.period_id === p.id), cl = here.some(s => clashes(s).length);

@@ -90,7 +90,7 @@ async function renderVisits(){
    <div class="two" style="margin-top:10px"><label class="f">What went well<textarea class="note" data-vf="extra_strengths" data-v="${v.id}" rows="2">${esc(v.extra_strengths||"")}</textarea></label><label class="f">Next step<textarea class="note" data-vf="extra_development" data-v="${v.id}" rows="2">${esc(v.extra_development||"")}</textarea></label></div>
    <div style="margin-top:10px"><span class="muted" style="font-size:.85rem;font-weight:600">Also seen (optional)</span>${alsoSeenHtml(v.also_seen||[],'data-v="'+v.id+'"')}</div>
    <div class="phs">${phs.join("")}</div>
-   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn ghost small" data-cam="${v.id}">📷 Take photo</button><button class="btn ghost small" data-up="${v.id}">Upload photo</button><button class="btn primary small" data-send="${v.id}">${sent?"Send again":"Send to teacher"}</button>${sent?"":`<button class="btn ghost small" data-delv="${v.id}" style="color:var(--danger);margin-left:auto">Remove visit</button>`}</div>
+   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn ghost small" data-cam="${v.id}">Take photo</button><button class="btn ghost small" data-up="${v.id}">Upload photo</button><button class="btn primary small" data-send="${v.id}">${sent?"Send again":"Send to teacher"}</button>${sent?"":`<button class="btn ghost small" data-delv="${v.id}" style="color:var(--danger);margin-left:auto">Remove visit</button>`}</div>
   </article>`;}));
  $("visits").innerHTML=html.join("");}
 $("vTeacher").onchange=()=>{const t=teachers.find(x=>x.id===$("vTeacher").value);$("vClasses").innerHTML=(t?t.classes:[]).map(c=>`<option value="${esc(c)}">`).join("");

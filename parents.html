@@ -146,19 +146,19 @@ const toast = m => { const t = document.getElementById("toast"); t.textContent =
   hubInit("parents");
   const lead = ["school_lead", "coordinator", "admin"].includes(p.role), on = (s && s.modules) || [];
   const link = (h, t, d) => `<a class="card" href="${h}" style="display:block;text-decoration:none;color:inherit;margin:0"><b>${t}</b><p class="note" style="margin:4px 0 0">${d}</p></a>`;
-  app.innerHTML = `<div class="phead"><div><h1 class="ptitle">👪 Parent portal</h1><p class="note">${esc(s.name)} · Parents sign in at <b>nestopia.school/parent.html</b> to see news, messages, reports, attendance and merits.</p></div>
+  app.innerHTML = `<div class="phead"><div><h1 class="ptitle">Parent portal</h1><p class="note">${esc(s.name)} · Parents sign in at <b>nestopia.school/parent.html</b> to see news, messages, reports, attendance and merits.</p></div>
       <a class="btn ghost" href="parent.html" target="_blank" rel="noopener">Open the parent portal ↗</a></div>
     <div class="set" style="margin-bottom:16px">
-      ${link("messages.html", "💬 Messages and 📢 news", "Reply to parents, and post news for families.")}
-      ${link("attendance.html#today", "📨 Absence notes", "Notes and forms parents have sent about absences.")}
-      ${on.includes("conferences") ? link("conferences.html", "📅 Parent conferences", "Booking times with teachers, and codes for families.") : ""}
+      ${link("messages.html", "Messages and 📢 news", "Reply to parents, and post news for families.")}
+      ${link("attendance.html#today", "Absence notes", "Notes and forms parents have sent about absences.")}
+      ${on.includes("conferences") ? link("conferences.html", "Parent conferences", "Booking times with teachers, and codes for families.") : ""}
     </div>
-    ${lead ? `<section class="card" style="margin-bottom:16px"><h2 style="margin:0 0 6px">👀 See what parents see</h2><p class="note" style="margin-top:0">Choose a student to see their portal exactly as their parents do.</p>
+    ${lead ? `<section class="card" style="margin-bottom:16px"><h2 style="margin:0 0 6px">See what parents see</h2><p class="note" style="margin-top:0">Choose a student to see their portal exactly as their parents do.</p>
       <div class="row" style="display:flex;gap:8px;flex-wrap:wrap"><input type="search" id="pvQ" placeholder="Type a student’s name" list="pvList" style="max-width:300px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;font:inherit"><datalist id="pvList"></datalist><button class="btn small" id="pvGo">Preview</button></div></section>
     <section class="card" id="pp" style="margin-bottom:16px"><h2 style="margin:0 0 8px">Invite families</h2><div id="ppBody"><p class="note">Loading…</p></div></section>
-    <section class="card" id="un" style="margin-bottom:16px"><h2 style="margin:0 0 8px">📚 This unit</h2><div id="unBody"><p class="note">Loading…</p></div></section>
-    <section class="card" id="ob" style="margin-bottom:16px"><h2 style="margin:0 0 8px">📖 Objectives in simple words</h2><div id="obBody"><p class="note">Loading…</p></div></section>
-    <section class="card" id="si"><h2 style="margin:0 0 8px">📁 School information</h2><div id="siBody"><p class="note">Loading…</p></div></section>`
+    <section class="card" id="un" style="margin-bottom:16px"><h2 style="margin:0 0 8px">This unit</h2><div id="unBody"><p class="note">Loading…</p></div></section>
+    <section class="card" id="ob" style="margin-bottom:16px"><h2 style="margin:0 0 8px">Objectives in simple words</h2><div id="obBody"><p class="note">Loading…</p></div></section>
+    <section class="card" id="si"><h2 style="margin:0 0 8px">School information</h2><div id="siBody"><p class="note">Loading…</p></div></section>`
     : '<div class="card"><p class="note" style="margin:0">School leaders invite families and choose what parents see. You can reply to parents in <a href="messages.html">Messages</a>.</p></div>'}`;
   if (!lead) return;
   parentPortal(s); schoolInfoEditor(s, document.getElementById("siBody")); unitEditor(s, document.getElementById("unBody")); objEditor(s, document.getElementById("obBody"));

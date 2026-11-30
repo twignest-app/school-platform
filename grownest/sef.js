@@ -185,7 +185,7 @@ function indBody(std, ind, pid){
     <textarea class="sefta" data-key="${key}" data-limit="${limit}" data-ind="${ind.code}" rows="9" placeholder="No GrowNest evidence for this indicator in this period yet. Write your evaluation here.">${esc(text)}</textarea></label>
    <div class="row2"><button class="btn ghost small" data-redraft="${key}">Rebuild draft from GrowNest data</button><button class="btn ghost small" data-copy="${ind.code}">Copy</button><span class="muted" style="font-size:.82rem" id="sv-${ind.code}"></span></div>
    ${d.gaps.length ? `<p class="gap"><b>No GrowNest evidence yet for:</b> ${d.gaps.join(", ")}${/^1\.1|^1\.2\.1|^1\.2\.3|^3\.2\.[123]/.test(d.gaps.join(" ")) ? " (for example assessment data, work scrutiny and benchmark results)" : ""}.</p>` : ""}
-   ${photos ? `<p class="muted" style="font-size:.85rem">📷 ${photos} photo${photos === 1 ? "" : "s"} linked to this indicator in observations.</p>` : ""}`;
+   ${photos ? `<p class="muted" style="font-size:.85rem">${photos} photo${photos === 1 ? "" : "s"} linked to this indicator in observations.</p>` : ""}`;
 }
 document.addEventListener("click", async e => {
   const b = e.target.closest("button"); if (!b) return;

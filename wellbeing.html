@@ -196,9 +196,9 @@ async function load(){
 function render(){
   const myClasses = classes.filter(c => myClassIds.includes(String(c.id)));
   const openC = sg => concerns.filter(c => !!c.safeguarding === sg && c.status !== "closed").length;
-  const tabs = [["today", "Today"], ...(isTeam ? [["concerns", "Concerns" + (openC(false) ? " (" + openC(false) + ")" : "")]] : []), ...(isDSL() ? [["safeguarding", "🔒 Safeguarding" + (openC(true) ? " (" + openC(true) + ")" : "")]] : []), ["surveys", "📋 Surveys"], ...(isTeam ? [["overview", "Overview"], ["evidence", "📁 Evidence"]] : []), ...(isLead ? [["team", "Wellbeing team"]] : [])];
+  const tabs = [["today", "Today"], ...(isTeam ? [["concerns", "Concerns" + (openC(false) ? " (" + openC(false) + ")" : "")]] : []), ...(isDSL() ? [["safeguarding", "Safeguarding" + (openC(true) ? " (" + openC(true) + ")" : "")]] : []), ["surveys", "Surveys"], ...(isTeam ? [["overview", "Overview"], ["evidence", "Evidence"]] : []), ...(isLead ? [["team", "Wellbeing team"]] : [])];
   app.innerHTML = `<div class="phead"><div><h1 class="ptitle">Wellbeing</h1><p class="note">${esc(school.name)} · Short daily check-ins, so the right adult hears when a student needs to talk.</p></div>
-    <div class="row"><button class="btn ghost" data-logc="">📝 Log a concern</button>${myClasses.length ? `<select id="kc" aria-label="Class">${myClasses.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("")}</select><button class="btn" id="startK">▶ Start the class check-in</button>` : ""}</div></div>
+    <div class="row"><button class="btn ghost" data-logc="">Log a concern</button>${myClasses.length ? `<select id="kc" aria-label="Class">${myClasses.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("")}</select><button class="btn" id="startK">▶ Start the class check-in</button>` : ""}</div></div>
     ${tabs.length > 1 ? `<div class="tabs" role="tablist">${tabs.map(([k, l]) => `<button class="tab" role="tab" aria-selected="${ui.tab === k}" data-tab="${k}">${l}</button>`).join("")}</div>` : ""}
     <div id="pane"></div>`;
   const sk = document.getElementById("startK"); if (sk) sk.onclick = () => startKiosk(document.getElementById("kc").value);
@@ -214,14 +214,14 @@ function todayPane(){
   const talk = todays.filter(c => c.talk && !c.followed_up_at), low = todays.filter(c => c.mood <= 2);
   const repeat = repeatedLow();
   const row = c => { const s = stud(c.student_id) || { full_name: "Student" }, f = face(c.mood);
-    return `<tr><td><button class="nm" data-stu="${esc(c.student_id)}">${esc(s.full_name)}</button><br><span class="note">${esc((cls(s.class_id) || {}).name || "")}</span></td><td class="mood">${f[1]} <span class="note">${f[2]}</span></td><td>${c.talk ? "🙋 Wants to talk" : ""}${c.followed_up_at ? `<br><span class="note">✅ Followed up${c.follow_note ? ": " + esc(c.follow_note) : ""}</span>` : ""}</td>
+    return `<tr><td><button class="nm" data-stu="${esc(c.student_id)}">${esc(s.full_name)}</button><br><span class="note">${esc((cls(s.class_id) || {}).name || "")}</span></td><td class="mood">${f[1]} <span class="note">${f[2]}</span></td><td>${c.talk ? "Wants to talk" : ""}${c.followed_up_at ? `<br><span class="note">Followed up${c.follow_note ? ": " + esc(c.follow_note) : ""}</span>` : ""}</td>
       <td>${c.talk && !c.followed_up_at ? `<button class="btn small" data-fu="${esc(c.id)}">Mark as followed up</button>` : ""}</td></tr>`; };
   // class summary for each of my classes
   const myClasses = classes.filter(c => myClassIds.includes(String(c.id)));
   const classCard = c => { const kids = studs.filter(s => String(s.class_id) === String(c.id)), done = todays.filter(x => kids.some(k => String(k.id) === String(x.student_id)));
     return `<div class="card"><div class="row" style="justify-content:space-between"><h2>${esc(c.name)} · today</h2><span class="note">${done.length} of ${kids.length} checked in</span></div>
-      ${moodBar(done)}<div class="row" style="margin-top:10px;flex-wrap:wrap">${kids.map(k => { const x = done.find(d => String(d.student_id) === String(k.id)); return `<span class="tag ${x ? (x.mood <= 2 ? "sod" : "eal") : "other"}" title="${x ? face(x.mood)[2] : "Not checked in"}">${x ? face(x.mood)[1] : "·"} <button class="nm" data-stu="${esc(k.id)}" style="font-size:12px">${esc(k.full_name.split(" ")[0])}</button>${x && x.talk ? " 🙋" : ""}</span>`; }).join("")}</div></div>`; };
-  pane.innerHTML = `${talk.length ? `<div class="card" style="border-left:5px solid var(--red)"><h2>🙋 Asked to talk to someone today <span class="note">(${talk.length})</span></h2><p class="note">Please make time for these students today, or ask the wellbeing team to.</p><div class="tablewrap"><table class="reg">${talk.map(row).join("")}</table></div></div>` : ""}
+      ${moodBar(done)}<div class="row" style="margin-top:10px;flex-wrap:wrap">${kids.map(k => { const x = done.find(d => String(d.student_id) === String(k.id)); return `<span class="tag ${x ? (x.mood <= 2 ? "sod" : "eal") : "other"}" title="${x ? face(x.mood)[2] : "Not checked in"}">${x ? face(x.mood)[1] : "·"} <button class="nm" data-stu="${esc(k.id)}" style="font-size:12px">${esc(k.full_name.split(" ")[0])}</button>${x && x.talk ? "" : ""}</span>`; }).join("")}</div></div>`; };
+  pane.innerHTML = `${talk.length ? `<div class="card" style="border-left:5px solid var(--red)"><h2>Asked to talk to someone today <span class="note">(${talk.length})</span></h2><p class="note">Please make time for these students today, or ask the wellbeing team to.</p><div class="tablewrap"><table class="reg">${talk.map(row).join("")}</table></div></div>` : ""}
     ${myClasses.map(classCard).join("")}
     ${isTeam ? `<div class="card"><h2>Feeling low today <span class="note">(${low.length})</span></h2>${low.length ? `<div class="tablewrap"><table class="reg">${low.map(row).join("")}</table></div>` : '<p class="note" style="margin:0">No student chose sad or very sad today.</p>'}</div>
       <div class="card"><h2>Low on 2 or more days this week <span class="note">(${repeat.length})</span></h2>${repeat.length ? `<div class="tablewrap"><table class="reg"><tr><th>Student</th><th>Low days (last 7 days)</th><th>Latest</th></tr>${repeat.map(([s, n, last]) => `<tr><td><b>${esc(s.full_name)}</b><br><span class="note">${esc((cls(s.class_id) || {}).name || "")}</span></td><td>${n}</td><td>${face(last.mood)[1]} ${fmt(last.day)}</td></tr>`).join("")}</table></div>` : '<p class="note" style="margin:0">Nobody has been low on more than one day this week.</p>'}</div>` : ""}
@@ -288,7 +288,7 @@ function startKiosk(classId){
   kiosk.hidden = false;
   const names = () => {
     kiosk.innerHTML = `<div class="row" style="justify-content:space-between"><b class="note">${esc(c.name)} · ${new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}</b><button class="btn ghost small" id="kEnd">Finish (teacher)</button></div>
-      <h1>Good morning! Tap your name 👋</h1><div class="names">${kids.map(k => `<button class="nb ${done.has(String(k.id)) ? "done" : ""}" data-k="${esc(k.id)}" ${done.has(String(k.id)) ? "disabled" : ""}>${esc(k.full_name.split(" ")[0])}<br><span class="note" style="font-size:13px">${esc(k.full_name.split(" ").slice(1).join(" "))}</span></button>`).join("")}</div>
+      <h1>Good morning! Tap your name</h1><div class="names">${kids.map(k => `<button class="nb ${done.has(String(k.id)) ? "done" : ""}" data-k="${esc(k.id)}" ${done.has(String(k.id)) ? "disabled" : ""}>${esc(k.full_name.split(" ")[0])}<br><span class="note" style="font-size:13px">${esc(k.full_name.split(" ").slice(1).join(" "))}</span></button>`).join("")}</div>
       <p class="note" style="text-align:center;margin-top:18px">${done.size} of ${kids.length} have checked in.</p>`;
     kiosk.querySelector("#kEnd").onclick = () => { if (!confirm("Finish the check-in? (Teacher only)")) return; kiosk.hidden = true; try { document.fullscreenElement && document.exitFullscreen(); } catch (_) {} load().then(render); };
     kiosk.querySelectorAll("[data-k]").forEach(b => b.onclick = () => moodStep(kids.find(k => String(k.id) === b.dataset.k)));
@@ -300,14 +300,14 @@ function startKiosk(classId){
     kiosk.querySelectorAll("[data-m]").forEach(b => b.onclick = () => talkStep(k, +b.dataset.m));
   };
   const talkStep = (k, m) => {
-    kiosk.innerHTML = `<h1>Would you like to talk to a grown-up today?</h1><p style="text-align:center;font-size:clamp(18px,2.4vw,24px);margin:-8px 0 24px">It’s always OK to ask. 💛</p>
-      <div class="yn"><button style="background:var(--plum);color:#fff" data-t="1">🙋 Yes, please</button><button style="background:var(--card);border:2px solid var(--line);color:var(--ink)" data-t="0">👍 No, thank you</button></div>`;
+    kiosk.innerHTML = `<h1>Would you like to talk to a grown-up today?</h1><p style="text-align:center;font-size:clamp(18px,2.4vw,24px);margin:-8px 0 24px">It’s always OK to ask.</p>
+      <div class="yn"><button style="background:var(--plum);color:#fff" data-t="1">Yes, please</button><button style="background:var(--card);border:2px solid var(--line);color:var(--ink)" data-t="0">No, thank you</button></div>`;
     kiosk.querySelectorAll("[data-t]").forEach(b => b.onclick = async () => {
       const { data: ck, error } = await sb.from("wellbeing_checkins").upsert({ school_id: school.id, student_id: k.id, class_id: k.class_id, day: today(), mood: m, talk: b.dataset.t === "1", recorded_by: me.id, created_at: new Date().toISOString() }, { onConflict: "student_id,day" }).select("id").single();
       if (!error && ck && b.dataset.t === "1" && window.nestMail) nestMail("talk", ck.id);
       if (error) { toast(/wellbeing_/.test(error.message) ? "Please run the Wellbeing database step first." : error.message); return names(); }
       done.add(String(k.id));
-      kiosk.innerHTML = `<h1 style="margin-top:12vh">Thank you, ${esc(k.full_name.split(" ")[0])}! ${b.dataset.t === "1" ? "A grown-up will come and talk with you soon. 💛" : "Have a lovely day! 🌟"}</h1>`;
+      kiosk.innerHTML = `<h1 style="margin-top:12vh">Thank you, ${esc(k.full_name.split(" ")[0])}! ${b.dataset.t === "1" ? "A grown-up will come and talk with you soon." : "Have a lovely day!"}</h1>`;
       setTimeout(names, 1800);
     });
   };

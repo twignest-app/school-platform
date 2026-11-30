@@ -44,7 +44,7 @@ function plan(){
   S = { y1: nextYear(year), nc, moves, except: {}, teachers: true, timetable: true, preview: null };
 }
 const target = k => k === "leave" ? "Leaving the school" : (S.nc.find(n => n.key === k) ? `${S.nc.find(n => n.key === k).name} (${gName(S.nc.find(n => n.key === k).grade_id)})` : "—");
-const tOpts = (sel, withNone) => `${withNone ? '<option value="">Choose…</option>' : ""}${grades().map(g => { const L = S.nc.filter(n => String(n.grade_id) === String(g.id)); return L.length ? `<optgroup label="${esc(g.name)} ${esc(S.y1)}">${L.map(n => `<option value="${n.key}" ${sel === n.key ? "selected" : ""}>${esc(n.name)}</option>`).join("")}</optgroup>` : ""; }).join("")}<option value="leave" ${sel === "leave" ? "selected" : ""}>🎓 Leaving the school</option>`;
+const tOpts = (sel, withNone) => `${withNone ? '<option value="">Choose…</option>' : ""}${grades().map(g => { const L = S.nc.filter(n => String(n.grade_id) === String(g.id)); return L.length ? `<optgroup label="${esc(g.name)} ${esc(S.y1)}">${L.map(n => `<option value="${n.key}" ${sel === n.key ? "selected" : ""}>${esc(n.name)}</option>`).join("")}</optgroup>` : ""; }).join("")}<option value="leave" ${sel === "leave" ? "selected" : ""}>Leaving the school</option>`;
 
 function draw(){
   const byG = grades().map(g => [g, classes.filter(c => String(c.grade_id) === String(g.id))]).filter(x => x[1].length);
@@ -64,10 +64,10 @@ function draw(){
     <div class="card"><div class="step"><b>5</b><h2 style="margin:0">Carry over</h2></div>
       <div class="checks" style="flex-direction:column;align-items:flex-start"><label><input type="checkbox" id="ot" ${S.teachers ? "checked" : ""}> Teachers stay with their class name (the 3A teacher teaches the new 3A). You can change any of them in TwigNest afterwards.</label>
         <label><input type="checkbox" id="ott" ${S.timetable ? "checked" : ""}> Copy each class’s timetable to the new class with the same name.</label></div>
-      <p class="note" style="margin:8px 0 0">📦 Last year’s levels, report comments, next steps and report cards are <b>archived</b>, so the new year starts fresh. Parents keep last year’s report cards in the Parent Portal.</p></div>
+      <p class="note" style="margin:8px 0 0">Last year’s levels, report comments, next steps and report cards are <b>archived</b>, so the new year starts fresh. Parents keep last year’s report cards in the Parent Portal.</p></div>
     <div class="card"><div class="step"><b>6</b><h2 style="margin:0">Check and start</h2></div>
       <div id="pv">${S.preview ? `<p><b>${esc(S.preview.from)} → ${esc(S.preview.to)}</b>: ${S.preview.classes} new classes, <b>${S.preview.moving}</b> students moving into them, <b>${S.preview.leaving}</b> leaving the school.</p>` : ""}</div>
-      <div class="row"><button class="btn ghost" id="chk">👀 Check what will happen</button>${S.preview ? `<button class="btn" id="go">🎉 Start ${esc(S.y1)}</button>` : ""}</div></div>`;
+      <div class="row"><button class="btn ghost" id="chk">Check what will happen</button>${S.preview ? `<button class="btn" id="go">Start ${esc(S.y1)}</button>` : ""}</div></div>`;
   bind();
 }
 function bind(){

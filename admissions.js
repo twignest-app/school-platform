@@ -38,8 +38,8 @@ function route(){ const h = location.hash.slice(1); if (h.startsWith("a=")) retu
    Nestlings, the parent portal and TwigNest read the same list; Maths Quest, Science Quest and Nestory are updated automatically. */
 function classesView(){
   if (!canEdit) { location.hash = ""; return; }
-  app.innerHTML = `<div class="phead"><div><h1 class="ptitle">🏫 Classes and allocation</h1><p class="note" style="margin:0">${esc(year || "")} · Name your classes and place every child. New families come in through applications and <b>Enrol</b>.</p></div>
-      <div class="row"><a class="btn ghost" href="#">← Applications</a><a class="btn ghost" href="platforms.html">🔄 ThinkNest platforms</a></div></div><div id="pbody"></div>`;
+  app.innerHTML = `<div class="phead"><div><h1 class="ptitle">Classes and allocation</h1><p class="note" style="margin:0">${esc(year || "")} · Name your classes and place every child. New families come in through applications and <b>Enrol</b>.</p></div>
+      <div class="row"><a class="btn ghost" href="#">← Applications</a><a class="btn ghost" href="platforms.html">ThinkNest platforms</a></div></div><div id="pbody"></div>`;
   TNClasses.open({ sb, school, profile: me, el: document.getElementById("pbody"), mode: "admissions", notify: toast });
 }
 
@@ -48,14 +48,14 @@ function list(){
   const shown = apps.filter(a => (ui.st === "open" ? OPEN.includes(a.status) : a.status === ui.st) && (!ui.grade || a.grade_id === ui.grade));
   const link = location.origin + "/apply.html?s=" + school.id, A = C.admissions || {};
   app.innerHTML = `<div class="phead"><div><h1 class="ptitle">Admissions</h1><p class="note" style="margin:0">Applications from families, from the first form to enrolment.</p></div>
-      <div class="row">${canEdit ? '<a class="btn" href="#classes">🏫 Classes and allocation</a>' : ""}<button class="btn ghost" id="cp">🔗 Copy the application link</button>${canEdit ? '<a class="btn ghost" href="#settings">⚙️ Settings</a>' : ""}</div></div>
+      <div class="row">${canEdit ? '<a class="btn" href="#classes">Classes and allocation</a>' : ""}<button class="btn ghost" id="cp">Copy the application link</button>${canEdit ? '<a class="btn ghost" href="#settings">⚙️ Settings</a>' : ""}</div></div>
     ${!A.open ? `<p class="okmsg" style="background:var(--amber-soft);color:var(--amber)">Applications are closed. ${canEdit ? 'Open them in <a href="#settings">Settings</a> when you’re ready.' : ""}</p>` : ""}
     <div class="metrics">${[["new", "New"], ["assessment", "Assessments"], ["offered", "Offers out"], ["accepted", "Ready to enrol"], ["enrolled", "Enrolled"]].map(([k, l]) => `<div class="metric"><span>${l}</span><b>${cnt(k)}</b></div>`).join("")}</div>
     <div class="row" style="margin-bottom:10px"><div class="stg">${[["open", "In progress"], ["new", "New"], ["reviewing", "Being reviewed"], ["assessment", "Assessment"], ["offered", "Offer sent"], ["accepted", "Ready to enrol"], ["enrolled", "Enrolled"], ["waitlist", "Waiting list"], ["declined", "Declined"], ["withdrawn", "Withdrawn"]]
       .map(([k, l]) => `<button class="chip" data-s="${k}" aria-pressed="${ui.st === k}">${l} (${cnt(k)})</button>`).join("")}</div>
       <select id="gf"><option value="">All grades</option>${(C.grades || []).map(g => `<option value="${esc(g.id)}" ${ui.grade === String(g.id) ? "selected" : ""}>${esc(g.name)}</option>`).join("")}</select></div>
     ${shown.length ? shown.map(a => `<button class="lrow" data-a="${a.id}"><span style="flex:1"><b>${esc(a.child.name || "")}</b> · ${esc(gName(a.grade_id))}<br><span class="note">${esc([a.parent.name, a.parent.phone, "applied " + fmtD(a.created_at)].filter(Boolean).join(" · "))}</span></span>
-      ${(a.docs || []).length ? `<span class="note">📎 ${a.docs.length}</span>` : ""}<span class="cnt ${ST[a.status][1]}">${ST[a.status][0]}</span></button>`).join("")
+      ${(a.docs || []).length ? `<span class="note">${a.docs.length}</span>` : ""}<span class="cnt ${ST[a.status][1]}">${ST[a.status][0]}</span></button>`).join("")
       : `<div class="card empty"><p class="note">No applications here yet.</p></div>`}`;
   app.querySelectorAll("[data-s]").forEach(b => b.onclick = () => { ui.st = b.dataset.s; list(); });
   document.getElementById("gf").onchange = e => { ui.grade = e.target.value; list(); };
@@ -69,11 +69,11 @@ async function detail(id){
   const row = (l, v) => v ? `<b>${l}</b><span>${esc(v)}</span>` : "";
   const acts = [];
   if (canEdit && a.status !== "enrolled") {
-    if (["new"].includes(a.status)) acts.push(`<button class="btn ghost" data-m="reviewing">👀 Start reviewing</button>`);
-    if (["new", "reviewing", "waitlist", "assessment"].includes(a.status)) acts.push(`<button class="btn ghost" data-m="assessment">📅 ${a.status === "assessment" ? "Change the assessment" : "Book an assessment"}</button>`);
-    if (["new", "reviewing", "assessment", "waitlist"].includes(a.status)) acts.push(`<button class="btn" data-m="offered">🎉 Offer a place</button>`);
-    if (["accepted", "offered"].includes(a.status)) acts.push(`<button class="btn" data-enrol>🎒 Enrol ${esc((c.name || "").split(" ")[0])}</button>`);
-    if (OPEN.includes(a.status)) acts.push(`<button class="btn ghost" data-m="waitlist">⏳ Waiting list</button><button class="btn ghost" data-m="declined">✖ Decline</button>`);
+    if (["new"].includes(a.status)) acts.push(`<button class="btn ghost" data-m="reviewing">Start reviewing</button>`);
+    if (["new", "reviewing", "waitlist", "assessment"].includes(a.status)) acts.push(`<button class="btn ghost" data-m="assessment">${a.status === "assessment" ? "Change the assessment" : "Book an assessment"}</button>`);
+    if (["new", "reviewing", "assessment", "waitlist"].includes(a.status)) acts.push(`<button class="btn" data-m="offered">Offer a place</button>`);
+    if (["accepted", "offered"].includes(a.status)) acts.push(`<button class="btn" data-enrol>Enrol ${esc((c.name || "").split(" ")[0])}</button>`);
+    if (OPEN.includes(a.status)) acts.push(`<button class="btn ghost" data-m="waitlist">Waiting list</button><button class="btn ghost" data-m="declined">✖ Decline</button>`);
     if (["waitlist", "declined", "withdrawn"].includes(a.status)) acts.push(`<button class="btn ghost" data-m="reviewing">↺ Reopen</button>`);
   }
   const urls = await Promise.all((a.docs || []).map(async d => { const { data } = await sb.storage.from("admissions").createSignedUrl(d.path, 3600); return data ? data.signedUrl : null; }));
@@ -81,15 +81,15 @@ async function detail(id){
     <div class="card"><div class="row" style="justify-content:space-between"><span class="cnt ${ST[a.status][1]}">${ST[a.status][0]}</span><span class="note">Applied ${fmtD(a.created_at)}</span></div>
       <h1 class="ptitle" style="margin-top:6px">${esc(c.name || "")}${c.arabic_name ? ` <span dir="rtl" lang="ar" class="note" style="font-size:18px">${esc(c.arabic_name)}</span>` : ""}</h1>
       <p class="note" style="margin:0">${esc([gName(a.grade_id), c.dob ? age(c.dob) : "", a.start_date ? "start " + fmtD(a.start_date) : ""].filter(Boolean).join(" · "))}</p>
-      ${a.status === "assessment" && a.assessment_at ? `<p style="margin:8px 0 0">📅 Assessment: <b>${esc(new Date(a.assessment_at).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }))}</b></p>` : ""}
-      ${a.status === "enrolled" && a.student_id ? `<p class="okmsg" style="margin-top:8px">🎒 Enrolled. <a href="students.html">Open Students</a> · <a href="parents.html">Parent portal invitations</a></p>` : ""}
+      ${a.status === "assessment" && a.assessment_at ? `<p style="margin:8px 0 0">Assessment: <b>${esc(new Date(a.assessment_at).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }))}</b></p>` : ""}
+      ${a.status === "enrolled" && a.student_id ? `<p class="okmsg" style="margin-top:8px">Enrolled. <a href="students.html">Open Students</a> · <a href="parents.html">Parent portal invitations</a></p>` : ""}
       <div class="row" style="margin-top:12px">${acts.join("")}</div></div>
-    <div class="two"><div class="card"><h2>👧 Child</h2><div class="kv">${row("Date of birth", c.dob ? fmtD(c.dob) + " (" + age(c.dob) + ")" : "")}${row("Gender", c.gender)}${row("Nationality", c.nationality)}${row("Emirati", c.emirati)}${row("Current school", c.current_school)}${row("Brothers or sisters here", x.siblings)}${row("Heard about us", x.heard)}</div></div>
-      <div class="card"><h2>👪 Family</h2><div class="kv">${row("Parent", [p.name, p.relation].filter(Boolean).join(", "))}${row("Email", p.email)}${row("Mobile", p.phone)}${row("Second parent", [p.name2, p.relation2].filter(Boolean).join(", "))}${row("Email", p.email2)}${row("Mobile", p.phone2)}${row("Address", p.address)}</div></div></div>
-    <div class="two"><div class="card"><h2>🩺 Health and support</h2><div class="kv">${row("Allergies", c.allergies) || ""}${row("Medical", c.conditions)}${row("Medication", c.medication)}${row("Support needs", c.support)}</div>${!(c.allergies || c.conditions || c.medication || c.support) ? '<p class="note">Nothing shared.</p>' : ""}</div>
-      <div class="card"><h2>📎 Documents</h2>${(a.docs || []).length ? a.docs.map((d, i) => `<p style="margin:4px 0">${urls[i] ? `<a href="${urls[i]}" target="_blank" rel="noopener">${esc(d.name)}</a>` : esc(d.name)} <span class="note">${fmtD(d.at)}</span></p>`).join("") : '<p class="note">None yet. The family can add them from their tracking link.</p>'}</div></div>
+    <div class="two"><div class="card"><h2>Child</h2><div class="kv">${row("Date of birth", c.dob ? fmtD(c.dob) + " (" + age(c.dob) + ")" : "")}${row("Gender", c.gender)}${row("Nationality", c.nationality)}${row("Emirati", c.emirati)}${row("Current school", c.current_school)}${row("Brothers or sisters here", x.siblings)}${row("Heard about us", x.heard)}</div></div>
+      <div class="card"><h2>Family</h2><div class="kv">${row("Parent", [p.name, p.relation].filter(Boolean).join(", "))}${row("Email", p.email)}${row("Mobile", p.phone)}${row("Second parent", [p.name2, p.relation2].filter(Boolean).join(", "))}${row("Email", p.email2)}${row("Mobile", p.phone2)}${row("Address", p.address)}</div></div></div>
+    <div class="two"><div class="card"><h2>Health and support</h2><div class="kv">${row("Allergies", c.allergies) || ""}${row("Medical", c.conditions)}${row("Medication", c.medication)}${row("Support needs", c.support)}</div>${!(c.allergies || c.conditions || c.medication || c.support) ? '<p class="note">Nothing shared.</p>' : ""}</div>
+      <div class="card"><h2>Documents</h2>${(a.docs || []).length ? a.docs.map((d, i) => `<p style="margin:4px 0">${urls[i] ? `<a href="${urls[i]}" target="_blank" rel="noopener">${esc(d.name)}</a>` : esc(d.name)} <span class="note">${fmtD(d.at)}</span></p>`).join("") : '<p class="note">None yet. The family can add them from their tracking link.</p>'}</div></div>
     <div class="card"><h2>Notes and history</h2>${canEdit ? `<div class="row" style="margin-bottom:10px"><input type="text" id="nt" placeholder="Add a note for the admissions team (the family doesn’t see this)" style="flex:1"><button class="btn small" id="na">Add</button></div>` : ""}
-      ${[...(a.notes || []).map(n => ({ at: n.at, html: `📝 <b>${esc(n.name || "")}</b>: ${esc(n.text)}` })), ...(a.history || []).map(h => ({ at: h.at, html: `→ <b>${esc((ST[h.to] || [h.to])[0])}</b>${h.name ? " by " + esc(h.name) : ""}${h.note ? ": " + esc(h.note) : ""}` }))]
+      ${[...(a.notes || []).map(n => ({ at: n.at, html: `<b>${esc(n.name || "")}</b>: ${esc(n.text)}` })), ...(a.history || []).map(h => ({ at: h.at, html: `→ <b>${esc((ST[h.to] || [h.to])[0])}</b>${h.name ? " by " + esc(h.name) : ""}${h.note ? ": " + esc(h.note) : ""}` }))]
         .sort((m, n) => String(n.at).localeCompare(String(m.at))).map(e => `<div class="hist">${e.html} <span>· ${fmtD(e.at)}</span></div>`).join("")}</div>`;
   document.getElementById("bk").onclick = e => { e.preventDefault(); location.hash = ""; };
   const na = document.getElementById("na"); if (na) na.onclick = async () => { const t = document.getElementById("nt").value.trim(); if (!t) return;
@@ -118,13 +118,13 @@ function moveDialog(a, to){
 }
 async function enrolDialog(a){
   const g = (a.offer && a.offer.grade_id) || a.grade_id, cl = classes.filter(c => String(c.grade_id) === String(g)), other = classes.filter(c => String(c.grade_id) !== String(g));
-  dlg.innerHTML = `<form class="dlg" method="dialog"><h2>🎒 Enrol ${esc(a.child.name)}</h2>
+  dlg.innerHTML = `<form class="dlg" method="dialog"><h2>Enrol ${esc(a.child.name)}</h2>
     ${a.status === "offered" ? `<p class="okmsg" style="background:var(--amber-soft);color:var(--amber)">The family hasn’t accepted the offer in Nestopia yet. Enrol only if they told you they accept.</p>` : ""}
     <div class="two"><label class="f">First name<input type="text" id="enf" value="${esc(String(a.child.name || "").trim().split(/\s+/)[0] || "")}" required></label>
       <label class="f">Last name<input type="text" id="enl" value="${esc(String(a.child.name || "").trim().split(/\s+/).slice(1).join(" "))}" required></label></div>
     <label class="f">Student ID <span class="note">(made automatically, you can change it)</span><input type="text" id="eid" required placeholder="Working out the next number…"></label>
     <label class="f">Class<select id="ec" required><option value="">Choose…</option>${cl.length ? `<optgroup label="${esc(gName(g))}">${cl.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join("")}</optgroup>` : ""}${other.length ? `<optgroup label="Other classes">${other.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join("")}</optgroup>` : ""}</select></label>
-    ${FEES === "E" && feeItems(g).length ? `<div class="box"><h3>💳 First invoice (optional)</h3><div class="checks">${feeItems(g).map(f => `<label><input type="checkbox" data-fi="${esc(f.id)}"> ${esc(f.label)}: ${esc(((C.fees || {}).currency) || "AED")} ${Number(f.amount).toLocaleString("en-GB")}</label>`).join("")}</div>
+    ${FEES === "E" && feeItems(g).length ? `<div class="box"><h3>First invoice (optional)</h3><div class="checks">${feeItems(g).map(f => `<label><input type="checkbox" data-fi="${esc(f.id)}"> ${esc(f.label)}: ${esc(((C.fees || {}).currency) || "AED")} ${Number(f.amount).toLocaleString("en-GB")}</label>`).join("")}</div>
       <div class="two" style="margin-top:6px"><label class="f">Title<input type="text" id="fit" value="Registration and fees"></label><label class="f">Due date<input type="date" id="fid"></label></div></div>` : ""}
     <p class="note" style="margin:0">This adds the student to the class, copies their health notes into the medical record and the parents into family contacts, makes the parent portal invitation and emails it to the family.</p>
     <div class="row" style="justify-content:flex-end"><button class="btn ghost" value="cancel" formnovalidate>Cancel</button><button class="btn" value="ok" id="eb">Enrol</button></div></form>`;
@@ -157,7 +157,7 @@ function settings(){
     <label class="checks" style="margin-bottom:10px"><input type="checkbox" id="so" ${A.open ? "checked" : ""}> <b>Applications are open</b></label>
     <p style="margin:0 0 6px;font-weight:700">Grades families can apply for</p><div class="checks" style="margin-bottom:12px">${(C.grades || []).map(g => `<label><input type="checkbox" data-g="${esc(g.id)}" ${sel.has(String(g.id)) ? "checked" : ""}> ${esc(g.name)}</label>`).join("")}</div>
     <label class="f">Welcome message at the top of the form (optional)<textarea id="si" rows="4" placeholder="e.g. Thank you for choosing our school. Applications for 2027–2028 close on 31 March. We will contact you within a week.">${esc(A.intro || "")}</textarea></label>
-    <div class="row" style="margin-top:12px"><button class="btn" id="ss">Save</button><a class="btn ghost" href="apply.html?s=${school.id}" target="_blank" rel="noopener">👀 See the form</a></div></div>`;
+    <div class="row" style="margin-top:12px"><button class="btn" id="ss">Save</button><a class="btn ghost" href="apply.html?s=${school.id}" target="_blank" rel="noopener">See the form</a></div></div>`;
   document.getElementById("bk").onclick = e => { e.preventDefault(); location.hash = ""; };
   document.getElementById("ss").onclick = async () => {
     const { data: row, error: e1 } = await sb.from("school_setups").select("id,config").eq("id", setupId).single(); if (e1) return alert("This wasn’t saved: " + e1.message);

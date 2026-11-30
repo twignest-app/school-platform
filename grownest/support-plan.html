@@ -28,7 +28,7 @@ textarea{width:100%;font:inherit;border:1px solid var(--line);border-radius:10px
 </main>
 <div class="bar2 hide" id="bar"><div class="in">
  <span class="lchip" id="stChip">Draft</span><span class="status" id="saveSt" style="flex:1"></span>
- <button class="btn ghost small" id="wordBtn">⬇ Word</button>
+ <button class="btn ghost small" id="wordBtn">Word</button>
  <button class="btn ghost small" id="saveBtn">Save draft</button>
  <button class="btn primary small" id="actBtn">Start the plan</button>
 </div></div>
@@ -103,7 +103,7 @@ function render(){
     <p class="muted" style="margin-top:0">Areas judged Acceptable or below, weakest first. Add the ones to focus on: GrowNest fills in the baseline and suggests success criteria, support and monitoring for you to choose from. Most plans have 2 or 3 targets.</p>
     ${W.length ? W.map(i => `<div class="sugg"><h3>${esc(i.title)} <span class="moe">MOE ${esc(i.moe_ref || "")}</span> ${levelChip(judg[i.code])}${recurring(i.code) ? `<span class="flag">Also ${recurring(i.code) === 1 ? "in an earlier observation" : "in " + recurring(i.code) + " earlier observations"}</span>` : ""}</h3>
       ${nextSteps(i.code).filter(x => x[1]).length ? `<p class="muted" style="margin:4px 0 0"><b>Next steps from the observation:</b> ${esc(nextSteps(i.code).filter(x => x[1]).map(x => x[0]).join(" · "))}</p>` : ""}
-      <p style="margin:8px 0 0">${used.has(i.code) ? '<span class="muted">✅ Added as a target</span>' : `<button class="btn primary small" data-add="${esc(i.code)}">+ Add as a target</button>`}</p></div>`).join("")
+      <p style="margin:8px 0 0">${used.has(i.code) ? '<span class="muted">Added as a target</span>' : `<button class="btn primary small" data-add="${esc(i.code)}">+ Add as a target</button>`}</p></div>`).join("")
       : '<p class="muted">No area was judged Acceptable or below in this observation. You can still add a target yourself.</p>'}</section>` : ""}
 
   <section class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2 style="margin:0">Agreed improvement targets</h2><button class="btn ghost small" id="addOwn">+ Add my own target</button></div>

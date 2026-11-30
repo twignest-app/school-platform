@@ -80,7 +80,7 @@ function route(){
 }
 function tabs(active){
   return `<div class="phead"><div><h1 class="ptitle">Units and lessons</h1><p class="note" style="margin:0">${esc(school.name)} · plans linked to your curriculum objectives and coverage</p></div>
-    <a class="btn ghost" href="planning.html">📊 Curriculum coverage</a></div>
+    <a class="btn ghost" href="planning.html">Curriculum coverage</a></div>
     <div class="tabs" role="tablist"><a class="tab" role="tab" href="#" aria-selected="${active === "list"}">Units</a>${lead ? `<a class="tab" role="tab" href="#settings" aria-selected="${active === "settings"}">Planner settings</a>` : ""}</div>`;
 }
 
@@ -131,7 +131,7 @@ function drawUnit(){
   app.innerHTML = `<p style="margin:0 0 10px"><a href="#" class="note">← All ${esc(gradeName(u.grade_id))} units</a></p>
   <div class="card"><div class="row" style="justify-content:space-between;align-items:flex-start">
       <div style="flex:1;min-width:240px"><label class="f">Unit title<input type="text" data-u="title" value="${esc(u.title)}"${dis} style="font-size:20px;font-weight:700"></label></div>
-      <div class="row">${S.review ? `<span class="cnt ${st[1]}" style="font-size:14px">${st[0]}</span>` : ""}${reviewButtons(u)}${ui.shared !== undefined && (lead || teachesGrade(u.grade_id)) ? `<button class="btn ${ui.shared ? "ghost " : ""}small" id="shareP">${ui.shared ? "👪 Shared with parents" : "👪 Share with parents"}</button>` : ""}<button class="btn ghost small" id="prt">🖨 Print</button>
+      <div class="row">${S.review ? `<span class="cnt ${st[1]}" style="font-size:14px">${st[0]}</span>` : ""}${reviewButtons(u)}${ui.shared !== undefined && (lead || teachesGrade(u.grade_id)) ? `<button class="btn ${ui.shared ? "ghost " : ""}small" id="shareP">${ui.shared ? "Shared with parents" : "Share with parents"}</button>` : ""}<button class="btn ghost small" id="prt">Print</button>
         ${(lead || (teachesGrade(u.grade_id) && ["draft", "changes"].includes(u.status))) ? `<button class="btn ghost small" id="delU">Delete</button>` : ""}</div></div>
     ${u.status === "changes" && last ? `<div class="msg" style="margin:8px 0 0">Changes requested by ${esc(last.by || "a leader")}: ${esc(last.note)}</div>` : ""}
     ${!ed && u.status === "approved" ? `<p class="note">This unit is approved. Ask a leader to reopen it if it needs changes. You can still add lessons and mark them as taught.</p>` : ""}
@@ -148,7 +148,7 @@ function drawUnit(){
     <div class="bar" style="margin:8px 0 12px"><i class="a" style="width:${objs.length ? fully / objs.length * 100 : 0}%"></i></div>
     <div id="olist"></div></div>
 
-  <div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">SAT rubric and scores</h2>${gradeClasses(u.grade_id).some(c => canTeach(c.id)) ? `<button class="btn" id="scoreSat">✏️ Score the SAT</button>` : ""}</div>
+  <div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">SAT rubric and scores</h2>${gradeClasses(u.grade_id).some(c => canTeach(c.id)) ? `<button class="btn" id="scoreSat">Score the SAT</button>` : ""}</div>
     <p class="note" style="margin:6px 0 10px">List the criteria of this unit’s Summative Assessment Task. Link a criterion to a subject to show its score next to that subject on the report card, or leave it general (for example ATL skills).</p>
     <div id="rubric"></div></div>
 
@@ -204,7 +204,7 @@ async function scoreDialog(u){
     dlg.innerHTML = `<div class="dlg"><div class="row" style="justify-content:space-between"><h2>Score the SAT · ${esc(u.title)}</h2><button type="button" class="btn ghost small" data-x>Close</button></div>
       <div class="row"><label class="note" for="sc"><b>Class</b></label><select id="sc">${mineC.map(c => `<option value="${esc(c.id)}" ${String(c.id) === cid ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select><span class="note" id="scm">Scores save as you choose them.</span></div>
       <div id="sgrid"><p class="note">Loading…</p></div>
-      ${crit.some(c => c.subject) ? `<div class="box"><h3>📥 Add to TwigNest</h3><p class="note" style="margin:0 0 8px">Turn this class’s SAT scores into TwigNest levels: each subject gets the average of its criteria, on every strand of that subject.</p>
+      ${crit.some(c => c.subject) ? `<div class="box"><h3>Add to TwigNest</h3><p class="note" style="margin:0 0 8px">Turn this class’s SAT scores into TwigNest levels: each subject gets the average of its criteria, on every strand of that subject.</p>
         <div class="row"><select id="stT">${(C.terms || []).map((t, i) => `<option value="${i}">${esc(t)}</option>`).join("")}</select><label class="note" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="stO"> Replace levels already given</label><button type="button" class="btn small" id="stGo">Add to TwigNest</button></div></div>` : ""}</div>`;
     dlg.querySelector("[data-x]").onclick = () => dlg.close();
     dlg.querySelector("#sc").onchange = e => { cid = e.target.value; draw(); };
@@ -258,7 +258,7 @@ function drawObjectives(){
 function reviewButtons(u){
   if (!P().review) return "";
   const t = teachesGrade(u.grade_id), b = [];
-  if ((t || lead) && ["draft", "changes"].includes(u.status)) b.push(["submit", "📤 Send for review", ""]);
+  if ((t || lead) && ["draft", "changes"].includes(u.status)) b.push(["submit", "Send for review", ""]);
   if (lead && u.status === "submitted") { b.push(["approve", "✔ Approve", ""]); b.push(["changes", "↩ Request changes", "ghost "]); }
   if (lead && u.status === "approved") b.push(["reopen", "Reopen", "ghost "]);
   return b.map(([a, l, c]) => `<button class="btn ${c}small" data-rv="${a}">${l}</button>`).join("");
@@ -285,11 +285,11 @@ function lessonDialog(l){
       <label class="f">Date<input type="date" name="date" value="${esc(l.lesson_date || "")}"${can ? "" : " disabled"}></label></div>
     <div><p class="note" style="margin:0 0 4px"><b>Objectives for this lesson</b> (from the unit)</p>
       ${uo.length ? `<div id="lobj"></div>` : `<p class="note">Add objectives to the unit first.</p>`}</div>
-    <details class="box" id="needs"><summary style="cursor:pointer"><b>🧩 Students with support plans</b> <span class="note" id="needsN">(checking…)</span></summary><div id="needsBox" style="margin-top:8px"></div></details>
+    <details class="box" id="needs"><summary style="cursor:pointer"><b>Students with support plans</b> <span class="note" id="needsN">(checking…)</span></summary><div id="needsBox" style="margin-top:8px"></div></details>
     <div class="secs">${LESSON_FIELDS.map(([k, lab]) => `<label class="f">${lab}<textarea rows="2" dir="auto" name="f_${k}"${can ? "" : " disabled"}>${esc((l.fields || {})[k] || "")}</textarea></label>`).join("")}</div>
     ${isNew ? "" : `<div class="box"><h3>✔ Taught</h3><p class="note" style="margin:0 0 6px">Tick each class once it has had this lesson. Its objectives are then ticked as taught for that class in TwigNest and on Curriculum coverage.</p>
       <div class="checks">${gc.map(c => `<label><input type="checkbox" name="tc" value="${esc(c.id)}" ${done.has(String(c.id)) ? "checked" : ""}${canTeach(c.id) ? "" : " disabled"}> ${esc(c.name)}</label>`).join("") || '<span class="note">No classes in this grade yet.</span>'}</div></div>`}
-    ${isNew || !gc.some(c => canTeach(c.id)) ? "" : `<div class="box"><h3>🐣 Send to Nestlings</h3><p class="note" style="margin:0 0 6px">Post homework or a material from this lesson to your classes in Nestlings. Parents see it in the Parent Portal too.</p>
+    ${isNew || !gc.some(c => canTeach(c.id)) ? "" : `<div class="box"><h3>Send to Nestlings</h3><p class="note" style="margin:0 0 6px">Post homework or a material from this lesson to your classes in Nestlings. Parents see it in the Parent Portal too.</p>
       <div class="f3"><label class="f">Type<select id="nlK"><option value="homework">Homework</option><option value="revision">Revision</option><option value="material">Material</option></select></label>
         <label class="f" style="grid-column:span 2">Title<input type="text" id="nlT" value="${esc(l.title)}"></label></div>
       <label class="f">What students should do<textarea id="nlB" rows="3" dir="auto">${esc((l.fields || {}).homework || (l.fields || {}).resources || "")}</textarea></label>
@@ -375,7 +375,7 @@ async function loadNeeds(u){
 function shareDialog(u){
   const sec = u.sections || {}, sh = ui.shared, linesTxt = sec.lines || "";
   dlg.className = "wide";
-  dlg.innerHTML = `<form class="dlg" id="shf"><div class="row" style="justify-content:space-between"><h2>👪 Share this unit with parents</h2><button type="button" class="btn ghost small" data-x>Close</button></div>
+  dlg.innerHTML = `<form class="dlg" id="shf"><div class="row" style="justify-content:space-between"><h2>Share this unit with parents</h2><button type="button" class="btn ghost small" data-x>Close</button></div>
     <p class="note" style="margin:0">Parents of ${esc(gradeName(u.grade_id))} see this in the Parent Portal under <b>Learning → This unit</b>. It comes from your unit plan, so check it reads well for families.</p>
     <div class="f3"><label class="f" style="grid-column:span 3">Unit title<input type="text" name="t" value="${esc(sh ? sh.title : u.title)}" required></label></div>
     <label class="f">Transdisciplinary theme<input type="text" name="th" dir="auto" value="${esc(sh ? sh.theme || "" : sec.theme || "")}"></label>

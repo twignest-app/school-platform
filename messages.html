@@ -141,8 +141,8 @@ function fail(t){ app.innerHTML = `<div class="card"><div class="msg">${esc(t)}<
   draw();
 })();
 function draw(){
-  app.innerHTML = `<div class="phead"><div><h1 class="ptitle">Messages</h1><p class="note">${esc(school.name)} · Messages from parents, and news for families.</p></div><a class="btn ghost" href="settings.html#pp">👪 Invite parents</a></div>
-    <div class="tabs" role="tablist">${[["messages", "💬 Parent messages"], ["meet", "🗓️ Meeting requests"], ["news", "📢 School news"]].map(([k, l]) => `<button class="tab" role="tab" aria-selected="${ui.tab === k}" data-tab="${k}">${l}</button>`).join("")}</div><div id="pane"><p class="note">Loading…</p></div>`;
+  app.innerHTML = `<div class="phead"><div><h1 class="ptitle">Messages</h1><p class="note">${esc(school.name)} · Messages from parents, and news for families.</p></div><a class="btn ghost" href="settings.html#pp">Invite parents</a></div>
+    <div class="tabs" role="tablist">${[["messages", "Parent messages"], ["meet", "Meeting requests"], ["news", "School news"]].map(([k, l]) => `<button class="tab" role="tab" aria-selected="${ui.tab === k}" data-tab="${k}">${l}</button>`).join("")}</div><div id="pane"><p class="note">Loading…</p></div>`;
   app.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { ui.tab = b.dataset.tab; ui.open = null; draw(); });
   ui.tab === "messages" ? (ui.open ? thread(ui.open) : inbox()) : ui.tab === "meet" ? meetPane() : newsPane();
 }
@@ -182,12 +182,12 @@ async function meetPane(){
   if (r.error) { pane.innerHTML = `<div class="card"><div class="msg">${/pm_meetings/.test(r.error.message) ? "Meeting requests need their database step first." : esc(r.error.message)}</div></div>`; return; }
   const list = (r.data || []).filter(x => lead || x.teacher_id === me.id), ids = [...new Set(list.map(x => x.student_id))], names = {};
   if (ids.length) { const { data } = await sb.from("students").select("id,full_name,class_id").in("id", ids); (data || []).forEach(s => names[s.id] = s); }
-  const MODE = { in_person: "🏫 At school", phone: "📞 Phone", online: "💻 Online" }, ST = { requested: ["Needs times", "gt"], offered: ["Waiting for the parent", "eal"], confirmed: ["Booked", "eal"], declined: ["Declined", "other"], cancelled: ["Cancelled", "other"] };
+  const MODE = { in_person: "At school", phone: "Phone", online: "Online" }, ST = { requested: ["Needs times", "gt"], offered: ["Waiting for the parent", "eal"], confirmed: ["Booked", "eal"], declined: ["Declined", "other"], cancelled: ["Cancelled", "other"] };
   const at = d => new Date(d).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-  pane.innerHTML = `<div class="card"><h2>🗓️ Meeting requests</h2><p class="note" style="margin-top:0">Parents ask for a meeting in their portal. Offer up to 3 times; they choose one, and it appears on your Calendar.</p>
+  pane.innerHTML = `<div class="card"><h2>Meeting requests</h2><p class="note" style="margin-top:0">Parents ask for a meeting in their portal. Offer up to 3 times; they choose one, and it appears on your Calendar.</p>
     ${list.length ? list.map(x => { const s = names[x.student_id] || {}; return `<div style="border-top:1px solid var(--line);padding:12px 0"><div class="row" style="justify-content:space-between"><b>${esc(x.parent_name || "Parent")} · about ${esc(s.full_name || "")} (${esc(cls(s.class_id).name || "")})</b><span class="tag ${ST[x.status][1]}">${ST[x.status][0]}</span></div>
       <p style="margin:4px 0">${esc(x.reason)}</p><p class="note" style="margin:0">${MODE[x.mode] || ""}${x.prefs ? " · Suits them: " + esc(x.prefs) : ""} · to ${esc(x.teacher_id ? staffN[x.teacher_id] || "a teacher" : "School office")} · asked ${new Date(x.created_at).toLocaleDateString("en-GB")}</p>
-      ${x.status === "confirmed" ? `<p style="margin:6px 0 0;font-weight:800">✅ ${at(x.chosen)}${x.place ? " · " + esc(x.place) : ""}</p>` : ""}
+      ${x.status === "confirmed" ? `<p style="margin:6px 0 0;font-weight:800">${at(x.chosen)}${x.place ? " · " + esc(x.place) : ""}</p>` : ""}
       ${x.status === "offered" ? `<p class="note" style="margin:6px 0 0">Offered: ${(x.offered || []).map(at).join(" · ")}</p>` : ""}
       ${x.status === "requested" && (lead || x.teacher_id === me.id) ? `<div data-off="${x.id}" style="display:grid;gap:6px;margin-top:8px"><div class="row">${[0, 1, 2].map(k => `<input type="datetime-local" data-t="${k}" style="max-width:230px">`).join("")}</div>
         <div class="row"><input type="text" data-pl placeholder="${x.mode === "online" ? "Meeting link" : x.mode === "phone" ? "We’ll call you on…" : "Where, e.g. Grade 2 classroom"}" style="max-width:300px"><input type="text" data-nt placeholder="A note for the parent (optional)" style="flex:1;min-width:200px"></div>
@@ -211,7 +211,7 @@ async function newsPane(){
       <div class="two"><label class="f">For <select name="a">${lead ? '<option value="all">The whole school</option><option value="grades">Chosen grades</option>' : ""}<option value="classes">Chosen classes</option></select></label><div></div></div>
       ${lead ? `<div data-for="grades" hidden><b>Grades</b><div class="checks">${grades.map(g => `<label><input type="checkbox" name="g" value="${esc(g.id)}"> ${esc(g.name)}</label>`).join("")}</div></div>` : ""}
       <div data-for="classes" ${lead ? "hidden" : ""}><b>Classes</b><div class="checks">${myCls.map(c => `<label><input type="checkbox" name="c" value="${esc(c.id)}"> ${esc(c.name)}</label>`).join("")}</div></div>
-      <label class="f" style="margin-top:8px">📸 Photos (up to 4, optional) <input type="file" name="ph" accept="image/*" multiple></label>
+      <label class="f" style="margin-top:8px">Photos (up to 4, optional) <input type="file" name="ph" accept="image/*" multiple></label>
       <p class="note" style="margin:2px 0 0">Only share photos of children your school has permission to share.</p>
       <div class="checks" style="margin-top:8px"><label><input type="checkbox" name="em"> Also email it to parents</label>${lead ? '<label><input type="checkbox" name="pin"> 📌 Pin to the top</label>' : ""}</div>
       <p style="margin:10px 0 0"><button class="btn">Post</button></p></form>` : ""}

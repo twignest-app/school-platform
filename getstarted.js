@@ -34,12 +34,12 @@ function gsCsvTemplate(){
 function gsHtml(steps, compact){
   const done = steps.filter(s => s[2]).length, pct = Math.round(done / steps.length * 100), next = steps.find(s => !s[2]);
   const e = t => String(t ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-  if (compact) return `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><b style="font-size:18px">🚀 Getting started: ${done} of ${steps.length} done</b>${next ? `<br><span style="color:var(--muted)">Next: ${e(next[0])}</span>` : ""}</div>
+  if (compact) return `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><b style="font-size:18px">Getting started: ${done} of ${steps.length} done</b>${next ? `<br><span style="color:var(--muted)">Next: ${e(next[0])}</span>` : ""}</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">${next ? `<a class="btn" href="${next[3]}">${e(next[4])} →</a>` : ""}<a class="btn light small" href="settings.html#start">See all steps</a></div></div>
     <div style="height:8px;border-radius:9px;background:var(--line);margin-top:12px;overflow:hidden"><i style="display:block;height:100%;width:${pct}%;background:#3F8A5B"></i></div>`;
   return `<div style="height:8px;border-radius:9px;background:var(--line);margin:4px 0 14px;overflow:hidden"><i style="display:block;height:100%;width:${pct}%;background:#3F8A4B"></i></div>
     <ol style="margin:0;padding:0;list-style:none;display:grid;gap:10px">${steps.map((s, i) => `<li style="display:grid;grid-template-columns:32px 1fr auto;gap:10px;align-items:start;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:${s[2] ? "var(--bg)" : "var(--card)"}">
       <span style="width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:800;background:${s[2] ? "#E4F1E6" : "var(--line)"};color:${s[2] ? "#3F8A4B" : "var(--muted)"}">${s[2] ? "✓" : i + 1}</span>
-      <div><b style="${s[2] ? "color:var(--muted)" : ""}">${e(s[0])}</b><br><span style="color:var(--muted);font-size:14px">${s[1]}</span>${s[6] ? `<br><button type="button" class="btn ghost small" style="margin-top:6px" onclick="gsCsvTemplate()">⬇ Download a student list template</button>` : ""}</div>
+      <div><b style="${s[2] ? "color:var(--muted)" : ""}">${e(s[0])}</b><br><span style="color:var(--muted);font-size:14px">${s[1]}</span>${s[6] ? `<br><button type="button" class="btn ghost small" style="margin-top:6px" onclick="gsCsvTemplate()">Download a student list template</button>` : ""}</div>
       ${s[2] ? '<span style="color:#3F8A4B;font-weight:800;font-size:14px">Done</span>' : `<a class="btn small" href="${s[3]}">${e(s[4])} →</a>`}</li>`).join("")}</ol>`;
 }

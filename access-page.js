@@ -65,7 +65,7 @@ function staffTab(){
           : canEdit ? `<button class="btn small" data-ok="${s.id}">Approve</button>` : ""}</td>
         <td class="hide-sm note">${home.length ? "Class: " + esc(home.join(", ")) : ""}${home.length && subs.length ? "<br>" : ""}${subs.length ? "Teaches: " + esc(subs.join(", ")) : ""}${!home.length && !subs.length ? "—" : ""}</td>
         <td>${g.map(x => `<span class="grant">${esc(areaName(x.area))}: ${LBL[x.level]}${x.until ? " until " + esc(fmtD(x.until)) : ""}${canEdit ? `<button data-rg="${x.id}" aria-label="Remove">✕</button>` : ""}</span>`).join("")}${canEdit && s.active ? `<button class="mini" data-add="${s.id}">+ Add</button>` : ""}</td>
-        <td>${s.active ? `<button class="btn ghost small" data-va="${s.id}">👀 View as</button>` : ""}</td></tr>`; }).join("")}
+        <td>${s.active ? `<button class="btn ghost small" data-va="${s.id}">View as</button>` : ""}</td></tr>`; }).join("")}
     </tbody></table></div><p class="note" style="margin:10px 0 0">New staff join with your school code (Settings), then appear here as “Waiting to join”.</p></div>`;
   pane.querySelectorAll("[data-job]").forEach(sel => sel.onchange = async () => { if (!sel.value) return;
     const { error } = await sb.rpc("set_job", { p_member: sel.dataset.job, p_job: sel.value }); if (error) { alert(error.message); await load(); return draw(); }
@@ -97,9 +97,9 @@ function grantDialog(uid, req){
 }
 function viewAs(s){
   const lv = A.levels(s, C, grants), cl = ct.filter(x => x.teacher_id === s.id);
-  dlg.innerHTML = `<form class="dlg" method="dialog"><h2>👀 ${esc(s.full_name || s.email)}</h2><p class="note" style="margin:0">${esc(A.jobName(A.jobOf(s)))}${cl.length ? " · " + esc([...new Set(cl.map(x => clsName(x.class_id)))].join(", ")) : ""}</p>
-    <div class="two"><div class="box"><h3>Can change</h3>${A.AREAS.filter(a => lv[a[0]] === "E").map(a => `<div>✏️ ${esc(a[1])}</div>`).join("") || '<p class="note">Nothing</p>'}</div>
-      <div class="box"><h3>Can see</h3>${A.AREAS.filter(a => lv[a[0]] === "V").map(a => `<div>👁️ ${esc(a[1])}</div>`).join("") || '<p class="note">Nothing extra</p>'}</div></div>
+  dlg.innerHTML = `<form class="dlg" method="dialog"><h2>${esc(s.full_name || s.email)}</h2><p class="note" style="margin:0">${esc(A.jobName(A.jobOf(s)))}${cl.length ? " · " + esc([...new Set(cl.map(x => clsName(x.class_id)))].join(", ")) : ""}</p>
+    <div class="two"><div class="box"><h3>Can change</h3>${A.AREAS.filter(a => lv[a[0]] === "E").map(a => `<div>${esc(a[1])}</div>`).join("") || '<p class="note">Nothing</p>'}</div>
+      <div class="box"><h3>Can see</h3>${A.AREAS.filter(a => lv[a[0]] === "V").map(a => `<div>${esc(a[1])}</div>`).join("") || '<p class="note">Nothing extra</p>'}</div></div>
     <p class="note" style="margin:0">Everyone also has Overview, Calendar, their own leave, their own timetable and their own account. Teachers only see their own classes.</p>
     <div class="row" style="justify-content:flex-end"><button class="btn ghost" value="cancel">Close</button><button class="btn" value="ok">Open Nestopia with their menu</button></div></form>`;
   dlg.showModal(); dlg.onchange = null; dlg.onclick = null;
@@ -136,7 +136,7 @@ function reqTab(){
   const pane = document.getElementById("pane");
   pane.innerHTML = reqs.length ? reqs.map(r => `<div class="lrow" style="cursor:default"><span style="flex:1"><b>${esc(nameOf(r.user_id))}</b> asks for <b>${esc(areaName(r.area))}</b><br><span class="note">${esc(new Date(r.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" }))}${r.note ? " · " + esc(r.note) : ""}</span></span>
       ${canEdit ? `<button class="btn small" data-yes="${r.id}">Give access…</button><button class="btn ghost small" data-no="${r.id}">Decline</button>` : ""}</div>`).join("")
-    : '<div class="card empty"><p class="note">No one is waiting for access. ✨</p></div>';
+    : '<div class="card empty"><p class="note">No one is waiting for access.</p></div>';
   pane.querySelectorAll("[data-yes]").forEach(b => b.onclick = () => { const r = reqs.find(x => x.id === b.dataset.yes); grantDialog(r.user_id, r); });
   pane.querySelectorAll("[data-no]").forEach(b => b.onclick = async () => { if (!confirm("Decline this request?")) return;
     const { error } = await sb.from("access_requests").update({ status: "declined", decided_by: me.id, decided_at: new Date().toISOString() }).eq("id", b.dataset.no); if (error) return alert(error.message);
@@ -146,7 +146,7 @@ function reqTab(){
 // ---------- who can do what (printable) ----------
 function whoTab(){
   const pane = document.getElementById("pane");
-  pane.innerHTML = `<div class="row noprint" style="justify-content:flex-end;margin-bottom:10px"><button class="btn ghost" onclick="print()">🖨️ Print</button></div>
+  pane.innerHTML = `<div class="row noprint" style="justify-content:flex-end;margin-bottom:10px"><button class="btn ghost" onclick="print()">Print</button></div>
     <div class="card"><h2>${esc(school.name || "")}: who can do what</h2><p class="note" style="margin-top:0">${esc(new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }))}</p>
     <div class="tablewrap"><table class="reg"><thead><tr><th>Name</th><th>Job</th><th>Can change</th><th>Can see</th></tr></thead><tbody>
     ${staff.filter(s => s.active).map(s => { const lv = A.levels(s, C, grants);

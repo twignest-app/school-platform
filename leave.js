@@ -10,7 +10,7 @@ const toast = m => { const t = document.getElementById("toast"); t.textContent =
 const fmtD = d => d ? new Date(d + "T12:00:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }) : "";
 const today = () => { const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Dubai", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date()).map(x => [x.type, x.value])); return `${p.year}-${p.month}-${p.day}`; };
 const addD = (d, n) => { const x = new Date(d + "T12:00:00"); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); };
-const KINDS = { sick: "🤒 Sick", annual: "🌴 Annual leave", personal: "🏠 Personal", appointment: "🩺 Appointment", training: "🎓 Training or course", compassionate: "🕊️ Compassionate", other: "📌 Other" };
+const KINDS = { sick: "Sick", annual: "Annual leave", personal: "Personal", appointment: "Appointment", training: "Training or course", compassionate: "Compassionate", other: "Other" };
 const PART = { full: "Full day", am: "Morning only", pm: "Afternoon only" };
 const ST = { pending: ["Waiting for approval", "part"], approved: ["Approved", "ok"], declined: ["Declined", "warn"], cancelled: ["Cancelled", "none"] };
 
@@ -45,7 +45,7 @@ async function draw(){
   if (!lead && ["requests", "cover", "record"].includes(ui.tab)) ui.tab = "mine";
   let pend = 0; if (lead) { const r = await sb.from("staff_leave").select("id", { count: "exact", head: true }).eq("school_id", String(school.id)).eq("status", "pending"); pend = r.count || 0; }
   app.innerHTML = `<div class="phead"><div><h1 class="ptitle">Leave and cover</h1><p class="note" style="margin:0">Ask for leave, report sick, and see who is covering which class.</p></div>
-      <div class="row"><button class="btn ghost" id="sick">🤒 Report sick today</button><button class="btn" id="ask">+ Ask for leave</button></div></div>
+      <div class="row"><button class="btn ghost" id="sick">Report sick today</button><button class="btn" id="ask">+ Ask for leave</button></div></div>
     <div class="tabs" role="tablist">${[["mine", "My leave and cover"], lead && ["requests", `Requests (${pend})`], lead && ["cover", "Arrange cover"], ["away", "Who’s away"], lead && ["record", "Leave record"]].filter(Boolean)
       .map(([k, l]) => `<button class="tab" data-t="${k}" aria-selected="${ui.tab === k}">${l}</button>`).join("")}</div><div id="pane"><p class="note">Loading…</p></div>`;
   app.querySelectorAll("[data-t]").forEach(b => b.onclick = () => { ui.tab = b.dataset.t; history.replaceState(null, "", "#" + ui.tab); draw(); });
@@ -65,8 +65,8 @@ async function mine(){
     sb.from("staff_cover").select("*").eq("absent_id", me.id).gte("day", t).order("day")]);
   if (lv.error) throw lv.error;
   const L = lv.data || [], taken = L.filter(x => x.status === "approved").reduce((a, x) => a + days(x), 0);
-  p.innerHTML = `${(duty.data || []).length ? `<div class="card"><h2>🧑‍🏫 Cover you are doing</h2>${(duty.data || []).map(c => `<div class="cv"><b>${esc(fmtD(c.day))}</b><div><b>${esc(clsName(c.class_id))}</b>${c.subject_id ? " · " + esc(subjName(c.subject_id)) : ""} · ${esc(c.period)}<br><span class="note">For ${esc(nameOf(c.absent_id))}</span>${c.work ? `<p style="margin:6px 0 0;white-space:pre-line">📋 ${esc(c.work)}</p>` : '<p class="note" style="margin:6px 0 0">No cover work added yet.</p>'}</div><div></div></div>`).join("")}</div>` : ""}
-    ${(mineAway.data || []).length ? `<div class="card"><h2>📋 Cover work for your classes while you’re away</h2><p class="note" style="margin-top:0">Add what the class should do, so whoever covers knows the plan.</p>${(mineAway.data || []).map(c => `<div class="cv"><b>${esc(fmtD(c.day))}</b><div><b>${esc(clsName(c.class_id))}</b>${c.subject_id ? " · " + esc(subjName(c.subject_id)) : ""} · ${esc(c.period)}<br><span class="note">${c.cover_id ? "Covered by " + esc(nameOf(c.cover_id)) : "Cover not arranged yet"}</span>${c.work ? `<p style="margin:6px 0 0;white-space:pre-line">${esc(c.work)}</p>` : ""}</div><div><button class="btn ghost small" data-work="${c.id}">${c.work ? "Edit" : "Add"} cover work</button></div></div>`).join("")}</div>` : ""}
+  p.innerHTML = `${(duty.data || []).length ? `<div class="card"><h2>Cover you are doing</h2>${(duty.data || []).map(c => `<div class="cv"><b>${esc(fmtD(c.day))}</b><div><b>${esc(clsName(c.class_id))}</b>${c.subject_id ? " · " + esc(subjName(c.subject_id)) : ""} · ${esc(c.period)}<br><span class="note">For ${esc(nameOf(c.absent_id))}</span>${c.work ? `<p style="margin:6px 0 0;white-space:pre-line">${esc(c.work)}</p>` : '<p class="note" style="margin:6px 0 0">No cover work added yet.</p>'}</div><div></div></div>`).join("")}</div>` : ""}
+    ${(mineAway.data || []).length ? `<div class="card"><h2>Cover work for your classes while you’re away</h2><p class="note" style="margin-top:0">Add what the class should do, so whoever covers knows the plan.</p>${(mineAway.data || []).map(c => `<div class="cv"><b>${esc(fmtD(c.day))}</b><div><b>${esc(clsName(c.class_id))}</b>${c.subject_id ? " · " + esc(subjName(c.subject_id)) : ""} · ${esc(c.period)}<br><span class="note">${c.cover_id ? "Covered by " + esc(nameOf(c.cover_id)) : "Cover not arranged yet"}</span>${c.work ? `<p style="margin:6px 0 0;white-space:pre-line">${esc(c.work)}</p>` : ""}</div><div><button class="btn ghost small" data-work="${c.id}">${c.work ? "Edit" : "Add"} cover work</button></div></div>`).join("")}</div>` : ""}
     <div class="card"><h2>My leave this school year</h2><p class="note" style="margin-top:0">${taken} school day${taken === 1 ? "" : "s"} of approved leave since August.</p>
       ${L.length ? L.map(l => `<div class="lv"><div class="grow"><b>${esc(KINDS[l.kind])}</b> · ${esc(when(l))}<small>${l.reason ? esc(l.reason) : ""}${l.note ? ` · Note from ${esc(nameOf(l.decided_by))}: ${esc(l.note)}` : ""}</small></div>${pill(l.status)}
         ${["pending", "approved"].includes(l.status) && l.to_date >= t ? `<button class="btn ghost small" data-cancel="${l.id}">Cancel</button>` : ""}</div>`).join("") : '<p class="note">No leave yet.</p>'}</div>`;
@@ -91,7 +91,7 @@ function workDialog(c){
 // ---------- ask for leave / report sick (leaders can add leave for anyone) ----------
 function askDialog(sick){
   const t = today();
-  dlg.innerHTML = `<form class="dlg" method="dialog" id="af"><h2>${sick ? "🤒 Report sick" : "Ask for leave"}</h2>
+  dlg.innerHTML = `<form class="dlg" method="dialog" id="af"><h2>${sick ? "Report sick" : "Ask for leave"}</h2>
     ${sick ? '<p class="note" style="margin:0">Sick leave for today is approved straight away, so cover can be arranged. Get well soon.</p>' : ""}
     ${lead ? `<label class="f">For<select id="aw"><option value="">Me</option>${staff.filter(s => s.id !== me.id).map(s => `<option value="${s.id}">${esc(s.full_name)}</option>`).join("")}</select></label>` : ""}
     <div class="two"><label class="f">Type<select id="ak">${Object.entries(KINDS).map(([k, v]) => `<option value="${k}" ${(sick ? "sick" : "annual") === k ? "selected" : ""}>${v}</option>`).join("")}</select></label>
@@ -121,7 +121,7 @@ async function requests(){
     return `<div class="lv"><div class="grow"><b>${esc(nameOf(l.staff_id))}</b> · ${esc(KINDS[l.kind])}<small>${esc(when(l))} · ${days(l)} school day${days(l) === 1 ? "" : "s"}${l.reason ? " · " + esc(l.reason) : ""}</small>
       ${clash.length ? `<small style="color:var(--amber)">Also away then: ${esc([...new Set(clash.map(a => a.name))].join(", "))}</small>` : ""}</div>
       <button class="btn small" data-d="${l.id}|approve">Approve</button><button class="btn ghost small" data-d="${l.id}|decline">Decline</button></div>`; }).join("")
-    : '<div class="card empty"><p class="note">No leave requests waiting. ✨</p></div>';
+    : '<div class="card empty"><p class="note">No leave requests waiting.</p></div>';
   p.querySelectorAll("[data-d]").forEach(b => b.onclick = async () => { const [id, a] = b.dataset.d.split("|");
     const note = a === "decline" ? prompt("Add a short note for them (optional):", "") : ""; if (note === null) return;
     const { error } = await sb.rpc("leave_decide", { p_leave: id, p_action: a, p_note: note || null }); if (error) return alert(error.message);
@@ -147,14 +147,14 @@ async function cover(){
   const groups = {}; rows.forEach(c => (groups[c.absent_id || "x"] = groups[c.absent_id || "x"] || []).push(c));
   p.innerHTML = `<div class="row" style="margin-bottom:12px"><button class="btn ghost small" id="dp">←</button><input type="date" id="dd" value="${d}" style="width:auto"><button class="btn ghost small" id="dn">→</button>
       <b>${esc(new Date(d + "T12:00:00").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }))}</b><span style="flex:1"></span>
-      <button class="btn ghost small" id="addc">+ Add a cover lesson</button><button class="btn ghost small" id="prc">🖨️ Print the cover sheet</button></div>
+      <button class="btn ghost small" id="addc">+ Add a cover lesson</button><button class="btn ghost small" id="prc">Print the cover sheet</button></div>
     <div class="metrics"><div class="metric"><span>Staff away</span><b>${awayIds.size}</b></div><div class="metric"><span>Lessons to cover</span><b>${rows.length}</b></div><div class="metric"><span>Not arranged yet</span><b style="color:${open ? "var(--red)" : "var(--sage)"}">${open}</b></div></div>
     ${rows.length ? Object.entries(groups).map(([aid, list]) => `<div class="card"><h2>${aid === "x" ? "Other cover" : "For " + esc(nameOf(aid))}</h2>
       ${list.map(c => `<div class="cv"><div><b>${esc(clsName(c.class_id) || "—")}</b><br><span class="note">${esc(c.period)}</span></div>
-        <div>${c.subject_id ? `<b>${esc(subjName(c.subject_id))}</b>` : '<b>Class teacher</b>'}${c.work ? `<p style="margin:4px 0 0;white-space:pre-line;font-size:14px">📋 ${esc(c.work)}</p>` : '<p class="note" style="margin:4px 0 0">No cover work yet.</p>'}
+        <div>${c.subject_id ? `<b>${esc(subjName(c.subject_id))}</b>` : '<b>Class teacher</b>'}${c.work ? `<p style="margin:4px 0 0;white-space:pre-line;font-size:14px">${esc(c.work)}</p>` : '<p class="note" style="margin:4px 0 0">No cover work yet.</p>'}
           <p style="margin:4px 0 0"><button class="mini" data-work="${c.id}">${c.work ? "Edit" : "Add"} work</button> <button class="mini" data-del="${c.id}">Remove</button></p></div>
         <div><select data-cov="${c.id}">${opts(c)}</select></div></div>`).join("")}</div>`).join("")
-      : '<div class="card empty"><p class="note">No cover needed on this day. ✨</p></div>'}`;
+      : '<div class="card empty"><p class="note">No cover needed on this day.</p></div>'}`;
   const go = n => { ui.day = n; cover(); };
   document.getElementById("dp").onclick = () => go(addD(d, -1)); document.getElementById("dn").onclick = () => go(addD(d, 1));
   document.getElementById("dd").onchange = e => e.target.value && go(e.target.value);
@@ -193,7 +193,7 @@ async function away(){
   const p = document.getElementById("pane"), t = today();
   const { data, error } = await sb.rpc("staff_away", { p_from: t, p_to: addD(t, 30) }); if (error) throw error;
   const A = data || [];
-  p.innerHTML = `<div class="card"><h2>Staff away in the next 30 days</h2>${A.length ? A.map(a => `<div class="lv"><div class="grow"><b>${esc(a.name || "")}</b><small>${esc(when(a))}</small></div>${a.from_date <= t && a.to_date >= t ? '<span class="cnt warn">Away today</span>' : ""}</div>`).join("") : '<p class="note">Nobody is away. ✨</p>'}</div>`;
+  p.innerHTML = `<div class="card"><h2>Staff away in the next 30 days</h2>${A.length ? A.map(a => `<div class="lv"><div class="grow"><b>${esc(a.name || "")}</b><small>${esc(when(a))}</small></div>${a.from_date <= t && a.to_date >= t ? '<span class="cnt warn">Away today</span>' : ""}</div>`).join("") : '<p class="note">Nobody is away.</p>'}</div>`;
 }
 
 // ---------- leave record (leaders) ----------
@@ -203,7 +203,7 @@ async function record(){
   const T = {}; (r.data || []).forEach(l => { const x = T[l.staff_id] = T[l.staff_id] || { total: 0 }; x[l.kind] = (x[l.kind] || 0) + days(l); x.total += days(l); });
   const kinds = Object.keys(KINDS).filter(k => Object.values(T).some(x => x[k]));
   const list = staff.filter(s => T[s.id]).sort((a, b) => T[b.id].total - T[a.id].total);
-  p.innerHTML = `<div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Approved leave since August (school days)</h2><button class="btn ghost small" id="dl">⬇️ Download</button></div>
+  p.innerHTML = `<div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Approved leave since August (school days)</h2><button class="btn ghost small" id="dl">Download</button></div>
     ${list.length ? `<div class="tablewrap"><table class="reg"><thead><tr><th>Staff</th>${kinds.map(k => `<th>${KINDS[k]}</th>`).join("")}<th>Total</th></tr></thead><tbody>
     ${list.map(s => `<tr><td><b>${esc(s.full_name)}</b></td>${kinds.map(k => `<td>${T[s.id][k] || ""}</td>`).join("")}<td><b>${T[s.id].total}</b></td></tr>`).join("")}</tbody></table></div>` : '<p class="note">No approved leave yet this school year.</p>'}</div>`;
   document.getElementById("dl").onclick = () => { const q = v => `"${String(v ?? "").replace(/"/g, '""')}"`;

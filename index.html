@@ -935,7 +935,7 @@ function homeView(p, school){
       <section class="ovpanel"><div class="ovph"><h2>Student progress</h2><span class="note" id="ovProgNote">From TwigNest</span></div><div id="ovChart"><p class="note">Loading…</p></div></section>
       <div class="ovcol">
         <section class="ovpanel"><h2>Coming up</h2><div id="ovEvents"><p class="note" style="margin:0">Loading…</p></div></section>
-        <section class="ovpanel"><h2>Waiting for you</h2><div id="hubnotes"></div><p class="note" id="ovNoNotes" style="margin:0">Nothing needs you right now. 🎉</p></section>
+        <section class="ovpanel"><h2>Waiting for you</h2><div id="hubnotes"></div><p class="note" id="ovNoNotes" style="margin:0">Nothing needs you right now.</p></section>
       </div>
     </div>`;
   if (window.hubInit) hubInit("overview");
@@ -952,20 +952,20 @@ function homeView(p, school){
 // Absence notes from parents waiting to be checked
 async function absenceNoteReminder(p, school){
   try { const { data, error } = await sb.from("att_parent_notes").select("id").eq("school_id", String(school.id)).eq("status", "pending"); if (error || !data || !data.length) return;
-    const b = document.createElement("div"); b.innerHTML = `<p style="margin:0;font-weight:700">📨 ${data.length} absence note${data.length === 1 ? "" : "s"} from parents to check.</p><p style="margin:8px 0 0"><a class="btn" href="attendance.html#today">Open Attendance</a></p>`; placeNote(b); } catch (_) {}
+    const b = document.createElement("div"); b.innerHTML = `<p style="margin:0;font-weight:700">${data.length} absence note${data.length === 1 ? "" : "s"} from parents to check.</p><p style="margin:8px 0 0"><a class="btn" href="attendance.html#today">Open Attendance</a></p>`; placeNote(b); } catch (_) {}
 }
 // Staff surveys to take
 async function surveyReminder(p, school){
   try { if (!(school.modules || []).includes("wellbeing")) return;
     try { const { data: op } = await sb.rpc("wb_run_schedule"); (op || []).forEach(o => { if (o.email && window.nestMail) nestMail("survey", o.id); }); } catch (_) {}
     const { data, error } = await sb.rpc("wb_my_staff_surveys"); if (error || !data || !data.length) return;
-    const b = document.createElement("div"); b.innerHTML = `<p style="margin:0;font-weight:700">📋 ${esc(data[0].title)}: a short, anonymous staff survey.</p><p style="margin:8px 0 0"><a class="btn" href="wellbeing.html#surveys">Take the survey</a></p>`; placeNote(b); } catch (_) {}
+    const b = document.createElement("div"); b.innerHTML = `<p style="margin:0;font-weight:700">${esc(data[0].title)}: a short, anonymous staff survey.</p><p style="margin:8px 0 0"><a class="btn" href="wellbeing.html#surveys">Take the survey</a></p>`; placeNote(b); } catch (_) {}
 }
 // Meeting requests from parents waiting for times
 async function meetingReminder(p, school){
   try { const lead = ["school_lead", "coordinator", "admin"].includes(p.role); const { data, error } = await sb.from("pm_meetings").select("teacher_id").eq("school_id", String(school.id)).eq("status", "requested"); if (error || !data) return;
     const n = data.filter(x => x.teacher_id === p.id || (!x.teacher_id && lead)).length; if (!n) return;
-    const b = document.createElement("div"); b.innerHTML = `<p style="margin:0;font-weight:700">🗓️ ${n} meeting request${n === 1 ? "" : "s"} from parents: please offer some times.</p><p style="margin:8px 0 0"><a class="btn" href="messages.html#meet">Open meeting requests</a></p>`; placeNote(b); } catch (_) {}
+    const b = document.createElement("div"); b.innerHTML = `<p style="margin:0;font-weight:700">${n} meeting request${n === 1 ? "" : "s"} from parents: please offer some times.</p><p style="margin:8px 0 0"><a class="btn" href="messages.html#meet">Open meeting requests</a></p>`; placeNote(b); } catch (_) {}
 }
 // Parent messages waiting for a reply
 async function messagesReminder(p, school){
@@ -975,7 +975,7 @@ async function messagesReminder(p, school){
     if (error || !data) return;
     const n = data.filter(t => t.teacher_id === p.id || (!t.teacher_id && lead)).length; if (!n) return;
     const b = document.createElement("div");
-    b.innerHTML = `<p style="margin:0;font-weight:700">💬 ${n} parent message${n === 1 ? "" : "s"} waiting for a reply.</p><p style="margin:8px 0 0"><a class="btn" href="messages.html">Open Messages</a></p>`;
+    b.innerHTML = `<p style="margin:0;font-weight:700">${n} parent message${n === 1 ? "" : "s"} waiting for a reply.</p><p style="margin:8px 0 0"><a class="btn" href="messages.html">Open Messages</a></p>`;
     placeNote(b);
   } catch (_) {}
 }
@@ -1052,14 +1052,14 @@ async function wellbeingReminder(p, school){
       if (cs && cs.length) {
         const sg = cs.filter(c => c.safeguarding).length, other = cs.length - sg, urg = cs.filter(c => c.urgent).length;
         const b2 = document.createElement("div"); b2.className = "panel"; b2.style.cssText = "margin-bottom:16px;border-left:5px solid " + (sg || urg ? "#B4473A" : "#A86C12");
-        b2.innerHTML = `<p style="margin:0;font-weight:700">📝 Wellbeing: ${[sg ? `${sg} new safeguarding concern${sg === 1 ? "" : "s"} 🔒` : "", other ? `${other} new concern${other === 1 ? "" : "s"}` : ""].filter(Boolean).join(" and ")}${urg ? ` (${urg} urgent)` : ""}.</p><p style="margin:8px 0 0"><a class="btn" href="wellbeing.html">Open Wellbeing</a></p>`;
+        b2.innerHTML = `<p style="margin:0;font-weight:700">Wellbeing: ${[sg ? `${sg} new safeguarding concern${sg === 1 ? "" : "s"}` : "", other ? `${other} new concern${other === 1 ? "" : "s"}` : ""].filter(Boolean).join(" and ")}${urg ? ` (${urg} urgent)` : ""}.</p><p style="margin:8px 0 0"><a class="btn" href="wellbeing.html">Open Wellbeing</a></p>`;
         placeNote(b2);
       }
     } catch (_) {}
     const { data, error } = await sb.from("wellbeing_checkins").select("id").eq("school_id", school.id).eq("day", t).eq("talk", true).is("followed_up_at", null);
     if (error || !data || !data.length) return;
     const b = document.createElement("div"); b.className = "panel"; b.style.cssText = "margin-bottom:16px;border-left:5px solid #B4473A";
-    b.innerHTML = `<p style="margin:0;font-weight:700">🙋 Wellbeing: ${data.length} student${data.length === 1 ? " has" : "s have"} asked to talk to someone today.</p><p style="margin:8px 0 0"><a class="btn" href="wellbeing.html">See who</a></p>`;
+    b.innerHTML = `<p style="margin:0;font-weight:700">Wellbeing: ${data.length} student${data.length === 1 ? " has" : "s have"} asked to talk to someone today.</p><p style="margin:8px 0 0"><a class="btn" href="wellbeing.html">See who</a></p>`;
     placeNote(b);
   } catch (_) {}
 }
@@ -1078,7 +1078,7 @@ async function inclusionReminder(p, school){
       (ev || []).forEach(e => { if (e.teacher_id === p.id && e.status === "proposed" && e.proposed_by !== p.id) n++; if (e.staff_id === p.id && e.status === "reschedule") n++; });
       if (n) {
         const b = document.createElement("div"); b.className = "panel"; b.style.cssText = "margin-bottom:16px;border-left:5px solid #A86C12";
-        b.innerHTML = `<p style="margin:0;font-weight:700">🙋 Inclusion referrals: ${n} thing${n === 1 ? "" : "s"} waiting for you.</p><p style="margin:8px 0 0"><a class="btn" href="inclusion.html">Open Inclusion</a></p>`;
+        b.innerHTML = `<p style="margin:0;font-weight:700">Inclusion referrals: ${n} thing${n === 1 ? "" : "s"} waiting for you.</p><p style="margin:8px 0 0"><a class="btn" href="inclusion.html">Open Inclusion</a></p>`;
         placeNote(b);
       }
     } catch (_) {}
@@ -1089,7 +1089,7 @@ async function inclusionReminder(p, school){
     const late = data.filter(x => x.review_date < today).length, due = data.length - late;
     const box = document.createElement("div");
     box.className = "panel"; box.style.cssText = "margin-bottom:16px;border-left:5px solid " + (late ? "#B4473A" : "#A86C12");
-    box.innerHTML = `<p style="margin:0;font-weight:700">💜 Inclusion: ${late ? `<span style="color:#B4473A">${late} plan review${late === 1 ? " is" : "s are"} overdue</span>` : ""}${late && due ? " and " : ""}${due ? `${due} ${due === 1 ? "is" : "are"} due in the next 2 weeks` : ""}.</p>
+    box.innerHTML = `<p style="margin:0;font-weight:700">Inclusion: ${late ? `<span style="color:#B4473A">${late} plan review${late === 1 ? " is" : "s are"} overdue</span>` : ""}${late && due ? " and " : ""}${due ? `${due} ${due === 1 ? "is" : "are"} due in the next 2 weeks` : ""}.</p>
       <p style="margin:8px 0 0"><a class="btn" href="inclusion.html#reviews">See reviews due</a></p>`;
     placeNote(box);
   } catch (_) {}
@@ -1211,7 +1211,7 @@ async function mfaGate(){
     if (!aal || aal.nextLevel !== "aal2" || aal.currentLevel === "aal2") return true;
     const { data: fs } = await sb.auth.mfa.listFactors(); const f0 = ((fs && fs.totp) || []).find(x => x.status === "verified"); if (!f0) return true;
     shell();
-    app.innerHTML = `<div class="narrow"><div class="panel"><h2 class="serif" style="font-size:26px;color:var(--navy)">🔐 Two-step log-in</h2><p class="note">Open your authenticator app and type the 6-digit code for Nestopia.</p>
+    app.innerHTML = `<div class="narrow"><div class="panel"><h2 class="serif" style="font-size:26px;color:var(--navy)">Two-step log-in</h2><p class="note">Open your authenticator app and type the 6-digit code for Nestopia.</p>
       <form id="mfaF"><label for="mfaC">Code</label><input id="mfaC" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required style="letter-spacing:.3em;font-size:22px;font-weight:800"><button class="btn full" type="submit">Continue</button></form>
       <p class="note" style="margin:12px 0 0"><button class="link" id="mfaOut">Sign out</button></p><div id="mfaM"></div></div></div>`;
     document.getElementById("mfaOut").onclick = async () => { await sb.auth.signOut(); location.reload(); };

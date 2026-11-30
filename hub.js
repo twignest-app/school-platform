@@ -176,7 +176,7 @@
       const box = document.createElement("div"); box.className = "hubmain";
       main.parentNode.insertBefore(wrap, main); wrap.append(side, box); box.append(main);
       if (viewAs) { const vb = document.createElement("div"); vb.style.cssText = "background:#FBF0DC;color:#7A4E0B;padding:10px 16px;font-weight:700;display:flex;gap:10px;align-items:center;flex-wrap:wrap";
-        vb.innerHTML = `👀 You are seeing the menu as ${String(viewAs.name || "").replace(/[<>&"]/g, "")} (${String(viewAs.jobName || "").replace(/[<>&"]/g, "")}). The pages still show your own data. <button type="button" style="font:inherit;border:1px solid #7A4E0B;background:#fff;border-radius:99px;padding:4px 12px;cursor:pointer">Stop</button>`;
+        vb.innerHTML = `You are seeing the menu as ${String(viewAs.name || "").replace(/[<>&"]/g, "")} (${String(viewAs.jobName || "").replace(/[<>&"]/g, "")}). The pages still show your own data. <button type="button" style="font:inherit;border:1px solid #7A4E0B;background:#fff;border-radius:99px;padding:4px 12px;cursor:pointer">Stop</button>`;
         vb.querySelector("button").onclick = () => { sessionStorage.removeItem("nest_viewas"); location.href = "access.html"; }; box.prepend(vb); }
       // a page this person has no access to: offer to ask for it instead of a dead end
       const myArea = window.NestAccess ? NestAccess.areaOfNav(active) : null;

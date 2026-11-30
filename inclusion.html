@@ -307,7 +307,7 @@ function openEntry(sid, preStudent){
       <label class="f">Date added to the register <input type="date" name="added" value="${esc(r.added_on || today())}"></label></div>
     <div><b>Key staff</b> <span class="note">(for example the SENCO, a learning support assistant or the EAL teacher)</span><div class="checks">${staff.map(p => `<label><input type="checkbox" name="ks" value="${p.id}" ${on(r.key_staff, p.id)}> ${esc(p.full_name || p.email)}</label>`).join("")}</div></div>
     <label class="f">What teachers should know <textarea name="summary" rows="3" placeholder="A short, practical summary that the student’s teachers will see. Keep it strength-based.">${esc(r.summary || "")}</textarea></label>
-    <label class="f">Confidential notes <span class="lock">🔒 Only the inclusion team sees this</span><textarea name="conf" rows="3" placeholder="Diagnoses, external reports, medical details, family context">${esc(c.notes || "")}</textarea></label>
+    <label class="f">Confidential notes <span class="lock">Only the inclusion team sees this</span><textarea name="conf" rows="3" placeholder="Diagnoses, external reports, medical details, family context">${esc(c.notes || "")}</textarea></label>
     <div class="checks"><label><input type="checkbox" name="consent" ${r.parent_consent ? "checked" : ""}> Parents know about and agree to this support</label></div>
     <div class="msg" id="eerr" hidden></div>
     <div class="row" style="justify-content:space-between"><div>${sid && r.id ? `<button type="button" class="btn ghost small" id="remove">Remove from the register</button>` : ""}</div>
@@ -355,8 +355,8 @@ function openStudent(sid){
       ${r.other_need ? `<p class="note" style="margin:6px 0 0"><b>Other:</b> ${esc(r.other_need)}</p>` : ""}
       ${(r.key_staff || []).length ? `<p class="note" style="margin:6px 0 0"><b>Key staff:</b> ${esc(r.key_staff.map(staffName).filter(Boolean).join(", "))}</p>` : ""}
       ${r.summary ? `<p style="margin:10px 0 0"><b>What teachers should know:</b> ${esc(r.summary)}</p>` : ""}
-      ${isMgr && c.notes ? `<p style="margin:10px 0 0"><span class="lock">🔒 Confidential:</span> ${esc(c.notes)}</p>` : ""}
-      <p class="note" style="margin:8px 0 0">${r.parent_consent ? "✅ Parents know and agree" : "⚠️ Parents’ agreement not recorded yet"} · On the register since ${fmt(r.added_on)}</p></div>
+      ${isMgr && c.notes ? `<p style="margin:10px 0 0"><span class="lock">Confidential:</span> ${esc(c.notes)}</p>` : ""}
+      <p class="note" style="margin:8px 0 0">${r.parent_consent ? "Parents know and agree" : "⚠️ Parents’ agreement not recorded yet"} · On the register since ${fmt(r.added_on)}</p></div>
     <div class="row" style="justify-content:space-between"><h3 style="margin:0;color:var(--plum)">Support plans</h3>${isMgr ? '<button class="btn small" id="newplan">+ New plan</button>' : ""}</div>
     ${ps.length ? ps.map(planHtml).join("") : '<p class="note">No plans yet.</p>'}
     ${isMgr ? `<div class="row" style="justify-content:space-between"><h3 style="margin:0;color:var(--plum)">Parent meetings</h3><button class="btn small" id="newmeet">+ Log a meeting</button></div>
@@ -392,7 +392,7 @@ function planHtml(p){
   const ts = targets.filter(t => String(t.plan_id) === String(p.id)), done = ts.filter(t => t.progress === "a").length;
   return `<div class="box"><div class="row" style="justify-content:space-between;align-items:flex-start"><div><h3>${esc(p.title || PLAN_KINDS[p.kind])}</h3>
       <p class="note" style="margin:0">${esc(PLAN_KINDS[p.kind])} · ${p.status === "active" ? "Active" : "Closed"} · from ${fmt(p.start_date)} · ${p.status === "active" ? dueTag(p.review_date) : "reviewed " + fmt(p.review_date)}${ts.length ? ` · ${done} of ${ts.length} targets achieved` : ""}</p></div>
-      <div class="row"><button class="btn small" data-iep="${esc(p.id)}">📄 Open ${p.kind === "iep" ? "IEP" : "plan"}</button>${isMgr ? `<button class="btn ghost small" data-plan="${esc(p.id)}">Edit</button>` : ""}</div></div>
+      <div class="row"><button class="btn small" data-iep="${esc(p.id)}">Open ${p.kind === "iep" ? "IEP" : "plan"}</button>${isMgr ? `<button class="btn ghost small" data-plan="${esc(p.id)}">Edit</button>` : ""}</div></div>
     ${ts.length ? ts.map(t => `<div class="target"><div><b>${esc(t.target)}</b>${t.success_criteria ? `<br><span class="note">Success looks like: ${esc(t.success_criteria)}</span>` : ""}${t.strategy ? `<br><span class="note">How we support it: ${esc(t.strategy)}</span>` : ""}</div>
       <button class="pg ${t.progress || "n"}" data-prog="${esc(t.id)}" title="${isMgr ? "Click to change" : ""}">${PROG[t.progress || "n"]}</button></div>`).join("") : '<p class="note" style="margin:6px 0 0">No targets yet.</p>'}
     ${p.strategies ? `<p style="margin:10px 0 0"><b>Strategies for all teachers:</b> ${esc(p.strategies)}</p>` : ""}
@@ -407,7 +407,7 @@ function meetHtml(m){
       <p class="note" style="margin:0">${esc([m.attendees, p ? "About: " + (p.title || PLAN_KINDS[p.kind]) : ""].filter(Boolean).join(" · "))}</p></div><button class="btn ghost small" data-meet="${esc(m.id)}">Edit</button></div>
     ${m.discussed ? `<p style="margin:8px 0 0"><b>Discussed:</b> ${esc(m.discussed)}</p>` : ""}
     ${m.agreed ? `<p style="margin:6px 0 0"><b>Agreed actions:</b> ${esc(m.agreed)}</p>` : ""}
-    <p class="note" style="margin:6px 0 0">${m.parent_agreed ? "✅ Parents agreed" : "⚠️ Parents haven’t agreed yet"}${m.next_date ? " · Next meeting " + fmt(m.next_date) : ""}</p></div>`;
+    <p class="note" style="margin:6px 0 0">${m.parent_agreed ? "Parents agreed" : "⚠️ Parents haven’t agreed yet"}${m.next_date ? " · Next meeting " + fmt(m.next_date) : ""}</p></div>`;
 }
 function openMeeting(sid, mid){
   const m = mid ? meetings.find(x => String(x.id) === String(mid)) : null, ps = plansOf(sid);
@@ -513,8 +513,8 @@ function openIEP(pid){
   app.innerHTML = `<div class="phead"><div><button class="btn ghost small" id="iback">← Back</button>
       <h1 class="ptitle" style="margin-top:10px">${esc(p.title || PLAN_KINDS[p.kind])}</h1>
       <p class="note">${esc(s.full_name)} · ${esc(cl.name || "")} · ${esc(PLAN_KINDS[p.kind])} · ${p.status === "active" ? "Active" : "Closed"} · ${fmt(p.start_date)} to review ${fmt(p.review_date)} · Version ${v}${p.published_at ? " shared " + new Date(p.published_at).toLocaleDateString("en-GB") : ""}</p></div>
-      <div class="row">${isMgr ? '<button class="btn" id="ishare">📣 Share this version with teachers</button>' : ""}<button class="btn ghost" id="iword">⬇ Word</button><button class="btn ghost" id="iwordar">⬇ Word (Arabic headings)</button><button class="btn ghost" id="iprint">🖨 Print or PDF</button></div></div>
-    ${!isMgr ? `<div class="card" style="border-left:5px solid ${myRead ? "var(--sage)" : "var(--amber)"}">${myRead ? `<p style="margin:0;font-weight:700;color:var(--sage)">✅ You’ve read version ${v} of this ${p.kind === "iep" ? "IEP" : "plan"}.</p>` : `<p style="margin:0 0 10px;font-weight:700">Please read this ${p.kind === "iep" ? "IEP" : "plan"}, then confirm. The inclusion team can see who has read the latest version.</p><button class="btn" id="iack">✅ I’ve read this ${p.kind === "iep" ? "IEP" : "plan"}</button>`}</div>`
+      <div class="row">${isMgr ? '<button class="btn" id="ishare">Share this version with teachers</button>' : ""}<button class="btn ghost" id="iword">Word</button><button class="btn ghost" id="iwordar">Word (Arabic headings)</button><button class="btn ghost" id="iprint">Print or PDF</button></div></div>
+    ${!isMgr ? `<div class="card" style="border-left:5px solid ${myRead ? "var(--sage)" : "var(--amber)"}">${myRead ? `<p style="margin:0;font-weight:700;color:var(--sage)">You’ve read version ${v} of this ${p.kind === "iep" ? "IEP" : "plan"}.</p>` : `<p style="margin:0 0 10px;font-weight:700">Please read this ${p.kind === "iep" ? "IEP" : "plan"}, then confirm. The inclusion team can see who has read the latest version.</p><button class="btn" id="iack">I’ve read this ${p.kind === "iep" ? "IEP" : "plan"}</button>`}</div>`
       : `<div class="card"><h2>Teachers who have read version ${v}</h2>${tlist.length ? `<div class="row">${tlist.map(t => `<span class="tag ${readers.some(a => a.teacher_id === t) ? "eal" : "other"}">${readers.some(a => a.teacher_id === t) ? "✅" : "⏳"} ${esc(staffName(t) || "Teacher")}</span>`).join("")}</div><p class="note" style="margin:8px 0 0">${readers.length} of ${tlist.length} have confirmed.</p>` : '<p class="note" style="margin:0">No class teachers are linked to this student’s class in TwigNest yet.</p>'}</div>`}
     ${section("In class: how to help", `${p.strategies ? `<p style="margin:0">${esc(p.strategies)}</p>` : ""}${list(d.adjustments)}`, "adjust")}
     ${section("All about me", `<div class="two"><div><b>My strengths</b>${list(d.strengths)}</div><div><b>What I enjoy</b>${list(d.interests)}</div><div><b>What helps me learn</b>${list(d.helps)}</div><div><b>What I find hard</b>${list(d.hard)}</div></div>
@@ -529,7 +529,7 @@ function openIEP(pid){
     ${section("Provision", (d.provision || []).length ? `<div class="tablewrap"><table class="reg"><tr><th>Support or intervention</th><th>How often</th><th>Who</th><th>From</th></tr>${d.provision.map(x => `<tr><td>${esc(x.what)}</td><td>${esc(x.often || "")}</td><td>${esc(x.who || "")}</td><td>${esc(x.from ? fmt(x.from) : "")}</td></tr>`).join("")}</table></div>` : '<p class="note" style="margin:0">Not added yet.</p>', "provision")}
     ${section("Exam and assessment arrangements", list([...(d.exam || []), d.exam_other]), "exam")}
     ${section("Review", `${p.review_notes ? `<p style="margin:0"><b>Review notes:</b> ${esc(p.review_notes)}</p>` : '<p class="note" style="margin:0">The review notes appear here after the review.</p>'}${d.review_student ? `<p style="margin:8px 0 0"><b>The student says:</b> ${esc(d.review_student)}</p>` : ""}${d.review_parent ? `<p style="margin:8px 0 0"><b>Parents say:</b> ${esc(d.review_parent)}</p>` : ""}`, "review")}
-    ${isMgr && vers.length ? `<div class="card"><h2>Earlier versions</h2>${vers.map(x => `<div class="row" style="justify-content:space-between;border-bottom:1px solid var(--line);padding:6px 0"><span>Version ${x.version} · shared ${new Date(x.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}${x.created_by ? " by " + esc(staffName(x.created_by)) : ""}</span><button class="btn ghost small" data-oldword="${esc(x.id)}">⬇ Word</button></div>`).join("")}</div>` : ""}`;
+    ${isMgr && vers.length ? `<div class="card"><h2>Earlier versions</h2>${vers.map(x => `<div class="row" style="justify-content:space-between;border-bottom:1px solid var(--line);padding:6px 0"><span>Version ${x.version} · shared ${new Date(x.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}${x.created_by ? " by " + esc(staffName(x.created_by)) : ""}</span><button class="btn ghost small" data-oldword="${esc(x.id)}">Word</button></div>`).join("")}</div>` : ""}`;
   window.scrollTo(0, 0);
   document.getElementById("iback").onclick = () => { render(); if (isMgr) openStudent(p.student_id); };
   document.getElementById("iword").onclick = () => downloadIEP(p, null, "en");
@@ -726,7 +726,7 @@ function drawGroups(){
     <div class="row" style="margin:10px 0 14px"><select id="gT" aria-label="Term">${C.terms.map((t, i) => `<option value="${i}" ${+ui.gTerm === i ? "selected" : ""}>${esc(t)}</option>`).join("")}</select>
       <select id="gG" aria-label="Grade"><option value="all">All grades</option>${grades.map(g => `<option value="${esc(g.id)}" ${ui.gGrade === g.id ? "selected" : ""}>${esc(g.name)}</option>`).join("")}</select>
       <select id="gS" aria-label="Subject"><option value="all">All subjects</option>${C.subjects.map(s => `<option value="${esc(s.id || s.name)}" ${ui.gSub === (s.id || s.name) ? "selected" : ""}>${esc(s.name)}</option>`).join("")}</select>
-      <button class="btn ghost small" id="gWord">⬇ Word (for evidence)</button></div>
+      <button class="btn ghost small" id="gWord">Word (for evidence)</button></div>
     <div class="tablewrap"><table class="reg" id="gTable"><tr><th>Group</th><th>Students</th><th>In line or above</th><th>Above</th><th>Expected progress or better</th></tr>
       ${rows.map((r, i) => tr(r, i === 0)).join("")}
       ${sub.length ? `<tr><td colspan="5" style="padding-top:16px"><b>More detail</b></td></tr>` + sub.map(r => tr(r, false)).join("") : ""}</table></div>
@@ -755,10 +755,10 @@ function teacherView(){
       ${r.summary ? `<p style="margin:8px 0 0"><b>What to know:</b> ${esc(r.summary)}</p>` : ""}
       ${strat.length ? `<p style="margin:6px 0 0"><b>How to help in class:</b> ${esc(strat.join(" "))}</p>` : ""}
       ${ap.length ? `<div class="row" style="margin-top:8px">${ap.map(p => { const read = acks.some(a => String(a.plan_id) === String(p.id) && a.teacher_id === me.id && a.version === (p.version || 1));
-        return `<button class="btn small ${read ? "ghost" : ""}" data-iep="${esc(p.id)}">📄 ${esc(p.title || PLAN_KINDS[p.kind].split(" (")[0])} ${read ? "· ✅ Read" : "· Please read"}</button>`; }).join("")}</div>` : ""}
+        return `<button class="btn small ${read ? "ghost" : ""}" data-iep="${esc(p.id)}">${esc(p.title || PLAN_KINDS[p.kind].split(" (")[0])} ${read ? "· ✅ Read" : "· Please read"}</button>`; }).join("")}</div>` : ""}
       ${ap.length ? `<p class="note" style="margin:6px 0 0"><b>Current targets:</b> ${esc(ap.flatMap(p => targets.filter(t => String(t.plan_id) === String(p.id) && t.progress !== "a").map(t => t.target)).join("; ") || "all achieved")}</p>` : ""}</div>`; };
   app.innerHTML = `<div class="phead"><div><h1 class="ptitle">Inclusion</h1><p class="note">Refer a student you’re worried about, and see the needs and strategies for students in your classes. Please keep this information private.</p></div>
-      ${mine.length ? '<button class="btn ghost" id="print">🖨 Print a class summary</button>' : ""}</div>
+      ${mine.length ? '<button class="btn ghost" id="print">Print a class summary</button>' : ""}</div>
     ${typeof refTeacherHtml === "function" ? refTeacherHtml() : ""}
     ${typeof calPane === "function" && events.some(e => e.teacher_id === me.id && e.status !== "cancelled") ? '<div id="tcal"></div>' : ""}
     <h2 class="ptitle" style="font-size:20px;margin:22px 0 10px">My students with additional needs</h2>

@@ -81,8 +81,8 @@ function listView(){
       <button class="tab" data-t="past" aria-selected="${ui.tab === "past"}">Past and cancelled</button></div>
     ${list.length ? `<div class="ugrid">${list.map(t => { const c = counts(t), k = KINDS[t.kind] || KINDS.trip;
       return `<a class="tcard" href="#trip=${t.id}"><div class="row" style="justify-content:space-between"><span class="note">${k[0]} ${k[1]}</span>${pill(t.status)}</div>
-        <h3>${esc(t.title)}</h3><div class="note">${t.trip_date ? "📅 " + esc(fmtD(t.trip_date)) : "📅 No date yet"}${t.place ? " · 📍 " + esc(t.place) : ""}</div>
-        <div class="note">👥 ${esc(classList(t))}</div>
+        <h3>${esc(t.title)}</h3><div class="note">${t.trip_date ? "📅 " + esc(fmtD(t.trip_date)) : "No date yet"}${t.place ? " · 📍 " + esc(t.place) : ""}</div>
+        <div class="note">${esc(classList(t))}</div>
         ${t.status === "sent" || t.status === "cancelled" ? `<div class="tbar"><i class="y" style="width:${c.all ? c.y / c.all * 100 : 0}%"></i><i class="n" style="width:${c.all ? c.n / c.all * 100 : 0}%"></i></div>
         <div class="note"><b style="color:var(--sage)">${c.y} yes</b> · <b style="color:var(--red)">${c.n} no</b> · ${c.w} waiting${t.cost ? ` · ${c.paid} paid` : ""}</div>` : ""}</a>`; }).join("")}</div>`
       : `<div class="card empty"><p style="font-size:40px;margin:0">🚌</p><p class="note">${ui.tab === "pend" ? "Nothing is waiting for your approval." : ui.tab === "past" ? "No past trips yet." : "No trips yet. Click “New trip or form” to plan one."}</p></div>`}`;
@@ -97,7 +97,7 @@ function editDialog(t){
   const chosen = new Set((x.class_ids || []).map(String)), grades = (C.grades || []).filter(g => classes.some(c => String(c.grade_id) === String(g.id)));
   const loose = classes.filter(c => !grades.some(g => String(g.id) === String(c.grade_id)));
   const box = (g, cl) => `<div class="gradebox">${g ? `<label><input type="checkbox" data-allg="${esc(g.id)}" ${cl.every(c => chosen.has(String(c.id))) ? "checked" : ""}> ${esc(g.name)} (whole grade)</label>` : ""}
-      <div class="checks" style="margin-top:6px">${cl.map(c => `<label><input type="checkbox" name="cls" value="${esc(c.id)}" data-g="${esc(c.grade_id)}" ${chosen.has(String(c.id)) ? "checked" : ""}> ${esc(c.name)}${myClassIds.has(String(c.id)) ? " ⭐" : ""}</label>`).join("")}</div></div>`;
+      <div class="checks" style="margin-top:6px">${cl.map(c => `<label><input type="checkbox" name="cls" value="${esc(c.id)}" data-g="${esc(c.grade_id)}" ${chosen.has(String(c.id)) ? "checked" : ""}> ${esc(c.name)}${myClassIds.has(String(c.id)) ? "" : ""}</label>`).join("")}</div></div>`;
   dlg.innerHTML = `<form class="dlg" method="dialog" id="tf"><h2>${t ? "Edit" : "New"} trip or form</h2>
     ${t && t.status === "sent" ? '<p class="okmsg" style="background:var(--amber-soft);color:var(--amber)">This has already gone to parents. They will see your changes straight away, and replies already given are kept.</p>' : ""}
     <div class="two"><label class="f">What is it?<select id="fk">${Object.entries(KINDS).map(([k, v]) => `<option value="${k}" ${x.kind === k ? "selected" : ""}>${v[0]} ${v[1]}</option>`).join("")}</select></label>
@@ -112,7 +112,7 @@ function editDialog(t){
     <div class="two"><label class="f">Cost (leave empty if free)<input type="text" id="fc" maxlength="60" value="${esc(x.cost || "")}" placeholder="e.g. AED 45"></label>
       <label class="f">How to pay<input type="text" id="fn" maxlength="200" value="${esc(x.pay_note || "")}" placeholder="e.g. Pay at the school office by Thursday"></label></div>
     <label class="f">Staff going<input type="text" id="fs" maxlength="300" value="${esc(x.staff_going || "")}" placeholder="Names of the staff going (staff only, parents don't see this)"></label>
-    <div><b style="font-size:14px">Which classes?</b> <span class="note">⭐ your classes</span>
+    <div><b style="font-size:14px">Which classes?</b> <span class="note">your classes</span>
       <div style="margin-top:6px;max-height:260px;overflow:auto">${grades.map(g => box(g, classes.filter(c => String(c.grade_id) === String(g.id)))).join("")}${loose.length ? box(null, loose) : ""}</div></div>
     <div class="checks"><label><input type="checkbox" id="fm" ${x.ask_medical ? "checked" : ""}> Ask parents about medical or dietary needs for the day</label>
       <label><input type="checkbox" id="fph" ${x.ask_phone ? "checked" : ""}> Ask for a phone number to call on the day</label></div>
@@ -161,14 +161,14 @@ async function openTrip(id){
   const rows = studsOf(t).map(s => ({ s, r: rr[String(s.id)] || {} })).filter(({ r }) => ui.filter === "all" || (ui.filter === "wait" && !r.answer) || (ui.filter === "yes" && r.answer === "yes")
     || (ui.filter === "no" && r.answer === "no") || (ui.filter === "notes" && r.note) || (ui.filter === "unpaid" && r.answer === "yes" && !r.paid));
   const btns = [];
-  if (mine(t) && t.status !== "cancelled") btns.push(`<button class="btn ghost" data-a="edit">✏️ Edit</button>`);
-  if (mine(t) && t.status === "draft") btns.push(`<button class="btn" data-a="send">${T().approval && !lead ? "📤 Send for SLT approval" : "📤 Send to parents"}</button>`);
-  if (lead && t.status === "pending") btns.push(`<button class="btn" data-a="approve">✅ Approve and send to parents</button><button class="btn ghost" data-a="return">↩️ Send back with a note</button>`);
-  if (mine(t) && t.status === "sent" && c.w) btns.push(`<button class="btn ghost" data-a="remind">🔔 Remind ${c.w} waiting</button>`);
-  if (live) btns.push(`<button class="btn ghost" data-a="print">🖨️ Print the list</button><button class="btn ghost" data-a="csv">⬇️ Download</button>`);
-  if (FEES === "E" && t.status === "sent" && t.cost && c.y) btns.push(`<button class="btn ghost" data-a="inv">💳 Invoice the ${c.y} going</button>`);
+  if (mine(t) && t.status !== "cancelled") btns.push(`<button class="btn ghost" data-a="edit">Edit</button>`);
+  if (mine(t) && t.status === "draft") btns.push(`<button class="btn" data-a="send">${T().approval && !lead ? "Send for SLT approval" : "Send to parents"}</button>`);
+  if (lead && t.status === "pending") btns.push(`<button class="btn" data-a="approve">Approve and send to parents</button><button class="btn ghost" data-a="return">↩️ Send back with a note</button>`);
+  if (mine(t) && t.status === "sent" && c.w) btns.push(`<button class="btn ghost" data-a="remind">Remind ${c.w} waiting</button>`);
+  if (live) btns.push(`<button class="btn ghost" data-a="print">Print the list</button><button class="btn ghost" data-a="csv">Download</button>`);
+  if (FEES === "E" && t.status === "sent" && t.cost && c.y) btns.push(`<button class="btn ghost" data-a="inv">Invoice the ${c.y} going</button>`);
   if (mine(t) && t.status === "sent") btns.push(`<button class="btn ghost" data-a="cancel">✖ Cancel</button>`);
-  if (mine(t) && t.status !== "sent") btns.push(`<button class="btn ghost" data-a="del">🗑 Delete</button>`);
+  if (mine(t) && t.status !== "sent") btns.push(`<button class="btn ghost" data-a="del">Delete</button>`);
   const onDay = t.trip_date && t.trip_date <= d0;
   app.innerHTML = `<p><a href="#" class="note">← All trips and forms</a></p>
     <div class="card"><div class="row" style="justify-content:space-between"><span class="note">${k[0]} ${k[1]} · made by ${esc(staff[t.created_by] || "a colleague")}</span>${pill(t.status)}</div>
@@ -189,11 +189,11 @@ async function openTrip(id){
         <td>${r.answer ? `<span class="ans ${r.answer}">${r.answer === "yes" ? "✓ Going" : "✗ Not going"}</span>${r.by_staff ? ' <span class="note">(paper)</span>' : ""}${ok && r.by_staff ? ` <button class="mini" data-m="${s.id}|answer|">undo</button>` : ""}`
           : `<span class="ans wait">Waiting</span>${ok ? ` <button class="mini" data-m="${s.id}|answer|yes" title="Record a paper slip: going">✓</button><button class="mini" data-m="${s.id}|answer|no" title="Record a paper slip: not going">✗</button>` : ""}`}</td>
         <td class="hide-sm">${esc(r.signed_name || "")}${r.answered_at ? `<br><span class="note">${new Date(r.answered_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</span>` : ""}</td>
-        <td>${r.note ? `<span class="medi">${esc(r.note)}</span>` : ""}${MED[String(s.id)] ? `<div class="note" style="color:var(--red);font-weight:700;margin-top:2px" title="From the student’s medical record">🩺 ${esc(medLine(MED[String(s.id)]))}</div>` : ""}</td>${t.ask_phone ? `<td class="hide-sm">${esc(r.phone || "")}</td>` : ""}
+        <td>${r.note ? `<span class="medi">${esc(r.note)}</span>` : ""}${MED[String(s.id)] ? `<div class="note" style="color:var(--red);font-weight:700;margin-top:2px" title="From the student’s medical record">${esc(medLine(MED[String(s.id)]))}</div>` : ""}</td>${t.ask_phone ? `<td class="hide-sm">${esc(r.phone || "")}</td>` : ""}
         ${t.cost ? `<td>${r.answer === "yes" ? `<input type="checkbox" data-m="${s.id}|paid" ${r.paid ? "checked" : ""} ${canMark(t, s) ? "" : "disabled"} aria-label="Paid">` : ""}</td>` : ""}
         ${onDay ? `<td>${r.answer === "yes" ? `<select data-m="${s.id}|attended" ${canMark(t, s) ? "" : "disabled"}><option value="">–</option><option value="true" ${r.attended === true ? "selected" : ""}>Came</option><option value="false" ${r.attended === false ? "selected" : ""}>Didn’t come</option></select>` : ""}</td>` : ""}</tr>`; }).join("") || `<tr><td colspan="8" class="note">No students here.</td></tr>`}
       </tbody></table></div></div>`
-    : `<div class="card"><p class="note" style="margin:0">${t.status === "pending" ? "⏳ A school leader will check this before it goes to parents." : "When you’re happy with it, click <b>Send to parents</b>. Parents will see it in the Parent Portal, get an email, and can say yes or no and sign."} ${studsOf(t).length} student${studsOf(t).length === 1 ? "" : "s"} in the chosen classes.</p></div>`}`;
+    : `<div class="card"><p class="note" style="margin:0">${t.status === "pending" ? "A school leader will check this before it goes to parents." : "When you’re happy with it, click <b>Send to parents</b>. Parents will see it in the Parent Portal, get an email, and can say yes or no and sign."} ${studsOf(t).length} student${studsOf(t).length === 1 ? "" : "s"} in the chosen classes.</p></div>`}`;
   app.querySelector('a[href="#"]').onclick = e => { e.preventDefault(); location.hash = ""; };
   app.querySelectorAll("[data-f]").forEach(b => b.onclick = () => { ui.filter = b.dataset.f; openTrip(id); });
   app.querySelectorAll("[data-a]").forEach(b => b.onclick = async () => {

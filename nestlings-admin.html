@@ -225,7 +225,7 @@ function classCard(c){
   return `<section class="card nl-cls" id="cls-${esc(c.id)}"><div class="nl-head"><h2 style="margin:0">${esc(c.name)} <span class="note" style="font-size:14px;font-weight:600">· ${list.length} student${list.length === 1 ? "" : "s"}</span></h2>
       <span class="nl-acts">${miss ? `<button class="btn small" data-mk="${esc(c.id)}">Create ${miss} code${miss === 1 ? "" : "s"}</button>` : ""}
         <button class="btn ghost small" data-pr="${esc(c.id)}">Print class cards</button><button class="btn ghost small" data-csv="${esc(c.id)}">Download list</button></span></div>
-    ${WAIT[String(c.id)] ? `<p style="margin:4px 0 8px"><a class="btn small" href="nestlings/#work=${encodeURIComponent(c.id)}" target="_blank" rel="noopener">⏳ ${WAIT[String(c.id)]} post${WAIT[String(c.id)] === 1 ? "" : "s"} waiting for approval · Review ↗</a></p>` : ""}
+    ${WAIT[String(c.id)] ? `<p style="margin:4px 0 8px"><a class="btn small" href="nestlings/#work=${encodeURIComponent(c.id)}" target="_blank" rel="noopener">${WAIT[String(c.id)]} post${WAIT[String(c.id)] === 1 ? "" : "s"} waiting for approval · Review ↗</a></p>` : ""}
     <div class="nl-set" data-set="${esc(c.id)}">
       <label><input type="checkbox" data-k="approve" ${set.approve_posts ? "checked" : ""}> I approve students’ posts before parents see them</label>
       <label><input type="checkbox" data-k="msgs" ${set.student_messages ? "checked" : ""}> Students can send me messages</label>

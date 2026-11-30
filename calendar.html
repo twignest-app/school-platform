@@ -131,7 +131,7 @@ const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const app = document.getElementById("app"), who = document.getElementById("who"), dlg = document.getElementById("dlg");
 const esc = t => String(t ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const toast = m => { const t = document.getElementById("toast"); t.textContent = m; t.classList.add("on"); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove("on"), 2600); };
-const CATS = { event: "📌 School event", holiday: "🌴 Holiday", assessment: "📝 Assessment", parents: "👪 Parents", meeting: "👥 Staff meeting", trip: "🚌 Trip", away: "🧳 Staff away", inclusion: "💜 Inclusion", grownest: "🌱 GrowNest" };
+const CATS = { event: "School event", holiday: "Holiday", assessment: "Assessment", parents: "Parents", meeting: "Staff meeting", trip: "Trip", away: "Staff away", inclusion: "Inclusion", grownest: "GrowNest" };
 const ymd = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
 let me, school, lead = false, grades = [], evs = [], month = new Date(), show = new Set(Object.keys(CATS));
 function fail(t){ app.innerHTML = `<div class="card"><div class="msg">${esc(t)}</div></div>`; }
@@ -192,7 +192,7 @@ function draw(){
     cells += `<div class="calcell ${k === today ? "today" : ""}"><b>${d}</b>${list.slice(0, 4).map((e, i) => `<button class="calev ${e.cat}" data-k="${k}" data-i="${i}" title="${esc(e.title)}">${e.time ? esc(e.time) + " " : ""}${esc(e.title)}</button>`).join("")}${list.length > 4 ? `<button class="calev" data-k="${k}" data-i="more">+${list.length - 4} more</button>` : ""}</div>`; }
   const up = evs.filter(e => show.has(e.cat) && e.end >= today).sort((a, b) => a.start.localeCompare(b.start) || (a.time || "").localeCompare(b.time || "")).slice(0, 12);
   app.innerHTML = `<div class="phead"><div><h1 class="ptitle">Calendar</h1><p class="note">${esc(school.name)} · School events, inclusion meetings and reviews${lead ? ", and GrowNest observations" : ""}, in one place.</p></div>
-      <div class="row">${lead ? '<button class="btn" id="add">+ Add an event</button>' : ""}<button class="btn ghost" id="ics">📅 Add to my calendar</button></div></div>
+      <div class="row">${lead ? '<button class="btn" id="add">+ Add an event</button>' : ""}<button class="btn ghost" id="ics">Add to my calendar</button></div></div>
     ${window.NEEDS_SQL ? '<div class="msg">School events need the Calendar database step. Please run the Calendar update in Supabase.</div>' : ""}
     <div class="card" style="padding:12px 16px"><div class="fl">${Object.entries(CATS).filter(([k]) => k !== "grownest" || lead).map(([k, v]) => `<label><input type="checkbox" data-cat="${k}" ${show.has(k) ? "checked" : ""}> ${v}</label>`).join("")}</div></div>
     <div class="calwrap"><section class="card"><div class="row" style="justify-content:space-between"><h2>${first.toLocaleDateString("en-GB", { month: "long", year: "numeric" })}</h2><div class="row"><button class="btn ghost small" id="prev" aria-label="Previous month">‹</button><button class="btn ghost small" id="today">Today</button><button class="btn ghost small" id="next" aria-label="Next month">›</button></div></div>

@@ -91,17 +91,17 @@ const ALL = [["twignest", "TwigNest"], ["grownest", "GrowNest"], ["planning", "P
   who.innerHTML = `<span>${esc(p.full_name || p.email)}</span><a class="btn ghost small" href="./">← ${PLATFORM}</a>`;
   const { data: s } = await sb.from("schools").select("*").eq("id", p.school_id).single();
   const lead = ["school_lead", "coordinator", "admin"].includes(p.role), on = (s && s.modules) || [];
-  if (!lead) { app.innerHTML = `<div class="phead"><div><h1 class="ptitle">Settings</h1><p class="note">Your account</p></div></div><section class="card" style="margin-bottom:16px"><h2 style="margin:0 0 8px">🔐 Two-step log-in</h2><div id="mfaBox"></div></section>${p.safeguarding_lead ? '<section class="card"><h2 style="margin:0 0 8px">🛡️ Access log</h2><div id="audBox"></div></section>' : ""}`;
+  if (!lead) { app.innerHTML = `<div class="phead"><div><h1 class="ptitle">Settings</h1><p class="note">Your account</p></div></div><section class="card" style="margin-bottom:16px"><h2 style="margin:0 0 8px">Two-step log-in</h2><div id="mfaBox"></div></section>${p.safeguarding_lead ? '<section class="card"><h2 style="margin:0 0 8px">Access log</h2><div id="audBox"></div></section>' : ""}`;
     mfaCard(document.getElementById("mfaBox")); if (p.safeguarding_lead) auditCard(document.getElementById("audBox"), s); hubInit("settings"); return; }
   const c = (title, text, links) => `<section class="card"><h2>${title}</h2><p class="note" style="margin:0">${text}</p>${links.map(([h, l]) => `<a class="btn ghost small" href="${h}">${l} →</a>`).join(" ")}</section>`;
   app.innerHTML = `<div class="phead"><div><h1 class="ptitle">Settings</h1><p class="note">${esc(s.name)} · Everything you set up for your school, in one place.</p></div></div>
-    <section class="card" style="margin-bottom:16px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div><h2 style="margin:0">🩺 System health</h2><p class="note" style="margin:4px 0 0">Check that every file and update is installed. Run it after each update.</p></div><a class="btn" href="health.html">Run the health check</a></section>
-    <section class="card" id="start" style="margin-bottom:16px"><h2>🚀 Getting started</h2><p class="note" style="margin:0 0 4px">The steps to get your school ready. Each one ticks itself off when it’s done.</p><div id="gs"><p class="note">Checking…</p></div></section>
+    <section class="card" style="margin-bottom:16px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div><h2 style="margin:0">System health</h2><p class="note" style="margin:4px 0 0">Check that every file and update is installed. Run it after each update.</p></div><a class="btn" href="health.html">Run the health check</a></section>
+    <section class="card" id="start" style="margin-bottom:16px"><h2>Getting started</h2><p class="note" style="margin:0 0 4px">The steps to get your school ready. Each one ticks itself off when it’s done.</p><div id="gs"><p class="note">Checking…</p></div></section>
     <section class="card" style="margin-bottom:16px"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Staff and roles</h2>${on.includes("twignest") ? '<a class="btn ghost small" href="twignest/#staff">Approve staff and change roles →</a>' : ""}</div><div id="staffList" style="margin-top:10px"><p class="note">Loading…</p></div></section>
-    <div class="set" style="margin-bottom:16px"><section class="card"><h2 style="margin:0 0 8px">🔐 Two-step log-in</h2><div id="mfaBox"></div></section>
-      <section class="card"><h2 style="margin:0 0 8px">🛡️ Access log</h2><div id="audBox"></div></section></div>
-    <section class="card" id="plan" style="margin-bottom:16px"><h2 style="margin:0 0 8px">⭐ Your plan</h2><div id="planBody"><p class="note">Loading…</p></div></section>
-    ${on.includes("parents") ? `<section class="card" id="pp" style="margin-bottom:16px"><div class="row" style="justify-content:space-between"><h2 style="margin:0">👪 Parent portal</h2><a class="btn small" href="parents.html">Invite families and choose what parents see →</a></div></section>` : ""}
+    <div class="set" style="margin-bottom:16px"><section class="card"><h2 style="margin:0 0 8px">Two-step log-in</h2><div id="mfaBox"></div></section>
+      <section class="card"><h2 style="margin:0 0 8px">Access log</h2><div id="audBox"></div></section></div>
+    <section class="card" id="plan" style="margin-bottom:16px"><h2 style="margin:0 0 8px">Your plan</h2><div id="planBody"><p class="note">Loading…</p></div></section>
+    ${on.includes("parents") ? `<section class="card" id="pp" style="margin-bottom:16px"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Parent portal</h2><a class="btn small" href="parents.html">Invite families and choose what parents see →</a></div></section>` : ""}
     <div class="set">
       <section class="card"><h2>Your school</h2><p style="margin:0"><b>${esc(s.name)}</b>${s.country ? " · " + esc(s.country) : ""}</p>
         <p class="note" style="margin:12px 0 6px">Teachers join with this code:</p><button class="code" id="code" title="Copy the code">${esc(s.join_code || "")}</button>
@@ -120,7 +120,7 @@ const ALL = [["twignest", "TwigNest"], ["grownest", "GrowNest"], ["planning", "P
     const list = (r.data || []).sort((a, b) => (a.active === b.active ? 0 : a.active ? 1 : -1) || String(a.full_name).localeCompare(String(b.full_name)));
     const tag = (on2, t) => on2 ? `<span class="mods"><span>${t}</span></span>` : "";
     document.getElementById("staffList").innerHTML = list.length ? `<div class="tablewrap"><table class="reg" style="width:100%;border-collapse:collapse"><tr><th style="text-align:left">Name</th><th style="text-align:left">Role</th><th style="text-align:left">Teams</th><th style="text-align:left">Status</th></tr>${list.map(x => `<tr><td style="padding:8px 4px;border-top:1px solid var(--line)"><b>${esc(x.full_name || "")}</b><br><span class="note">${esc(x.email || "")}</span></td><td style="border-top:1px solid var(--line)">${esc(R[x.role] || x.role || "")}</td>
-      <td style="border-top:1px solid var(--line)"><div class="mods">${x.inclusion_head ? "<span>Inclusion head</span>" : x.inclusion_lead ? "<span>Inclusion team</span>" : ""}${x.safeguarding_lead ? "<span>🔒 Safeguarding lead</span>" : ""}${x.wellbeing_team ? "<span>Wellbeing team</span>" : ""}</div></td>
+      <td style="border-top:1px solid var(--line)"><div class="mods">${x.inclusion_head ? "<span>Inclusion head</span>" : x.inclusion_lead ? "<span>Inclusion team</span>" : ""}${x.safeguarding_lead ? "<span>Safeguarding lead</span>" : ""}${x.wellbeing_team ? "<span>Wellbeing team</span>" : ""}</div></td>
       <td style="border-top:1px solid var(--line)">${x.active ? '<span class="note">Active</span>' : '<b style="color:#B07A1E">Waiting for approval</b>'}</td></tr>`).join("")}</table></div>` : '<p class="note">No staff yet.</p>'; })();
   planCard(s, p);
   mfaCard(document.getElementById("mfaBox")); auditCard(document.getElementById("audBox"), s);
@@ -133,7 +133,7 @@ async function mfaCard(box){
   const { data: fs, error } = await sb.auth.mfa.listFactors();
   if (error) { box.innerHTML = '<p class="note">Two-step log-in isn’t available right now.</p>'; return; }
   const on = ((fs && fs.totp) || []).find(x => x.status === "verified");
-  if (on) { box.innerHTML = '<p style="margin:0;color:#3F8A4B;font-weight:800">✅ Two-step log-in is on for your account.</p><p class="note">Each time you sign in, you type a code from your authenticator app.</p><button class="btn ghost small" id="mfaOff">Turn it off</button>';
+  if (on) { box.innerHTML = '<p style="margin:0;color:#3F8A4B;font-weight:800">Two-step log-in is on for your account.</p><p class="note">Each time you sign in, you type a code from your authenticator app.</p><button class="btn ghost small" id="mfaOff">Turn it off</button>';
     document.getElementById("mfaOff").onclick = async () => { if (!confirm("Turn off two-step log-in? Your account will be less protected.")) return; const { error: e } = await sb.auth.mfa.unenroll({ factorId: on.id }); if (e) return toast(e.message); toast("Two-step log-in is off."); mfaCard(box); }; return; }
   box.innerHTML = '<p class="note" style="margin-top:0">Protect your account: after your password, you also type a 6-digit code from an app on your phone (Google Authenticator, Microsoft Authenticator or Authy). We strongly recommend it for anyone who sees safeguarding or inclusion records.</p><button class="btn small" id="mfaOn">Turn on two-step log-in</button>';
   document.getElementById("mfaOn").onclick = async () => {
@@ -146,13 +146,13 @@ async function mfaCard(box){
       <input id="mfaCode" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="6-digit code" style="max-width:180px;font-size:18px;letter-spacing:.2em;padding:8px 10px;border:1px solid var(--line);border-radius:10px">
       <button class="btn small" id="mfaChk">Check and turn on</button>`;
     document.getElementById("mfaChk").onclick = async () => { const { error: ve } = await sb.auth.mfa.challengeAndVerify({ factorId: en.id, code: document.getElementById("mfaCode").value.replace(/\s+/g, "") });
-      if (ve) return toast("That code didn’t work. Try the newest code in the app."); toast("🔐 Two-step log-in is on."); mfaCard(box); };
+      if (ve) return toast("That code didn’t work. Try the newest code in the app."); toast("Two-step log-in is on."); mfaCard(box); };
   };
 }
 // ----- Access log: who viewed or changed sensitive records -----
 async function auditCard(box, s){
   if (!box) return;
-  const AREA = { safeguarding: "🔒 Safeguarding", wellbeing: "Wellbeing", inclusion: "Inclusion", iep: "IEP / plan", referral: "Inclusion referral", student: "Student profile", behaviour: "Behaviour file", medical: "🩺 Medical information", cleanup: "🧹 Test data clean-up" };
+  const AREA = { safeguarding: "Safeguarding", wellbeing: "Wellbeing", inclusion: "Inclusion", iep: "IEP / plan", referral: "Inclusion referral", student: "Student profile", behaviour: "Behaviour file", medical: "Medical information", cleanup: "Test data clean-up" };
   const ACT = { viewed: "viewed", added: "added", changed: "changed", deleted: "deleted" };
   const r = await sb.from("audit_log").select("*").eq("school_id", String(s.id)).order("at", { ascending: false }).limit(300);
   if (r.error) { box.innerHTML = /audit_log/.test(r.error.message) ? '<p class="note">The access log needs its database step first. Please run the Privacy and safety update in Supabase.</p>' : `<p class="note">${esc(r.error.message)}</p>`; return; }
@@ -174,7 +174,7 @@ async function planCard(s, me){
   box.innerHTML = `<p style="margin:0"><b style="font-size:20px">${esc(mine ? mine.name : "No plan chosen yet")}</b> <span class="note">· ${ST[s.subscription_status] || "Free trial"}</span></p>
     ${(s.subscription_status || "trial") === "trial" && trialLeft != null ? `<p style="margin:6px 0 0;color:${trialLeft < 0 ? "#B4473A" : trialLeft <= 7 ? "#A86C12" : "inherit"}">${trialLeft < 0 ? "Your free trial has ended. Choose a plan below to keep using Nestopia." : `Your free trial ends in <b>${trialLeft} day${trialLeft === 1 ? "" : "s"}</b> (${esc(s.trial_ends)}).`}</p>` : ""}
     ${s.renews_on ? `<p class="note" style="margin:4px 0 0">Renews on ${esc(s.renews_on)}</p>` : ""}
-    ${pending ? `<p class="note" style="margin:8px 0 0">⏳ You asked to change to <b>${esc(((plans || []).find(x => x.id === pending.plan_id) || {}).name || "another plan")}</b>. The Nestopia team will confirm it soon.</p>` : ""}
+    ${pending ? `<p class="note" style="margin:8px 0 0">You asked to change to <b>${esc(((plans || []).find(x => x.id === pending.plan_id) || {}).name || "another plan")}</b>. The Nestopia team will confirm it soon.</p>` : ""}
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:12px">${(plans || []).map(pl => `<div style="border:2px solid ${pl.id === s.plan_id ? "var(--plum)" : "var(--line)"};border-radius:14px;padding:12px 14px;background:var(--card)">
       <b>${esc(pl.name)}</b>${pl.highlight ? ' <span class="mods"><span>Most popular</span></span>' : ""}<br><span class="note">${esc(pl.price_text || "")}</span>
       <ul class="note" style="margin:8px 0;padding-left:18px">${(pl.features || []).map(f => `<li>${esc(f)}</li>`).join("")}</ul>

@@ -56,19 +56,19 @@ async function form(){
   app.innerHTML = `<div class="top"><span class="brand">${esc(f.name)}</span><span class="note">Online application · طلب التسجيل</span></div>
     ${f.intro ? `<div class="card"><p style="margin:0;white-space:pre-line">${esc(f.intro)}</p></div>` : ""}
     <form id="af" class="grid">
-      <div class="card grid"><h2>${bi("👧 About your child", "عن طفلك")}</h2>
+      <div class="card grid"><h2>${bi("About your child", "عن طفلك")}</h2>
         <div class="two">${t("cn", bi("Full name (English)", "الاسم الكامل بالإنجليزية"), 1)}<label>${bi("Full name (Arabic)", "الاسم الكامل بالعربية")}<input name="ca" dir="rtl" maxlength="200"></label></div>
         <div class="two">${t("dob", bi("Date of birth", "تاريخ الميلاد"), 1, "", "date")}<label>${bi("Gender", "الجنس")}<select name="g" required><option value="">–</option><option value="boy">Boy · ولد</option><option value="girl">Girl · بنت</option></select></label></div>
         <div class="two">${t("nat", bi("Nationality", "الجنسية"), 1)}<label>${bi("Emirati", "إماراتي")}<select name="em"><option value="">–</option><option value="yes">Yes · نعم</option><option value="no">No · لا</option></select></label></div>
         <div class="two"><label>${bi("Applying for", "الصف المطلوب")}<select name="gr" required><option value="">–</option>${(f.grades || []).map(g => `<option value="${esc(g.id)}">${esc(g.name)}</option>`).join("")}</select></label>${t("sd", bi("Hoped start date", "تاريخ البدء المتوقع"), 0, "", "date")}</div>
         ${t("cs", bi("Current school (if any)", "المدرسة الحالية (إن وجدت)"))}
       </div>
-      <div class="card grid"><h2>${bi("🩺 Health and support", "الصحة والدعم")}</h2>
+      <div class="card grid"><h2>${bi("Health and support", "الصحة والدعم")}</h2>
         <div class="two">${t("al", bi("Allergies", "الحساسية"), 0, "None")}${t("co", bi("Medical conditions", "الحالات الطبية"), 0, "None")}</div>
         ${t("me", bi("Medication", "الأدوية"), 0, "None")}
         <label>${bi("Any learning support needs we should know about?", "هل هناك احتياجات دعم تعليمي يجب أن نعرفها؟")}<textarea name="sn" rows="2" maxlength="1000"></textarea></label>
       </div>
-      <div class="card grid"><h2>${bi("👪 Parent or guardian", "وليّ الأمر")}</h2>
+      <div class="card grid"><h2>${bi("Parent or guardian", "وليّ الأمر")}</h2>
         <div class="two">${t("pn", bi("Full name", "الاسم الكامل"), 1)}${t("pr", bi("Relation to the child", "صلة القرابة"), 1, "Mother, father…")}</div>
         <div class="two">${t("pe", bi("Email", "البريد الإلكتروني"), 1, "", "email")}${t("pp", bi("Mobile", "الهاتف المتحرك"), 1, "05…", "tel")}</div>
         <details><summary style="cursor:pointer;font-weight:700;color:var(--plum)">+ ${bi("Second parent or guardian", "وليّ أمر ثانٍ")}</summary><div class="grid" style="margin-top:10px">
@@ -99,18 +99,18 @@ async function track(){
   const tok = Q.get("t"), { data: a } = await sb.rpc("admissions_track", { p_token: tok });
   if (!a) { app.innerHTML = `<div class="card"><p class="msg">We couldn’t find this application. Please use the link from your email.</p></div>`; return; }
   const idx = STAGES.findIndex(s => s[0] === a.status), first = String(a.child || "").split(" ")[0];
-  const other = { waitlist: ["⏳ On the waiting list", "على قائمة الانتظار", "There isn’t a place right now. We will contact you when one becomes available."], declined: ["Not offered a place this time", "لم يُعرض مقعد هذه المرة", "Thank you for applying. Please contact the school if you have any questions."], withdrawn: ["Withdrawn", "تم السحب", "This application is no longer active."] }[a.status];
+  const other = { waitlist: ["On the waiting list", "على قائمة الانتظار", "There isn’t a place right now. We will contact you when one becomes available."], declined: ["Not offered a place this time", "لم يُعرض مقعد هذه المرة", "Thank you for applying. Please contact the school if you have any questions."], withdrawn: ["Withdrawn", "تم السحب", "This application is no longer active."] }[a.status];
   app.innerHTML = `<div class="top"><span class="brand">${esc(a.school)}</span><span class="note">Your application · طلبك</span></div>
-    ${Q.get("new") ? `<p class="ok">✅ Thank you! We’ve received your application and sent you an email with this link. · شكرًا، تم استلام طلبك.</p>` : ""}
+    ${Q.get("new") ? `<p class="ok">Thank you! We’ve received your application and sent you an email with this link. · شكرًا، تم استلام طلبك.</p>` : ""}
     <div class="card"><h2>${esc(a.child)}${a.grade ? " · " + esc(a.grade) : ""}</h2>
       ${other ? `<p style="font-size:18px;margin:0"><b>${other[0]}</b> <span class="ar" dir="rtl" lang="ar" style="display:inline">${other[1]}</span></p><p>${other[2]}</p>`
         : `<div class="steps">${STAGES.map((s, i) => `<span class="${i < idx ? "done" : i === idx ? "on" : ""}">${i < idx ? "✓ " : ""}${s[1]}</span>`).join("")}</div>`}
-      ${a.status === "assessment" && a.assessment_at ? `<p>📅 ${bi(`We’d like to meet ${esc(first)} on <b>${esc(new Date(a.assessment_at).toLocaleString("en-GB", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }))}</b>.`, "موعد التقييم")}</p>` : ""}
-      ${a.status === "offered" ? `<div style="background:var(--sage-soft);border-radius:14px;padding:14px 16px;margin-top:8px"><p style="margin:0 0 8px;font-size:18px">🎉 <b>${esc(first)} has been offered a place${a.offer && a.offer.start ? " from " + esc(fmt(a.offer.start)) : ""}.</b></p>${a.offer && a.offer.note ? `<p style="white-space:pre-line">${esc(a.offer.note)}</p>` : ""}
-        <p style="margin:8px 0 0"><button class="btn" data-ans="accepted">✅ Accept the place · قبول المقعد</button> <button class="btn ghost" data-ans="withdrawn">No thank you · لا، شكرًا</button></p></div>` : ""}
+      ${a.status === "assessment" && a.assessment_at ? `<p>${bi(`We’d like to meet ${esc(first)} on <b>${esc(new Date(a.assessment_at).toLocaleString("en-GB", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }))}</b>.`, "موعد التقييم")}</p>` : ""}
+      ${a.status === "offered" ? `<div style="background:var(--sage-soft);border-radius:14px;padding:14px 16px;margin-top:8px"><p style="margin:0 0 8px;font-size:18px"><b>${esc(first)} has been offered a place${a.offer && a.offer.start ? " from " + esc(fmt(a.offer.start)) : ""}.</b></p>${a.offer && a.offer.note ? `<p style="white-space:pre-line">${esc(a.offer.note)}</p>` : ""}
+        <p style="margin:8px 0 0"><button class="btn" data-ans="accepted">Accept the place · قبول المقعد</button> <button class="btn ghost" data-ans="withdrawn">No thank you · لا، شكرًا</button></p></div>` : ""}
       ${a.status === "accepted" ? `<p class="ok">Thank you for accepting. The school will finish ${esc(first)}’s enrolment and email you the parent portal invitation.</p>` : ""}
-      ${a.status === "enrolled" ? `<p class="ok">🎒 ${esc(first)} is enrolled. Welcome! Check your email for the parent portal invitation.</p>` : ""}</div>
-    ${["enrolled", "declined", "withdrawn"].includes(a.status) ? "" : `<div class="card"><h2>${bi("📎 Documents", "المستندات")}</h2><p class="note" style="margin-top:0">Passport or Emirates ID, birth certificate, vaccination record and the last school report. Photos or PDFs, up to 10 MB each.</p>
+      ${a.status === "enrolled" ? `<p class="ok">${esc(first)} is enrolled. Welcome! Check your email for the parent portal invitation.</p>` : ""}</div>
+    ${["enrolled", "declined", "withdrawn"].includes(a.status) ? "" : `<div class="card"><h2>${bi("Documents", "المستندات")}</h2><p class="note" style="margin-top:0">Passport or Emirates ID, birth certificate, vaccination record and the last school report. Photos or PDFs, up to 10 MB each.</p>
       ${(a.docs || []).length ? `<ul>${a.docs.map(d => `<li>${esc(d)}</li>`).join("")}</ul>` : ""}
       <div class="two"><input type="file" id="df" accept="image/*,.pdf" multiple><button class="btn ghost" id="du">Upload · رفع</button></div><div id="dm"></div></div>`}`;
   app.querySelectorAll("[data-ans]").forEach(b => b.onclick = async () => { if (!confirm(b.dataset.ans === "accepted" ? "Accept the place?" : "Turn down the place?")) return;

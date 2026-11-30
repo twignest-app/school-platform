@@ -4,7 +4,7 @@
    Uses the globals of wellbeing.html: sb, me, school, isTeam, isLead, staff, studs, classes, checks, esc, toast, dlg, fmt, stud, cls, face, today, load, render */
 
 let concerns = [], cActions = [];
-const CCATS = { emotional: "Emotional wellbeing", friendship: "Friendships or bullying", behaviour: "Behaviour", attendance: "Attendance or punctuality", family: "Family circumstances", health: "Health", online: "Online safety", other: "Something else", safeguarding: "🔒 Safeguarding or child protection" };
+const CCATS = { emotional: "Emotional wellbeing", friendship: "Friendships or bullying", behaviour: "Behaviour", attendance: "Attendance or punctuality", family: "Family circumstances", health: "Health", online: "Online safety", other: "Something else", safeguarding: "Safeguarding or child protection" };
 const CSTATUS = { new: ["New", "gt"], open: ["Being followed up", "eal"], monitoring: ["Monitoring", "eal"], closed: ["Closed", "other"] };
 const isDSL = () => ["school_lead", "admin"].includes(me.role) || !!me.safeguarding_lead;
 const sName = id => (staff.find(p => p.id === id) || {}).full_name || "";
@@ -17,11 +17,11 @@ async function concernsLoad(){
 /* ---- Log a concern (any teacher, for a student they teach) ---- */
 function openConcern(preStudent){
   const list = isTeam ? studs : studs.filter(s => (typeof myClassIds !== "undefined" ? myClassIds : []).includes(String(s.class_id)));
-  dlg.innerHTML = `<form class="dlg"><h2>📝 Log a concern</h2>
+  dlg.innerHTML = `<form class="dlg"><h2>Log a concern</h2>
     <p class="note" style="margin:0">Write what you saw or heard, factually. If a child is in immediate danger, act now and tell the safeguarding lead in person as well.</p>
     <label class="f">Student <select name="s" required><option value="">Choose…</option>${list.map(s => `<option value="${esc(s.id)}" ${String(preStudent) === String(s.id) ? "selected" : ""}>${esc(s.full_name)}${cls(s.class_id) ? " · " + esc(cls(s.class_id).name) : ""}</option>`).join("")}</select></label>
     <label class="f">What is it about? <select name="c" required>${Object.entries(CCATS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></label>
-    <p class="lock" id="sgNote" hidden>🔒 Safeguarding concerns go only to the school’s safeguarding lead(s). Other staff won’t see them.</p>
+    <p class="lock" id="sgNote" hidden>Safeguarding concerns go only to the school’s safeguarding lead(s). Other staff won’t see them.</p>
     <div class="two"><label class="f">When did it happen? <input type="date" name="d" value="${today()}"></label><div class="checks" style="align-self:end"><label><input type="checkbox" name="u"> Urgent: needs attention today</label></div></div>
     <label class="f">What did you see or hear? <textarea name="w" rows="4" required placeholder="Facts: what happened, where, who was there"></textarea></label>
     <label class="f">The student’s own words (if they said anything) <textarea name="q" rows="2" placeholder="Write their exact words, in quotation marks"></textarea></label>
@@ -40,9 +40,9 @@ function openConcern(preStudent){
     const pick = sg ? (x => x.safeguarding_lead) : (x => x.wellbeing_team), others = staff.filter(x => x.id !== me.id);
     let to = others.filter(pick); if (!to.length) to = others.filter(x => x.role === "school_lead");
     const kid = stud(f.s.value) || {}, names = to.map(x => esc(x.full_name || "A colleague"));
-    dlg.innerHTML = `<div class="dlg"><h2>✅ Your concern has been sent</h2>
+    dlg.innerHTML = `<div class="dlg"><h2>Your concern has been sent</h2>
       <p style="margin:0">About <b>${esc(kid.full_name || "the student")}</b>${f.u.checked ? " · marked <b>urgent</b>" : ""}.</p>
-      ${names.length ? `<p style="margin:12px 0 4px">${sg ? "🔒 Sent only to the safeguarding lead" + (names.length > 1 ? "s" : "") : "Sent to the wellbeing team"}:</p>
+      ${names.length ? `<p style="margin:12px 0 4px">${sg ? "Sent only to the safeguarding lead" + (names.length > 1 ? "s" : "") : "Sent to the wellbeing team"}:</p>
         <ul style="margin:0 0 8px;padding-left:20px">${names.map(n => `<li><b>${n}</b></li>`).join("")}</ul>
         <p class="note" style="margin:0">They have been emailed and can see it on their Wellbeing page now. You can follow it under “Concerns I’ve logged” on this page.</p>`
       : `<p class="lock" style="margin:12px 0 0">No one is set up as ${sg ? "safeguarding lead" : "the wellbeing team"} yet, so school leaders will see it. Please also tell a school leader in person.</p>`}
@@ -67,7 +67,7 @@ function openConcernCase(id){
         <label class="f">Status <select id="cSt">${Object.entries(CSTATUS).map(([k, v]) => `<option value="${k}" ${c.status === k ? "selected" : ""}>${v[0]}</option>`).join("")}</select></label></div>
       <div class="checks" style="margin-top:8px"><label><input type="checkbox" id="cPi" ${c.parents_informed ? "checked" : ""}> Parents have been informed</label></div>
       <label class="f" style="margin-top:8px">Add an action or note <textarea id="cAct" rows="2" placeholder="For example: met the student at lunch; called mother; agreed a daily check-in"></textarea></label>
-      <div class="row" style="margin-top:8px"><button class="btn" id="cSave">Save</button>${!c.safeguarding ? `<a class="btn ghost" href="inclusion.html#register" title="If the student needs ongoing support">Refer to inclusion →</a>` : ""}</div></div>` : `<p class="note">${c.safeguarding ? "🔒 Thank you. This has gone to the safeguarding lead." : "The wellbeing team will follow this up."}</p>`}
+      <div class="row" style="margin-top:8px"><button class="btn" id="cSave">Save</button>${!c.safeguarding ? `<a class="btn ghost" href="inclusion.html#register" title="If the student needs ongoing support">Refer to inclusion →</a>` : ""}</div></div>` : `<p class="note">${c.safeguarding ? "Thank you. This has gone to the safeguarding lead." : "The wellbeing team will follow this up."}</p>`}
     ${(canAct || !c.safeguarding) && acts.length ? `<div class="box"><h3>Actions</h3>${acts.map(a => `<p style="margin:6px 0"><span class="note">${new Date(a.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })} · ${esc(sName(a.created_by))}:</span> ${esc(a.body)}</p>`).join("")}</div>` : ""}</div>`;
   dlg.querySelector("[data-x]").onclick = () => dlg.close();
   const sv = document.getElementById("cSave");
@@ -92,7 +92,7 @@ function concernsPane(){
   const pane = document.getElementById("pane"), sg = ui.tab === "safeguarding";
   const list = concerns.filter(c => !!c.safeguarding === sg);
   const open = list.filter(c => c.status !== "closed"), shut = list.filter(c => c.status === "closed");
-  pane.innerHTML = `<div class="card"><div class="row" style="justify-content:space-between"><h2>${sg ? "🔒 Safeguarding concerns" : "Concerns"} <span class="note">(${open.length} open)</span></h2><button class="btn" data-logc="">📝 Log a concern</button></div>
+  pane.innerHTML = `<div class="card"><div class="row" style="justify-content:space-between"><h2>${sg ? "Safeguarding concerns" : "Concerns"} <span class="note">(${open.length} open)</span></h2><button class="btn" data-logc="">Log a concern</button></div>
     ${sg ? '<p class="lock">Only the safeguarding lead(s) and school leaders can see this list.</p>' : ""}
     ${cTable(open.sort((a, b) => (b.urgent - a.urgent) || b.created_at.localeCompare(a.created_at)))}
     ${shut.length ? `<details style="margin-top:14px"><summary class="note">Closed (${shut.length})</summary>${cTable(shut)}</details>` : ""}</div>`;
@@ -100,7 +100,7 @@ function concernsPane(){
 }
 function myConcernsHtml(){
   const mine = concerns.filter(c => c.logged_by === me.id);
-  return `<div class="card"><div class="row" style="justify-content:space-between"><h2>Concerns I’ve logged</h2><button class="btn ghost" data-logc="">📝 Log a concern</button></div>${mine.length ? cTable(mine) : '<p class="note" style="margin:0">If you’re worried about a student, log it here. It goes to the right person straight away.</p>'}</div>`;
+  return `<div class="card"><div class="row" style="justify-content:space-between"><h2>Concerns I’ve logged</h2><button class="btn ghost" data-logc="">Log a concern</button></div>${mine.length ? cTable(mine) : '<p class="note" style="margin:0">If you’re worried about a student, log it here. It goes to the right person straight away.</p>'}</div>`;
 }
 
 /* ---- One student: check-ins over time and concerns ---- */
@@ -112,7 +112,7 @@ function openStudentWB(sid){
   const cs = concerns.filter(c => String(c.student_id) === String(sid));
   dlg.innerHTML = `<div class="dlg"><div class="row" style="justify-content:space-between"><h2>${esc(s.full_name)}</h2><button class="btn ghost small" data-x>Close</button></div><p class="note" style="margin:0">${esc((cls(s.class_id) || {}).name || "")}</p>
     <div class="box"><h3>Check-ins, last 30 days</h3><div style="display:flex;gap:3px;flex-wrap:wrap">${days.map(d => { const c = mine.find(x => x.day === d); return `<span title="${fmt(d)}${c ? ": " + face(c.mood)[2] + (c.talk ? ", wanted to talk" : "") : ""}" style="font-size:20px;opacity:${c ? 1 : .18}">${c ? face(c.mood)[1] : "·"}</span>`; }).join("")}</div></div>
-    <div class="box"><div class="row" style="justify-content:space-between"><h3>Concerns</h3><button class="btn small" data-logc="${esc(sid)}">📝 Log a concern</button></div>${cs.length ? cTable(cs) : '<p class="note" style="margin:0">No concerns logged.</p>'}</div></div>`;
+    <div class="box"><div class="row" style="justify-content:space-between"><h3>Concerns</h3><button class="btn small" data-logc="${esc(sid)}">Log a concern</button></div>${cs.length ? cTable(cs) : '<p class="note" style="margin:0">No concerns logged.</p>'}</div></div>`;
   dlg.querySelector("[data-x]").onclick = () => dlg.close(); bindCC(dlg);
   dlg.open || dlg.showModal();
 }
