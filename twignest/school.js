@@ -10,11 +10,17 @@
   let ctx, C, year, classes = [], studs = [], R = {}, ST = {}, LV = {}, TG = {}, CMS = [], LINKS = [], STAFF = [], bound = false;
   let ui = { mode: "subject", term: 0, group: "All", grade: "All" };
 
-  async function fetchAll(table, cols) {
+  // read a table in pages of 1000; filter() narrows it to this school so the database never scans other schools' rows
+  async function fetchAll(table, cols, filter, order) {
     const out = []; for (let from = 0; ; from += 1000) {
-      const { data, error } = await ctx.sb.from(table).select(cols).range(from, from + 999);
+      let q = ctx.sb.from(table).select(cols); if (filter) q = filter(q); if (order) q = q.order(order);
+      const { data, error } = await q.range(from, from + 999);
       if (error) throw error; out.push(...data); if (data.length < 1000) break;
     } return out;
+  }
+  // the same for a long list of ids, sent in small groups
+  async function fetchIn(table, cols, key, ids, order) {
+    const out = []; for (let k = 0; k < ids.length; k += 100) out.push(...await fetchAll(table, cols, q => q.in(key, ids.slice(k, k + 100)), order)); return out;
   }
   async function load() {
     const sb = ctx.sb, sid = ctx.school.id;
@@ -23,17 +29,17 @@
     C = s.data[0].config; lvCols(C); applyLabels(C); year = s.data[0].year;
     const c = await sb.from("classes").select("*").eq("school_id", sid).eq("year", year); if (c.error) throw c.error; classes = c.data;
     const ids = new Set(classes.map(x => x.id));
-    studs = (await fetchAll("students", "*")).filter(x => !x.archived && ids.has(x.class_id));
+    studs = (await fetchAll("students", "*", q => q.eq("school_id", sid), "id")).filter(x => !x.archived && ids.has(x.class_id));
     // groups worked out from each student's details (gender, Emirati), so results can be compared for inspection
     studs.forEach(x => { const add = [x.gender === "boy" ? "Boys" : x.gender === "girl" ? "Girls" : null, x.emirati === true ? "Emirati" : x.emirati === false ? "Non-Emirati" : null].filter(Boolean); x.groups = [...(x.groups || []).filter(g => !["Boys", "Girls", "Emirati", "Non-Emirati"].includes(g)), ...add]; });
     const sIds = new Set(studs.map(x => x.id));
     R = {}; ST = {}; LV = {}; TG = {};
-    (await fetchAll("results", "student_id,col_id,term,value")).forEach(x => { if (!sIds.has(x.student_id)) return; const a = R[x.student_id] = R[x.student_id] || {}; (a[x.col_id] = a[x.col_id] || {})[x.term] = x.value; });
-    (await fetchAll("objective_status", "student_id,obj_id,status")).forEach(x => { if (sIds.has(x.student_id)) (ST[x.student_id] = ST[x.student_id] || {})[x.obj_id] = x.status; });
-    (await fetchAll("student_levels", "student_id,strand_id,term,level")).forEach(x => { if (!sIds.has(x.student_id)) return; const a = LV[x.student_id] = LV[x.student_id] || {}; (a[x.strand_id] = a[x.strand_id] || {})[x.term] = x.level; });
-    (await fetchAll("taught", "class_id,obj_id")).forEach(x => (TG[x.class_id] = TG[x.class_id] || new Set()).add(x.obj_id));
-    CMS = (await fetchAll("report_comments", "student_id,strand_id,term,status")).filter(x => sIds.has(x.student_id));
-    LINKS = await fetchAll("class_teachers", "class_id,teacher_id,subject_id");
+    (await fetchIn("results", "student_id,col_id,term,value", "student_id", [...sIds], "col_id")).forEach(x => { if (!sIds.has(x.student_id)) return; const a = R[x.student_id] = R[x.student_id] || {}; (a[x.col_id] = a[x.col_id] || {})[x.term] = x.value; });
+    (await fetchIn("objective_status", "student_id,obj_id,status", "student_id", [...sIds], "obj_id")).forEach(x => { if (sIds.has(x.student_id)) (ST[x.student_id] = ST[x.student_id] || {})[x.obj_id] = x.status; });
+    (await fetchIn("student_levels", "student_id,strand_id,term,level", "student_id", [...sIds], "strand_id")).forEach(x => { if (!sIds.has(x.student_id)) return; const a = LV[x.student_id] = LV[x.student_id] || {}; (a[x.strand_id] = a[x.strand_id] || {})[x.term] = x.level; });
+    (await fetchIn("taught", "class_id,obj_id", "class_id", [...ids], "obj_id")).forEach(x => (TG[x.class_id] = TG[x.class_id] || new Set()).add(x.obj_id));
+    CMS = (await fetchIn("report_comments", "student_id,strand_id,term,status", "student_id", [...sIds], "strand_id")).filter(x => sIds.has(x.student_id));
+    LINKS = await fetchIn("class_teachers", "class_id,teacher_id,subject_id", "class_id", [...ids], "id");
     STAFF = (await sb.from("profiles").select("id,full_name,email").eq("school_id", sid)).data || [];
   }
 

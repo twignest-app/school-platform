@@ -87,12 +87,20 @@ let ui = { term: "all", pick: null, filter: "" };
 
 function fail(text){ app.innerHTML = `<div class="card"><div class="msg">${esc(text)}</div><p style="margin-top:14px"><a class="btn ghost" href="./">← Back to ${esc(PLATFORM)}</a></p></div>`; }
 
-async function fetchAll(table, cols){
+// read a table in pages of 1000; filter() narrows it to this school so the database never scans other schools' rows
+async function fetchAll(table, cols, filter, order){
   const out = [];
   for (let from = 0; ; from += 1000) {
-    const { data, error } = await sb.from(table).select(cols).range(from, from + 999);
+    let q = sb.from(table).select(cols); if (filter) q = filter(q); if (order) q = q.order(order);
+    const { data, error } = await q.range(from, from + 999);
     if (error) throw error; out.push(...data); if (data.length < 1000) break;
   }
+  return out;
+}
+// the same, for a long list of ids, sent in small groups
+async function fetchIn(table, cols, key, ids, order){
+  const out = [];
+  for (let k = 0; k < ids.length; k += 100) out.push(...await fetchAll(table, cols, q => q.in(key, ids.slice(k, k + 100)), order));
   return out;
 }
 
@@ -122,12 +130,12 @@ async function load(){
   const c = await sb.from("classes").select("*").eq("school_id", school.id).eq("year", s.data[0].year);
   if (c.error) throw c.error; classes = c.data;
   const cIds = new Set(classes.map(x => x.id));
-  studs = (await fetchAll("students", "id,class_id,archived")).filter(x => !x.archived && cIds.has(x.class_id));
+  studs = (await fetchAll("students", "id,class_id,archived", q => q.eq("school_id", school.id), "id")).filter(x => !x.archived && cIds.has(x.class_id));
   const sIds = new Set(studs.map(x => x.id));
   TG = {}; ST = {};
-  (await fetchAll("taught", "class_id,obj_id")).forEach(x => { if (cIds.has(x.class_id)) (TG[x.class_id] = TG[x.class_id] || new Set()).add(x.obj_id); });
-  UNITS = {}; try { (await fetchAll("unit_plans", "id,title,grade_id,objectives")).forEach(u => (u.objectives || []).forEach(o => (UNITS[o] = UNITS[o] || []).push(u))); } catch (_) {}   // the unit planner
-  (await fetchAll("objective_status", "student_id,obj_id,status")).forEach(x => { if (sIds.has(x.student_id)) (ST[x.obj_id] = ST[x.obj_id] || []).push([x.student_id, x.status]); });
+  (await fetchIn("taught", "class_id,obj_id", "class_id", [...cIds], "obj_id")).forEach(x => { if (cIds.has(x.class_id)) (TG[x.class_id] = TG[x.class_id] || new Set()).add(x.obj_id); });
+  UNITS = {}; try { (await fetchAll("unit_plans", "id,title,grade_id,objectives", q => q.eq("school_id", String(school.id)), "id")).forEach(u => (u.objectives || []).forEach(o => (UNITS[o] = UNITS[o] || []).push(u))); } catch (_) {}   // the unit planner
+  (await fetchIn("objective_status", "student_id,obj_id,status", "student_id", [...sIds], "obj_id")).forEach(x => { if (sIds.has(x.student_id)) (ST[x.obj_id] = ST[x.obj_id] || []).push([x.student_id, x.status]); });
 }
 
 const OS = () => (C.objScale && C.objScale.length ? C.objScale : DEF_OS);

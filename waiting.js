@@ -91,9 +91,9 @@
         const tg = await cnt(sb.from("taught").select("obj_id", { count: "exact", head: true }));
         if (tg != null) add("Planning", "Objectives taught", tg, "Class and objective pairs ticked as taught", "planning.html"); })(),
       // assessment and report comments
-      (async () => { const r = await sb.from("report_comments").select("status"); if (r.error) return; const c = r.data || [];
-        const ap = c.filter(x => x.status === "approved").length, rd = c.filter(x => x.status === "ready").length;
-        add("Assessment", "Report comments", c.length, `${ap} approved · ${rd} waiting to be checked`, "reports.html#progress", rd ? "amber" : ""); })(),
+      (async () => { const n = st => { let q = sb.from("report_comments").select("student_id", { count: "exact", head: true }); if (st) q = q.eq("status", st); return cnt(q); };
+        const [all, ap, rd] = await Promise.all([n(), n("approved"), n("ready")]); if (all == null) return;
+        add("Assessment", "Report comments", all, `${ap} approved · ${rd} waiting to be checked`, "reports.html#progress", rd ? "amber" : ""); })(),
       (async () => { const r = await sb.from("report_cards").select("stage"); if (r.error) return; const c = r.data || [];
         const sent = c.filter(x => x.stage === "sent").length, inCheck = c.filter(x => x.stage !== "sent" && x.stage !== "draft").length;
         const ack = await cnt(sb.from("report_card_acks").select("student_id", { count: "exact", head: true }));
