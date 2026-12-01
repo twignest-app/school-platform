@@ -197,8 +197,8 @@ async function load(){
   CLASSES = (cls.data || []).sort((a, b) => natural(a.name, b.name));
   const ids = CLASSES.map(c => c.id);
   const [st, cd, se] = await Promise.all([
-    ids.length ? sb.from("students").select("id,full_name,class_id").in("class_id", ids).eq("archived", false).order("full_name") : { data: [] },
-    sb.from("nestling_codes").select("student_id,code"),
+    ids.length ? sb.from("students").select("id,full_name,class_id").in("class_id", ids).eq("archived", false).order("full_name").limit(5000) : { data: [] },
+    sb.from("nestling_codes").select("student_id,code").eq("school_id", String(S.id)).limit(5000),
     sb.from("nestling_class_settings").select("class_id,approve_posts,student_messages"),
     sb.from("nestling_posts").select("class_id").eq("status", "pending")]).then(r => { const w = r.pop(); WAIT = {}; (w.data || []).forEach(x => { WAIT[String(x.class_id)] = (WAIT[String(x.class_id)] || 0) + 1; }); return r; });
   if (st.error) { box.innerHTML = `<div class="card"><p class="note" style="color:var(--red);margin:0">Students couldn’t be loaded: ${esc(st.error.message)}</p></div>`; return; }
