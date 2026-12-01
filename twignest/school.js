@@ -19,8 +19,12 @@
     } return out;
   }
   // the same for a long list of ids, sent in small groups
+  // small groups of 25 ids, six at a time, so a big school loads in a few seconds
   async function fetchIn(table, cols, key, ids, order) {
-    const out = []; for (let k = 0; k < ids.length; k += 100) out.push(...await fetchAll(table, cols, q => q.in(key, ids.slice(k, k + 100)), order)); return out;
+    const groups = []; for (let k = 0; k < ids.length; k += 25) groups.push(ids.slice(k, k + 25));
+    const out = []; let next = 0;
+    const worker = async () => { while (next < groups.length) { const g = groups[next++]; out.push(...await fetchAll(table, cols, q => q.in(key, g), order)); } };
+    await Promise.all(Array.from({ length: Math.min(6, groups.length) }, worker)); return out;
   }
   async function load() {
     const sb = ctx.sb, sid = ctx.school.id;
@@ -34,12 +38,20 @@
     studs.forEach(x => { const add = [x.gender === "boy" ? "Boys" : x.gender === "girl" ? "Girls" : null, x.emirati === true ? "Emirati" : x.emirati === false ? "Non-Emirati" : null].filter(Boolean); x.groups = [...(x.groups || []).filter(g => !["Boys", "Girls", "Emirati", "Non-Emirati"].includes(g)), ...add]; });
     const sIds = new Set(studs.map(x => x.id));
     R = {}; ST = {}; LV = {}; TG = {};
-    (await fetchIn("results", "student_id,col_id,term,value", "student_id", [...sIds], "col_id")).forEach(x => { if (!sIds.has(x.student_id)) return; const a = R[x.student_id] = R[x.student_id] || {}; (a[x.col_id] = a[x.col_id] || {})[x.term] = x.value; });
-    (await fetchIn("objective_status", "student_id,obj_id,status", "student_id", [...sIds], "obj_id")).forEach(x => { if (sIds.has(x.student_id)) (ST[x.student_id] = ST[x.student_id] || {})[x.obj_id] = x.status; });
-    (await fetchIn("student_levels", "student_id,strand_id,term,level", "student_id", [...sIds], "strand_id")).forEach(x => { if (!sIds.has(x.student_id)) return; const a = LV[x.student_id] = LV[x.student_id] || {}; (a[x.strand_id] = a[x.strand_id] || {})[x.term] = x.level; });
-    (await fetchIn("taught", "class_id,obj_id", "class_id", [...ids], "obj_id")).forEach(x => (TG[x.class_id] = TG[x.class_id] || new Set()).add(x.obj_id));
-    CMS = (await fetchIn("report_comments", "student_id,strand_id,term,status", "student_id", [...sIds], "strand_id")).filter(x => sIds.has(x.student_id));
-    LINKS = await fetchIn("class_teachers", "class_id,teacher_id,subject_id", "class_id", [...ids], "id");
+    const sArr = [...sIds], cArr = [...ids];
+    const [rs, os, ls, tg, cm, lk] = await Promise.all([
+      fetchIn("results", "student_id,col_id,term,value", "student_id", sArr, "col_id"),
+      fetchIn("objective_status", "student_id,obj_id,status", "student_id", sArr, "obj_id"),
+      fetchIn("student_levels", "student_id,strand_id,term,level", "student_id", sArr, "strand_id"),
+      fetchIn("taught", "class_id,obj_id", "class_id", cArr, "obj_id"),
+      fetchIn("report_comments", "student_id,strand_id,term,status", "student_id", sArr, "strand_id"),
+      fetchIn("class_teachers", "class_id,teacher_id,subject_id", "class_id", cArr, "id")]);
+    rs.forEach(x => { if (!sIds.has(x.student_id)) return; const a = R[x.student_id] = R[x.student_id] || {}; (a[x.col_id] = a[x.col_id] || {})[x.term] = x.value; });
+    os.forEach(x => { if (sIds.has(x.student_id)) (ST[x.student_id] = ST[x.student_id] || {})[x.obj_id] = x.status; });
+    ls.forEach(x => { if (!sIds.has(x.student_id)) return; const a = LV[x.student_id] = LV[x.student_id] || {}; (a[x.strand_id] = a[x.strand_id] || {})[x.term] = x.level; });
+    tg.forEach(x => (TG[x.class_id] = TG[x.class_id] || new Set()).add(x.obj_id));
+    CMS = cm.filter(x => sIds.has(x.student_id));
+    LINKS = lk;
     STAFF = (await sb.from("profiles").select("id,full_name,email").eq("school_id", sid)).data || [];
   }
 

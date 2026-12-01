@@ -99,9 +99,10 @@ async function fetchAll(table, cols, filter, order){
 }
 // the same, for a long list of ids, sent in small groups
 async function fetchIn(table, cols, key, ids, order){
-  const out = [];
-  for (let k = 0; k < ids.length; k += 100) out.push(...await fetchAll(table, cols, q => q.in(key, ids.slice(k, k + 100)), order));
-  return out;
+  const groups = []; for (let k = 0; k < ids.length; k += 25) groups.push(ids.slice(k, k + 25));
+  const out = []; let next = 0;
+  const worker = async () => { while (next < groups.length) { const g = groups[next++]; out.push(...await fetchAll(table, cols, q => q.in(key, g), order)); } };
+  await Promise.all(Array.from({ length: Math.min(6, groups.length) }, worker)); return out;
 }
 
 async function start(){
