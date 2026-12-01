@@ -41,9 +41,9 @@ async function start(){
   draw();
 }
 async function load(){
-  const r = await sb.from("fee_invoices").select("*").eq("school_id", String(school.id)).order("seq", { ascending: false }); if (r.error) return fail("Please run fees.sql in Supabase first.");
-  inv = r.data || []; pays = [];
-  for (let i = 0; i < inv.length; i += 200) pays.push(...((await sb.from("fee_payments").select("*").in("invoice_id", inv.slice(i, i + 200).map(x => x.id))).data || []));
+  try { inv = await fetchAll(() => sb.from("fee_invoices").select("*").eq("school_id", String(school.id)).order("seq", { ascending: false }).order("id")); } catch (_) { return fail("Please run fees.sql in Supabase first."); }
+  pays = []; const groups = []; for (let i = 0; i < inv.length; i += 100) groups.push(inv.slice(i, i + 100).map(x => x.id));
+  (await Promise.all(groups.map(g => fetchAll(() => sb.from("fee_payments").select("*").in("invoice_id", g).order("id"))))).forEach(p => pays.push(...p));
 }
 function draw(){
   if (!canEdit && ["new", "settings"].includes(ui.tab)) ui.tab = "overview";

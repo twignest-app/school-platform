@@ -105,7 +105,8 @@
         const c = await sb.from("staff_cover").select("cover_id").eq("day", t); const open = (c.data || []).filter(x => !x.cover_id).length;
         add("Teaching", "Staff away today", (aw.data || []).length, open ? `${open} lesson${open === 1 ? "" : "s"} still need cover` : "All cover arranged", "leave.html#cover", open ? "red" : ""); })(),
       // attendance and behaviour
-      (async () => { const r = await sb.from("attendance_marks").select("status").eq("school_id", sid).gte("day", d0); if (r.error) return; const m = r.data || [], n = m.length, a = m.filter(x => x.status === "present" || x.status === "late").length;
+      (async () => { const q = () => sb.from("attendance_marks").select("id", { count: "exact", head: true }).eq("school_id", sid).gte("day", d0);
+        const [n, a] = await Promise.all([cnt(q()), cnt(q().in("status", ["present", "late"]))]); if (n == null || a == null) return;
         add("Care", "Attendance, last 7 days", n ? Math.round(a / n * 100) + "%" : "–", n ? `${n - a} absence${n - a === 1 ? "" : "s"} recorded` : "No registers yet", "attendance.html", n && a / n < .95 ? "amber" : ""); })(),
       (async () => { if (!on.includes("behaviour")) return; const [m, i] = await Promise.all([cnt(sb.from("behaviour_events").select("id", { count: "exact", head: true }).eq("school_id", sid).eq("kind", "merit").gte("happened_on", d0)),
         cnt(sb.from("behaviour_events").select("id", { count: "exact", head: true }).eq("school_id", sid).eq("kind", "incident").eq("status", "open"))]);

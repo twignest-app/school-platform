@@ -162,7 +162,7 @@ const toast = m => { const t = document.getElementById("toast"); t.textContent =
     : '<div class="card"><p class="note" style="margin:0">School leaders invite families and choose what parents see. You can reply to parents in <a href="messages.html">Messages</a>.</p></div>'}`;
   if (!lead) return;
   parentPortal(s); schoolInfoEditor(s, document.getElementById("siBody")); unitEditor(s, document.getElementById("unBody")); objEditor(s, document.getElementById("obBody"));
-  const { data: studs } = await sb.from("students").select("id,full_name,classes(name)").eq("school_id", s.id).eq("archived", false).order("full_name");
+  const studs = []; for (let f = 0; ; f += 1000) { const { data } = await sb.from("students").select("id,full_name,classes(name)").eq("school_id", s.id).eq("archived", false).order("full_name").order("id").range(f, f + 999); studs.push(...(data || [])); if (!data || data.length < 1000) break; }
   document.getElementById("pvList").innerHTML = (studs || []).map(x => `<option value="${esc(x.full_name + (x.classes ? " · " + x.classes.name : ""))}">`).join("");
   document.getElementById("pvGo").onclick = () => { const v = document.getElementById("pvQ").value, k = (studs || []).find(x => (x.full_name + (x.classes ? " · " + x.classes.name : "")) === v) || (studs || []).find(x => x.full_name.toLowerCase().includes(v.toLowerCase().trim()));
     if (!k) return toast("Choose a student from the list."); window.open("parent.html?preview=" + encodeURIComponent(k.id), "_blank"); };

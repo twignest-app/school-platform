@@ -342,9 +342,9 @@ function progressPane(){
 async function attendance(list){
   const out = {}; try {
     const now = new Date(), y0 = (now.getMonth() >= 7 ? now.getFullYear() : now.getFullYear() - 1) + "-08-01";
-    const { data, error } = await sb.from("attendance_marks").select("student_id,status").in("student_id", list.map(s => s.id)).gte("day", y0);
-    if (error) return out;
-    (data || []).forEach(m => { const a = out[m.student_id] = out[m.student_id] || { n: 0, in: 0, late: 0 }; a.n++; if (m.status === "present" || m.status === "late") a.in++; if (m.status === "late") a.late++; });
+    const ids = list.map(s => s.id), data = [];
+    for (let k = 0; k < ids.length; k += 50) data.push(...await fetchAll(() => sb.from("attendance_marks").select("student_id,status").in("student_id", ids.slice(k, k + 50)).gte("day", y0).order("id")));
+    data.forEach(m => { const a = out[m.student_id] = out[m.student_id] || { n: 0, in: 0, late: 0 }; a.n++; if (m.status === "present" || m.status === "late") a.in++; if (m.status === "late") a.late++; });
   } catch (_) {} return out;
 }
 const keep = c => c && (c.text || (c.level != null && c.level !== ""));

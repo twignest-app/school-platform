@@ -89,14 +89,16 @@
     const s = await sb.from("school_setups").select("*").eq("school_id", sid).order("updated_at", { ascending: false }).limit(1);
     setup = s.data && s.data[0];
     if (!setup) return;
-    const [c, t, l, st] = await Promise.all([
+    const page = async build => { const out = []; for (let f = 0; ; f += 1000) { const { data, error } = await build().range(f, f + 999); if (error) throw error; out.push(...(data || [])); if (!data || data.length < 1000) break; } return { data: out }; };
+    const [c, t, st] = await Promise.all([
       sb.from("classes").select("*").eq("school_id", sid).eq("year", setup.year).order("name"),
       sb.from("profiles").select("id,full_name,email,role,active").eq("school_id", sid),
-      sb.from("class_teachers").select("*"),
-      sb.from("students").select("*").eq("school_id", sid).eq("archived", false).order("full_name")
+      page(() => sb.from("students").select("*").eq("school_id", sid).eq("archived", false).order("full_name").order("id"))
     ]);
-    const err = c.error || t.error || l.error || st.error;
+    const err = c.error || t.error;
     if (err) throw err;
+    const cids = (c.data || []).map(x => x.id), l = { data: [] };
+    for (let k = 0; k < cids.length; k += 100) { const r = await sb.from("class_teachers").select("*").in("class_id", cids.slice(k, k + 100)); if (r.error) throw r.error; l.data.push(...(r.data || [])); }
     classes = c.data; teachers = t.data.filter(x => x.active); links = l.data; students = st.data;
   }
 

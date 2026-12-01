@@ -32,6 +32,8 @@ async function start(){
   classes = ((await cq).data || []).sort((a, b) => String(a.name).localeCompare(String(b.name), undefined, { numeric: true }));
   await load(); window.addEventListener("hashchange", route); route();
 }
+// read every row in pages of 1000 (Supabase returns at most 1000 at a time)
+const pageAll = async build => { const out = []; for (let f = 0; ; f += 1000) { const { data, error } = await build().range(f, f + 999); if (error) throw error; out.push(...(data || [])); if (!data || data.length < 1000) break; } return out; };
 async function load(){ const r = await sb.from("admissions").select("*").eq("school_id", String(school.id)).order("created_at", { ascending: false }); if (r.error) return fail("Please run admissions.sql in Supabase first."); apps = r.data || []; }
 function route(){ const h = location.hash.slice(1); if (h.startsWith("a=")) return detail(h.slice(2)); if (h === "settings") return settings(); if (h === "classes") return classesView(); list(); }
 /* Classes and allocation: the one place where classes are named for the year and every child is added, placed or moved.
@@ -129,7 +131,7 @@ async function enrolDialog(a){
     <p class="note" style="margin:0">This adds the student to the class, copies their health notes into the medical record and the parents into family contacts, makes the parent portal invitation and emails it to the family.</p>
     <div class="row" style="justify-content:flex-end"><button class="btn ghost" value="cancel" formnovalidate>Cancel</button><button class="btn" value="ok" id="eb">Enrol</button></div></form>`;
   dlg.showModal(); dlg.onchange = null; dlg.onclick = null;
-  const nums = (await sb.from("students").select("student_number").eq("school_id", school.id)).data || [];
+  let nums = []; try { nums = await pageAll(() => sb.from("students").select("student_number").eq("school_id", school.id).order("id")); } catch (_) {}
   const used = new Set(nums.map(x => String(x.student_number || "").trim().toLowerCase()).filter(Boolean)), n0 = [...used].filter(x => /^\d+$/.test(x)).map(Number);
   let nx = n0.length ? Math.max(...n0) + 1 : Number(String(year || new Date().getFullYear()).slice(0, 4) + "001"); while (used.has(String(nx))) nx++;
   const eid = document.getElementById("eid"); if (eid && !eid.value) eid.value = String(nx);
