@@ -1,0 +1,6 @@
+*.sql
+*.tgz
+*.zip
+*.tsv
+*.sh
+_to_delete/
