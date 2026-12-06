@@ -226,7 +226,7 @@ function draw(){
     <div class="pgrid">${ids.map(id => `<section class="card pcard"><h2>${PLATS[id].ic} ${PLATS[id].name}</h2>
       ${LINKS[id] ? `<p class="note" style="margin:0">Linked to your school · ${PLATS[id].grades}</p><div id="res-${id}">${resultHTML(id)}</div>
         <button class="btn" data-sync="${id}" ${RES[id] && RES[id].busy ? "disabled" : ""}>Sync now</button>`
-      : `<p class="note">Not linked to your school. Email hello@thinknest.education to add ${PLATS[id].name} to your nest.</p>`}</section>`).join("")}</div>`;
+      : `<p class="note">Not linked to your school. Email info@thinknesthub.com to add ${PLATS[id].name} to your nest.</p>`}</section>`).join("")}</div>`;
   app.querySelectorAll("[data-sync]").forEach(b => b.onclick = () => syncOne(b.dataset.sync));
   const all = document.getElementById("syncAll"); if (all) all.onclick = async () => { all.disabled = true; for (const id of linked) await syncOne(id); all.disabled = false; toast("All platforms synced ✓"); };
 }

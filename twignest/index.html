@@ -259,7 +259,7 @@ function landingView(){
       <div><span class="lp-num">2</span><h3>Record as you teach</h3><p>Teachers enter results and objectives on their class sheet, or upload them from Excel.</p></div>
       <div><span class="lp-num">3</span><h3>Act on what you see</h3><p>See who needs support, fill gaps with suggested next steps, and write reports in a fraction of the time.</p></div></div></section>
     <section class="lp-cta"><h2>Ready to bring your data together?</h2><p>Register your school and start setting up in minutes. Your teachers join with your school code.</p><div class="row" style="justify-content:center"><button class="btn" data-auth="signup">Register your school</button><a class="btn ghost" href="demo.html">See a demo first</a></div></section>
-    <footer class="lp-foot"><img src="icon.png" alt=""><span>TwigNest</span></footer></div>`;
+    <footer class="lp-foot"><img src="icon.png" alt=""><span>TwigNest</span><span style="font-weight:600">· <a href="mailto:info@thinknesthub.com" style="color:inherit">info@thinknesthub.com</a></span></footer></div>`;
   app.querySelectorAll("[data-auth]").forEach(b => b.onclick = async () => {
     if (showIntro) { showIntro = false; history.replaceState(null, "", location.pathname);
       const { data: { session } } = await sb.auth.getSession(); if (session) { window.scrollTo(0, 0); return render(); } }
