@@ -204,4 +204,4 @@
 })();
 
 // Nesty, the AI helper (chat bubble) on every page that uses hub.js
-(function () { if (document.querySelector('script[src^="/nesty.js"]')) return; const s = document.createElement('script'); s.src = '/nesty.js?v=1'; s.defer = true; document.head.appendChild(s); })();
+(function () { if (document.querySelector('script[src^="/nesty.js"]')) return; const s = document.createElement('script'); s.src = '/nesty.js?v=2'; s.defer = true; document.head.appendChild(s); })();

@@ -1,5 +1,7 @@
 // ===== Nestopia · Nesty, the AI helper: chat bubble on the home page, School Hub and Parent Portal =====
 (function () {
+  // Nesty is switched off until Gemini billing (Paid tier) is on. Set to true to bring it back.
+  const NESTY_ON = false; if (!NESTY_ON) return;
   if (window.__nestyChat) return; window.__nestyChat = 1;
   const FN = 'https://gvhzbxpgebgjnegdiijp.supabase.co/functions/v1/ask-nesty';
   const page = location.pathname.split('/').pop() || 'index.html';
