@@ -19,10 +19,11 @@ async function twigLoad(sbc, schoolId, onlyIds){
   const studs = onlyIds ? await all("students", "id,class_id,archived", q => q.in("id", onlyIds)) : await all("students", "id,class_id,archived", q => q.eq("school_id", schoolId).eq("archived", false));
   const by = q => onlyIds ? q.in("student_id", onlyIds) : q;
   const sIds = new Set(studs.map(s => String(s.id))), R = {}, ST = {}, LV = {}, TG = {};
-  (await all("results", "student_id,col_id,term,value", by)).forEach(x => { if (!sIds.has(String(x.student_id))) return; const a = R[x.student_id] = R[x.student_id] || {}; (a[x.col_id] = a[x.col_id] || {})[x.term] = x.value; });
-  (await all("objective_status", "student_id,obj_id,status", by)).forEach(x => { if (sIds.has(String(x.student_id))) (ST[x.student_id] = ST[x.student_id] || {})[x.obj_id] = x.status; });
-  (await all("student_levels", "student_id,strand_id,term,level", by)).forEach(x => { if (!sIds.has(String(x.student_id))) return; const a = LV[x.student_id] = LV[x.student_id] || {}; (a[x.strand_id] = a[x.strand_id] || {})[x.term] = x.level; });
-  (await all("taught", "class_id,obj_id")).forEach(x => (TG[x.class_id] = TG[x.class_id] || new Set()).add(x.obj_id));
+  const [_rR, _rST, _rLV, _rTG] = await Promise.all([all("results", "student_id,col_id,term,value", by), all("objective_status", "student_id,obj_id,status", by), all("student_levels", "student_id,strand_id,term,level", by), all("taught", "class_id,obj_id")]);
+  _rR.forEach(x => { if (!sIds.has(String(x.student_id))) return; const a = R[x.student_id] = R[x.student_id] || {}; (a[x.col_id] = a[x.col_id] || {})[x.term] = x.value; });
+  _rST.forEach(x => { if (sIds.has(String(x.student_id))) (ST[x.student_id] = ST[x.student_id] || {})[x.obj_id] = x.status; });
+  _rLV.forEach(x => { if (!sIds.has(String(x.student_id))) return; const a = LV[x.student_id] = LV[x.student_id] || {}; (a[x.strand_id] = a[x.strand_id] || {})[x.term] = x.level; });
+  _rTG.forEach(x => (TG[x.class_id] = TG[x.class_id] || new Set()).add(x.obj_id));
   const esc_ = t => String(t ?? ""), clamp = n => Math.max(0, Math.min(1, n));
   const DEF_OS = [{ code: "s", label: "Secure", short: "✓", kind: "secure" }, { code: "n", label: "Not yet secure", short: "!", kind: "notyet" }, { code: "e", label: "Exceeding", short: "+", kind: "exceed" }];
   const gradeLevels = () => { const sc = (C && C.scale) || [], gm = (C && C.gradeMin) || [], gp = (C && C.gradePos) || [];
