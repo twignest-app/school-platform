@@ -919,7 +919,7 @@ function waitView(title, text){
 
 function homeView(p, school){
   const on = school.modules || [];
-  const first = (p.full_name || "").split(" ")[0];
+  const first = (p.full_name || "").split(" ").filter(w => w && !/^(mr|mrs|ms|miss|mx|dr|prof)\.?$/i.test(w))[0] || (p.full_name || "").split(" ")[0];
   const lead = ["school_lead", "coordinator", "admin"].includes(p.role);
   const card = (label, id, sub, cls) => `<div class="ovcard"><span>${label}</span><b id="${id}">–</b><em class="${cls || ""}" id="${id}s">${sub}</em></div>`;
   app.innerHTML = `<div class="ovhead"><div><p class="kicker">Your connected school</p><h1 class="ovtitle">Welcome back, ${esc(first)}!</h1><p class="note" style="margin:0">${esc(school.name)}</p></div></div>
