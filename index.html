@@ -1230,7 +1230,8 @@ async function render(){
   if (!(await mfaGate())) return;
   shell();
   const { data: p, error } = await sb.from("profiles").select("*").eq("id", session.user.id).single();
-  if (error || !p) { app.innerHTML = `<div class="narrow panel"><div class="msg err">Your account couldn’t be loaded. Sign out and sign in again.</div>
+  if (error || !p) { try { const { data: kids } = await sb.rpc("parent_my_children"); if ((kids && kids.length) || (session.user.user_metadata || {}).account === "parent") { location.href = "parent.html"; return; } } catch (_) {}
+    app.innerHTML = `<div class="narrow panel"><div class="msg err">Your account couldn’t be loaded. Sign out and sign in again.</div>
     <button class="btn light full" id="out2">Sign out</button></div>`; document.getElementById("out2").onclick = async () => { await sb.auth.signOut(); render(); }; return; }
   topBar(p);
   if (p.platform_admin && (!p.school_id || adminTab === "schools")) return adminView();
