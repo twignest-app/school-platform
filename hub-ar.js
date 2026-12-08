@@ -27,7 +27,7 @@ window.NEST_AR = {
 "Your connected school": "مدرستك المتصلة",
 "Attendance today": "الحضور اليوم",
 "Active students": "الطلاب النشطون",
-"Across your school": "في مدرستك",
+"Across your school": "في مدرستك", "In your classes": "في صفوفك",
 "Observations this year": "الملاحظات الصفية هذا العام",
 "My observations": "ملاحظاتي الصفية",
 "In GrowNest": "في GrowNest",

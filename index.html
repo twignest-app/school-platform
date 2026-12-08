@@ -926,7 +926,7 @@ function homeView(p, school){
     <section class="ovpanel" id="gsBox" hidden style="margin-bottom:18px"></section>
     <div class="ovcards">
       ${card("Attendance today", "ovAtt", "Loading…", "muted")}
-      ${card("Active students", "ovStu", "Across your school")}
+      ${card("Active students", "ovStu", ["school_lead", "checker", "admin"].includes(p.role) ? "Across your school" : "In your classes")}
       ${card(lead ? "Observations this year" : "My observations", "ovObs", on.includes("grownest") ? "In GrowNest" : "GrowNest is off", "lav")}
       ${card("Waiting for you", "ovTask", "Across Nestopia", "amber")}
     </div>
