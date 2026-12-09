@@ -197,7 +197,7 @@ async function fetchAll(q){ const out = []; for (let f = 0; ; f += 1000) { const
   if (bs.data && bs.data.config) cfg = Object.assign({}, DEFAULTS, bs.data.config);
   await load(); try { await stepsLoad(); } catch (_) {} draw();
 })();
-async function load(){ try { const { data } = await sb.from("bh_avatars").select("student_id,avatar").eq("school_id", String(school.id)); avatars = {}; (data || []).forEach(a => avatars[a.student_id] = a.avatar); } catch (_) {} const since = ymd(new Date(Date.now() - 365 * 864e5)); evs = await fetchAll(() => sb.from("behaviour_events").select("*").eq("school_id", school.id).gte("happened_on", since).order("created_at", { ascending: false })); }
+async function load(){ try { const data = await fetchAll(() => sb.from("bh_avatars").select("student_id,avatar").eq("school_id", String(school.id)).order("student_id")); avatars = {}; (data || []).forEach(a => avatars[a.student_id] = a.avatar); } catch (_) {} const since = ymd(new Date(Date.now() - 365 * 864e5)); evs = await fetchAll(() => sb.from("behaviour_events").select("*").eq("school_id", school.id).gte("happened_on", since).order("created_at", { ascending: false })); }
 
 function draw(){
   const tabs = [["log", "Log"], ["steps", "Steps"], ["cards", "Daily cards"], ["recent", lead ? "Recent" : "My classes"], ...(lead ? [["overview", "Overview"], ["settings", "Settings"]] : [])];

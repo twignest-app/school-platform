@@ -1,4 +1,5 @@
 /* Nestopia · Parent portal for staff: invites and what parents see (used by parents.html). Needs: sb, esc, toast */
+async function pgAll(q){ const out = []; for (let f = 0; ; f += 1000) { const { data, error } = await q().range(f, f + 999); if (error) return { data: out.length ? out : null, error }; out.push(...(data || [])); if (!data || data.length < 1000) break; } return { data: out, error: null }; }
 async function parentPortal(s){
   const box = document.getElementById("ppBody");
   const D = { reports: ["Report cards (approved comments only)", true], learning: ["What the class is learning (objectives covered)", true], attendance: ["Attendance", true], merits: ["Merits", true], incidents: ["Behaviour incidents", false], calendar: ["School calendar", true], conferences: ["Booking parent conferences", true] };
@@ -7,8 +8,8 @@ async function parentPortal(s){
   const cfg = Object.assign(Object.fromEntries(Object.entries(D).map(([k, v]) => [k, v[1]])), (st.data && st.data.config) || {});
   // codes are made automatically for any student who doesn't have one yet
   try { await sb.rpc("parent_make_codes"); } catch (_) {}
-  const codes = (await sb.from("parent_codes").select("student_id,code").eq("school_id", s.id)).data || [];
-  const links = (await sb.from("parent_links").select("student_id,parent_name,relationship,created_at").eq("school_id", s.id)).data || [];
+  const codes = (await pgAll(() => sb.from("parent_codes").select("student_id,code").eq("school_id", s.id).order("student_id"))).data || [];
+  const links = (await pgAll(() => sb.from("parent_links").select("student_id,parent_name,relationship,created_at").eq("school_id", s.id).order("student_id").order("created_at"))).data || [];
   let usage = []; try { const u = await sb.rpc("parent_usage"); usage = u.data || []; } catch (_) {}
   const lastSeen = sid => { const l = usage.filter(x => String(x.student_id) === String(sid) && x.last_seen).map(x => x.last_seen).sort().reverse(); return l[0] || null; };
   const ago = d => { if (!d) return null; const n = Math.floor((Date.now() - new Date(d)) / 864e5); return n <= 0 ? "today" : n === 1 ? "yesterday" : n + " days ago"; };
@@ -115,7 +116,7 @@ async function objEditor(s, box){
   const set = await sb.from("school_setups").select("config").eq("school_id", s.id).order("updated_at", { ascending: false }).limit(1);
   const C = set.data && set.data[0] ? set.data[0].config : null;
   if (!C || !C.subjects) { box.innerHTML = '<p class="note">Set up subjects and curriculum objectives in TwigNest first.</p>'; return; }
-  const r = await sb.from("obj_parent_text").select("*").eq("school_id", String(s.id));
+  const r = await pgAll(() => sb.from("obj_parent_text").select("*").eq("school_id", String(s.id)).order("obj_id"));
   if (r.error) { box.innerHTML = '<p class="note">This needs its database step first (Parent learning update).</p>'; return; }
   const saved = Object.fromEntries((r.data || []).map(x => [x.obj_id, x]));
   window.OBJ_UI = window.OBJ_UI || { g: (C.grades || [])[0] && C.grades[0].id, s: 0 };

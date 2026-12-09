@@ -3,6 +3,7 @@
    sltPanel: one view of planning, assessment, report cards, teaching and care for school leaders. */
 (function () {
   const esc = t => String(t ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  async function pgAll(q){ const out = []; for (let f = 0; ; f += 1000) { const { data, error } = await q().range(f, f + 999); if (error) return { data: out.length ? out : null, error }; out.push(...(data || [])); if (!data || data.length < 1000) break; } return { data: out, error: null }; }
   const isLead = p => ["school_lead", "coordinator", "admin"].includes(p.role);
   async function setupOf(sb, school) {
     const r = await sb.from("school_setups").select("config").eq("school_id", school.id).order("updated_at", { ascending: false }).limit(1);
@@ -23,7 +24,7 @@
     // report cards: checks waiting for me, ready to send, or sent back to me
     jobs.push((async () => {
       const steps = ((C.card || {}).steps || []).filter(x => x && x.name), mine = steps.map((x, k) => (x.people || []).includes(String(p.id)) ? k + 1 : 0).filter(Boolean);
-      const r = await sb.from("report_cards").select("student_id,term,stage,history").neq("stage", "sent"); if (r.error) return;
+      const r = await pgAll(() => sb.from("report_cards").select("student_id,term,stage,history").neq("stage", "sent").order("student_id").order("term")); if (r.error) return;
       const rows = r.data || []; let check = 0, send = 0, back = 0;
       rows.forEach(x => { const d = x.stage === "ready" ? 0 : String(x.stage).startsWith("checked:") ? +x.stage.split(":")[1] : -1;
         if (d >= 0 && d < steps.length && mine.includes(d + 1)) check++;
@@ -94,7 +95,7 @@
       (async () => { const n = st => { let q = sb.from("report_comments").select("student_id", { count: "exact", head: true }); if (st) q = q.eq("status", st); return cnt(q); };
         const [all, ap, rd] = await Promise.all([n(), n("approved"), n("ready")]); if (all == null) return;
         add("Assessment", "Report comments", all, `${ap} approved · ${rd} waiting to be checked`, "reports.html#progress", rd ? "amber" : ""); })(),
-      (async () => { const r = await sb.from("report_cards").select("stage"); if (r.error) return; const c = r.data || [];
+      (async () => { const r = await pgAll(() => sb.from("report_cards").select("stage,student_id,term").order("student_id").order("term")); if (r.error) return; const c = r.data || [];
         const sent = c.filter(x => x.stage === "sent").length, inCheck = c.filter(x => x.stage !== "sent" && x.stage !== "draft").length;
         const ack = await cnt(sb.from("report_card_acks").select("student_id", { count: "exact", head: true }));
         add("Assessment", "Report cards sent", sent, `${inCheck} being checked${ack != null ? ` · ${ack} confirmed by parents` : ""}`, "reports.html"); })(),

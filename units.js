@@ -227,7 +227,7 @@ async function scoreDialog(u){
       const strandsOf = sid => (((C.subjects || []).find(x => x.id === sid) || {}).strands || []).map(x => x.id);
       const allStr = Object.keys(bySub).flatMap(strandsOf);
       if (!allStr.length) return alert("The linked subjects have no strands in TwigNest yet.");
-      const have = new Set(((await sb.from("student_levels").select("student_id,strand_id,level").in("student_id", st.map(x => String(x.id))).in("strand_id", allStr).eq("term", term)).data || []).map(x => x.student_id + "|" + x.strand_id));
+      const have = new Set((await fetchAll(() => sb.from("student_levels").select("student_id,strand_id,level").in("student_id", st.map(x => String(x.id))).in("strand_id", allStr).eq("term", term).order("student_id").order("strand_id"))).map(x => x.student_id + "|" + x.strand_id));
       const rows = [];
       st.forEach(x => Object.entries(bySub).forEach(([sub, keys]) => { const lv = fresh.filter(y => String(y.student_id) === String(x.id) && keys.includes(y.crit) && y.level != null).map(y => y.level);
         if (!lv.length) return; const avg = Math.round(lv.reduce((a, b) => a + b, 0) / lv.length);

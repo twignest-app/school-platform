@@ -143,7 +143,7 @@ async function uploadDoc(student, day, file){
 const attended = s => s === "present" || s === "late";
 const pctCls = p => p == null ? "" : p >= 95 ? "good" : p >= 90 ? "warn" : "bad";
 let notes = [];
-async function loadNotes(){ try { const since = ymd(new Date(Date.now() - 60 * 864e5)); const r = await sb.from("att_parent_notes").select("*").eq("school_id", String(school.id)).gte("day_to", since).order("created_at", { ascending: false }); notes = r.error ? [] : r.data || []; } catch (_) { notes = []; } }
+async function loadNotes(){ try { const since = ymd(new Date(Date.now() - 60 * 864e5)); notes = await fetchAll(() => sb.from("att_parent_notes").select("*").eq("school_id", String(school.id)).gte("day_to", since).order("created_at", { ascending: false }).order("id")); } catch (_) { notes = []; } }
 const noteFor = (sid, day, st) => notes.find(n => n.student_id === String(sid) && n.day_from <= day && n.day_to >= day && (!st || n.status === st));
 let me, school, lead = false, grades = [], classes = [], myClassIds = [], studs = [], marks = [], ui = { tab: location.hash === "#today" ? "today" : "register", cls: null, day: ymd(new Date()), range: 30 };
 const cls = id => classes.find(c => String(c.id) === String(id)) || {};
@@ -183,8 +183,8 @@ const hm = d => d.toTimeString().slice(0, 5), minsAfter = (t, start) => { if (!t
 async function loadExtras(){
   const sid = String(school.id);
   try { const { data } = await sb.from("attendance_settings").select("*").eq("school_id", sid).maybeSingle(); if (data) AS = Object.assign(AS, data, { start_time: String(data.start_time).slice(0, 5), register_closes: String(data.register_closes).slice(0, 5), email_time: String(data.email_time).slice(0, 5) }); } catch (_) {}
-  try { const { data } = await sb.from("bh_avatars").select("student_id,avatar").eq("school_id", sid); (data || []).forEach(a => AVS[a.student_id] = a.avatar); } catch (_) {}
-  try { const { data } = await sb.from("student_medical").select("student_id,allergies").eq("school_id", sid); (data || []).forEach(m => { if (m.allergies) MEDA[m.student_id] = m.allergies; }); } catch (_) {}
+  try { const data = await fetchAll(() => sb.from("bh_avatars").select("student_id,avatar").eq("school_id", sid).order("student_id")); (data || []).forEach(a => AVS[a.student_id] = a.avatar); } catch (_) {}
+  try { const data = await fetchAll(() => sb.from("student_medical").select("student_id,allergies").eq("school_id", sid).order("student_id")); (data || []).forEach(m => { if (m.allergies) MEDA[m.student_id] = m.allergies; }); } catch (_) {}
 }
 const pctOf = sid => { const m = marks.filter(x => String(x.student_id) === String(sid)); return m.length ? Math.round(m.filter(x => attended(x.status)).length / m.length * 100) : null; };
 const last5 = sid => { const m = marks.filter(x => String(x.student_id) === String(sid)).sort((a, b) => b.day.localeCompare(a.day)).slice(0, 5).reverse(); const C = { present: "#3F8A4B", late: "#C9A227", excused: "#6E9BD8", absent: "#B4473A" };

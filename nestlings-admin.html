@@ -155,6 +155,7 @@ h3.strand{font-size:16px;font-weight:600;margin:18px 0 6px;color:var(--ink)}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="hub.js?v=23"></script>
 <script>
+async function pgAll(q){ const out = []; for (let f = 0; ; f += 1000) { const { data, error } = await q().range(f, f + 999); if (error) return { data: out.length ? out : null, error }; out.push(...(data || [])); if (!data || data.length < 1000) break; } return { data: out, error: null }; }
 const PLATFORM = "Nestopia";
 const SUPABASE_URL = "https://gvhzbxpgebgjnegdiijp.supabase.co";
 const SUPABASE_KEY = "sb_publishable_aEQ4MVt00kNu8PaVtrNnqQ_9guhxPYM";
@@ -197,8 +198,8 @@ async function load(){
   CLASSES = (cls.data || []).sort((a, b) => natural(a.name, b.name));
   const ids = CLASSES.map(c => c.id);
   const [st, cd, se] = await Promise.all([
-    ids.length ? sb.from("students").select("id,full_name,class_id").in("class_id", ids).eq("archived", false).order("full_name").limit(5000) : { data: [] },
-    sb.from("nestling_codes").select("student_id,code").eq("school_id", String(S.id)).limit(5000),
+    ids.length ? pgAll(() => sb.from("students").select("id,full_name,class_id").in("class_id", ids).eq("archived", false).order("full_name").order("id")) : { data: [] },
+    pgAll(() => sb.from("nestling_codes").select("student_id,code").eq("school_id", String(S.id)).order("student_id")),
     sb.from("nestling_class_settings").select("class_id,approve_posts,student_messages"),
     sb.from("nestling_posts").select("class_id").eq("status", "pending")]).then(r => { const w = r.pop(); WAIT = {}; (w.data || []).forEach(x => { WAIT[String(x.class_id)] = (WAIT[String(x.class_id)] || 0) + 1; }); return r; });
   if (st.error) { box.innerHTML = `<div class="card"><p class="note" style="color:var(--red);margin:0">Students couldn’t be loaded: ${esc(st.error.message)}</p></div>`; return; }
