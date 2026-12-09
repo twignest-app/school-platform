@@ -1042,14 +1042,19 @@ async function overviewData(p, school, lead){
     if (typeof twigSchoolSummary !== "function") throw new Error("x");
     // Leaders see the whole school: show the saved summary at once, then refresh it quietly if it is more than 6 hours old
     const whole = ["school_lead", "checker", "admin"].includes(p.role), note = document.getElementById("ovProgNote");
-    const stamp = t => { if (note && t) note.textContent = "From TwigNest · updated " + new Date(t).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }); };
+    const refresh = async () => {
+      const S = await twigSchoolSummary(sb, school.id);
+      draw(S);
+      if (whole && S) { const at = new Date().toISOString(); stamp(at); try { await sb.from("twig_summaries").upsert({ school_id: String(school.id), data: S, updated_at: at }); } catch (_) {} }
+    };
+    const stamp = t => { if (!note || !t) return;
+      note.innerHTML = "From TwigNest · updated " + new Date(t).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) + ' · <a href="#" id="ovRefresh">Refresh</a>';
+      document.getElementById("ovRefresh").onclick = async e => { e.preventDefault(); note.textContent = "From TwigNest · refreshing…"; try { await refresh(); } catch (_) { stamp(t); } }; };
     let cached = null;
     if (whole) { try { const { data } = await sb.from("twig_summaries").select("data,updated_at").eq("school_id", String(school.id)).maybeSingle(); cached = data; } catch (_) {} }
     if (cached && cached.data) { draw(cached.data); stamp(cached.updated_at); }
     if (!(cached && Date.now() - new Date(cached.updated_at).getTime() < 6 * 3600 * 1000)) {
-      const S = await twigSchoolSummary(sb, school.id);
-      draw(S);
-      if (whole && S) { const at = new Date().toISOString(); stamp(at); try { await sb.from("twig_summaries").upsert({ school_id: String(school.id), data: S, updated_at: at }); } catch (_) {} }
+      await refresh();
     }
   } catch (_) { if (!ch.querySelector("svg")) ch.innerHTML = '<p class="note">Progress appears here once TwigNest is set up for your school.</p>'; }
 }
