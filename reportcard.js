@@ -6,7 +6,7 @@
   const DEF = {
     title: "Student Progress Report", titleAr: "تقرير تقدّم الطالب", nameAr: "", logo: "",
     color: "#33405A", accent: "#7BB3E6", bilingual: true,
-    show: { arabicName: true, studentNumber: true, teachers: true, issued: true, nextTerm: true, attendance: true, late: true, stars: true, key: true, signatures: true, parentAck: true },
+    show: { arabicName: true, studentNumber: true, teachers: true, issued: true, nextTerm: true, attendance: true, late: true, stars: true, key: true, signatures: true, parentAck: true, overall: false, targets: false },
     levelStyle: "bar", levelNames: [], subjects: {}, commentMode: "strand", commentModes: {},
     sig: [{ role: "Class teacher", name: "" }, { role: "Principal", name: "" }],
     footer: "Shared with families on the Nestopia Parent Portal",
@@ -99,6 +99,15 @@
     });
     flush();
     if (!any) h += `<p style="color:#56637a;margin:14px 0">No comments to show yet for this term.</p>`;
+
+    // the class teacher's overall comment and next steps (written in the report card editor)
+    const extra = (show, id, en, ar, list) => { if (!show) return; const c = d.cm(id); if (!c || !String(c.text || "").trim()) return;
+      const lines = String(c.text).split(/\n+/).map(x => x.replace(/^\s*[-•*\d.)]+\s*/, "").trim()).filter(Boolean);
+      h += `<div style="border:1px solid ${line};border-left:4px solid ${col};border-radius:12px;padding:12px 14px;margin-top:12px;line-height:1.5;page-break-inside:avoid">
+        <div style="font-family:Poppins,Arial,sans-serif;font-size:14px;font-weight:700;color:${col};margin-bottom:5px">${bil(en, ar)}</div>
+        ${list && lines.length > 1 ? `<ul dir="auto" style="margin:0;padding-left:20px">${lines.map(x => `<li style="margin:2px 0">${esc(x)}</li>`).join("")}</ul>` : `<div dir="auto" style="white-space:pre-line">${esc(c.text)}</div>`}</div>`; };
+    extra(S.show.overall, "card:overall", "Class teacher’s comment", "تعليق معلم الصف");
+    extra(S.show.targets, "card:targets", "Next steps", "الخطوات التالية", true);
 
     // signatures
     if (S.show.signatures || S.show.parentAck) {

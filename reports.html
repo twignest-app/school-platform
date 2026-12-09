@@ -120,7 +120,7 @@ input[type=color]{width:48px;height:36px;border:1px solid var(--line);border-rad
 <script src="hub.js?v=23"></script>
 <script src="access.js?v=4"></script>
 <script src="subjects.js?v=1"></script>
-<script src="reportcard.js?v=2"></script>
+<script src="reportcard.js?v=3"></script>
 <script>
 /* Keep this the same as in index.html */
 const PLATFORM = "Nestopia";
@@ -286,7 +286,10 @@ async function openCard(sid, order){
       return `<div style="display:grid;grid-template-columns:minmax(120px,170px) 130px 1fr;gap:10px;align-items:start;padding:8px 0;border-bottom:1px solid var(--line)">
         <b style="font-size:14px"${ar}>${esc(st.name)}</b>
         <select data-lv="${esc(st.id)}"${lock} aria-label="${esc(st.name)} level"><option value="">No level</option>${scale.map((x, i) => `<option value="${i}" ${String(c.level) === String(i) && c.level != null && c.level !== "" ? "selected" : ""}>${esc(x)}${(cardSet().levelNames || [])[i] ? " · " + esc(cardSet().levelNames[i]) : ""}</option>`).join("")}</select>
-        <textarea data-tx="${esc(st.id)}"${ar}${lock} rows="3" aria-label="${esc(st.name)} comment" maxlength="${(C.reports && C.reports.limit) || 2000}" placeholder="Write the comment…">${esc(c.text || "")}</textarea></div>`; }).join(""); }).join("");
+        <textarea data-tx="${esc(st.id)}"${ar}${lock} rows="3" aria-label="${esc(st.name)} comment" maxlength="${(C.reports && C.reports.limit) || 2000}" placeholder="Write the comment…">${esc(c.text || "")}</textarea></div>`; }).join(""); }).join("")
+    + [["overall", "card:overall", "Class teacher’s overall comment", "A short comment about the child as a whole: effort, attitude, strengths…", 4], ["targets", "card:targets", "Next steps / targets", "One target per line, for example:\nRead aloud at home for 10 minutes every day\nLearn the 6 and 7 times tables", 4]]
+      .filter(([k]) => cardSet().show[k]).map(([, id, name, ph, rows]) => { const c = cmOf(s.id, id, t) || {}, lock = onlySpec ? " disabled" : "";
+        return `<h3 class="strand" style="margin-top:16px;color:var(--plum)">${esc(name)}</h3><textarea data-tx="${id}" dir="auto"${lock} rows="${rows}" aria-label="${esc(name)}" maxlength="${(C.reports && C.reports.limit) || 2000}" placeholder="${esc(ph)}" style="width:100%">${esc(c.text || "")}</textarea>`; }).join("");
   dlg.className = "wide";
   dlg.innerHTML = `<div class="dlg">
     <div class="row" style="justify-content:space-between"><h2>${esc(s.full_name)} · ${esc(C.terms[t])}</h2>
@@ -306,7 +309,7 @@ async function openCard(sid, order){
   paintCard();
   dlg.querySelectorAll("[data-v]").forEach(b => b.onclick = () => { dlg.querySelectorAll("[data-v]").forEach(x => x.setAttribute("aria-selected", x === b)); const card = b.dataset.v === "card"; cv.hidden = !card; ed.hidden = card; if (card) paintCard(); });
   let pending = Promise.resolve();
-  const save = stid => { const tx = ed.querySelector(`[data-tx="${CSS.escape(stid)}"]`).value, lvRaw = ed.querySelector(`[data-lv="${CSS.escape(stid)}"]`).value, lv = lvRaw === "" ? null : +lvRaw;
+  const save = stid => { const tx = ed.querySelector(`[data-tx="${CSS.escape(stid)}"]`).value, lvEl = ed.querySelector(`[data-lv="${CSS.escape(stid)}"]`), lvRaw = lvEl ? lvEl.value : "", lv = lvRaw === "" ? null : +lvRaw;
     const c = cmOf(s.id, stid, t); if (c && (c.text || "") === tx && String(c.level ?? "") === String(lv ?? "")) return;
     msg.textContent = "Saving…";
     pending = pending.then(async () => { const { error } = await sb.rpc("rc_save", { p_student: String(s.id), p_term: +t, p_strand: stid, p_text: tx, p_level: lv });
@@ -407,7 +410,7 @@ async function publish(on){
 function templatePane(){
   const pane = document.getElementById("pane"), S = cardSet(), scale = C.scale || [];
   const SHOW = [["arabicName", "Student’s Arabic name"], ["studentNumber", "Student number"], ["teachers", "Teacher names"], ["issued", "Date issued"], ["nextTerm", "Next term start date"],
-    ["attendance", "Attendance box"], ["late", "Late arrivals box"], ["stars", "Stars box (from Behaviour)"], ["key", "Level key"], ["signatures", "Signature lines"], ["parentAck", "Parent acknowledgement"]];
+    ["attendance", "Attendance box"], ["late", "Late arrivals box"], ["stars", "Stars box (from Behaviour)"], ["key", "Level key"], ["signatures", "Signature lines"], ["parentAck", "Parent acknowledgement"], ["overall", "Class teacher’s overall comment"], ["targets", "Next steps / targets"]];
   const sample = studs.find(x => String(x.class_id) === String(ui.cls)) || studs[0];
   pane.innerHTML = `<div class="setgrid"><form id="tf" autocomplete="off">
     <p class="note" style="margin-top:0">Changes show in the preview straight away. Press <b>Save template</b> to use them for every report card in ${esc(school.name)}. Grading levels, subjects and comments come from TwigNest.</p>
