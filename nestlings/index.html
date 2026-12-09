@@ -534,7 +534,7 @@ async function kidDMs(){
 }
 
 /* ---------- the composer: writing, photos, voice notes, videos ---------- */
-const MAXSEC = 120, VIDMB = 50; let ATT = [], REC = null;
+const MAXSEC = 120, VIDMB = 25; let ATT = [], REC = null;
 function composer(hw){
   const appr = !KID.settings || KID.settings.approve_posts !== false;
   return `<form class="gate comp" id="comp" novalidate>
@@ -582,7 +582,7 @@ async function record(kind){
   catch (e) { return say(kind === "video" ? "Nestlings needs the camera and microphone. Allow them and try again. 🎬" : "Nestlings needs the microphone. Allow it and try again. 🎤"); }
   const types = kind === "video" ? ["video/mp4;codecs=avc1", "video/mp4", "video/webm;codecs=vp8,opus", "video/webm"] : ["audio/mp4", "audio/webm;codecs=opus", "audio/webm"];
   const mime = types.find(t => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || "";
-  let mr; try { mr = new MediaRecorder(stream, Object.assign(mime ? { mimeType: mime } : {}, { audioBitsPerSecond: 64000 }, kind === "video" ? { videoBitsPerSecond: 900000 } : {})); }
+  let mr; try { mr = new MediaRecorder(stream, Object.assign(mime ? { mimeType: mime } : {}, { audioBitsPerSecond: 64000 }, kind === "video" ? { videoBitsPerSecond: 550000 } : {})); }
   catch (_) { mr = new MediaRecorder(stream); }
   const chunks = [], t0 = Date.now(); REC = { mr, kind };
   const box = $("cRec");
