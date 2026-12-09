@@ -98,7 +98,7 @@ async function run(dry){
   const { data, error } = await sb.rpc("rollover_year", args); b.disabled = false;
   if (error) return alert(error.message);
   if (dry) { S.preview = data; draw(); document.getElementById("pv").scrollIntoView({ behavior: "smooth", block: "center" }); return; }
-  app.innerHTML = `<div class="card" style="text-align:center;padding:40px"><p style="font-size:60px;margin:0">🎉</p><h1 class="ptitle">Welcome to ${esc(data.to)}!</h1>
+  app.innerHTML = `<div class="card" style="text-align:center;padding:40px"><h1 class="ptitle">Welcome to ${esc(data.to)}!</h1>
     <p>${data.classes} classes are ready, ${data.moving} students have moved up and ${data.leaving} have left. ${data.archived} records from ${esc(data.from)} are archived.</p>
     <p class="note">Next: check teachers in TwigNest → Classes, the timetable, and enrol new students from Admissions.</p>
     <p><a class="btn" href="twignest/#classes">Check the classes</a> <a class="btn ghost" href="timetable.html">Timetable</a> <a class="btn ghost" href="admissions.html">Admissions</a></p></div>`;

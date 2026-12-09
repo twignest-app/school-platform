@@ -50,7 +50,7 @@ function list(){
   const shown = apps.filter(a => (ui.st === "open" ? OPEN.includes(a.status) : a.status === ui.st) && (!ui.grade || a.grade_id === ui.grade));
   const link = location.origin + "/apply.html?s=" + school.id, A = C.admissions || {};
   app.innerHTML = `<div class="phead"><div><h1 class="ptitle">Admissions</h1><p class="note" style="margin:0">Applications from families, from the first form to enrolment.</p></div>
-      <div class="row">${canEdit ? '<a class="btn" href="#classes">Classes and allocation</a>' : ""}<button class="btn ghost" id="cp">Copy the application link</button>${canEdit ? '<a class="btn ghost" href="#settings">⚙️ Settings</a>' : ""}</div></div>
+      <div class="row">${canEdit ? '<a class="btn" href="#classes">Classes and allocation</a>' : ""}<button class="btn ghost" id="cp">Copy the application link</button>${canEdit ? '<a class="btn ghost" href="#settings">Settings</a>' : ""}</div></div>
     ${!A.open ? `<p class="okmsg" style="background:var(--amber-soft);color:var(--amber)">Applications are closed. ${canEdit ? 'Open them in <a href="#settings">Settings</a> when you’re ready.' : ""}</p>` : ""}
     <div class="metrics">${[["new", "New"], ["assessment", "Assessments"], ["offered", "Offers out"], ["accepted", "Ready to enrol"], ["enrolled", "Enrolled"]].map(([k, l]) => `<div class="metric"><span>${l}</span><b>${cnt(k)}</b></div>`).join("")}</div>
     <div class="row" style="margin-bottom:10px"><div class="stg">${[["open", "In progress"], ["new", "New"], ["reviewing", "Being reviewed"], ["assessment", "Assessment"], ["offered", "Offer sent"], ["accepted", "Ready to enrol"], ["enrolled", "Enrolled"], ["waitlist", "Waiting list"], ["declined", "Declined"], ["withdrawn", "Withdrawn"]]

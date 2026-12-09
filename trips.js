@@ -73,19 +73,19 @@ function listView(){
   if (ui.tab === "pend" && !lead) ui.tab = "up";
   const list = sets[ui.tab] || [];
   app.innerHTML = `<div class="phead"><div><h1 class="ptitle">Trips and forms</h1><p class="note" style="margin:0">Plan a trip, event or activity, send the permission slip to parents and see every reply in one place.</p></div>
-      <div class="row"><button class="btn" id="new">+ New trip or form</button>${lead ? '<button class="btn ghost" id="set">⚙️ Settings</button>' : ""}</div></div>
+      <div class="row"><button class="btn" id="new">+ New trip or form</button>${lead ? '<button class="btn ghost" id="set">Settings</button>' : ""}</div></div>
     <div class="tabs" role="tablist">
       <button class="tab" data-t="up" aria-selected="${ui.tab === "up"}">Coming up (${sets.up.length})</button>
       <button class="tab" data-t="mine" aria-selected="${ui.tab === "mine"}">Made by me (${sets.mine.length})</button>
       ${lead ? `<button class="tab" data-t="pend" aria-selected="${ui.tab === "pend"}">Waiting for approval (${pend.length})</button>` : ""}
       <button class="tab" data-t="past" aria-selected="${ui.tab === "past"}">Past and cancelled</button></div>
     ${list.length ? `<div class="ugrid">${list.map(t => { const c = counts(t), k = KINDS[t.kind] || KINDS.trip;
-      return `<a class="tcard" href="#trip=${t.id}"><div class="row" style="justify-content:space-between"><span class="note">${k[0]} ${k[1]}</span>${pill(t.status)}</div>
-        <h3>${esc(t.title)}</h3><div class="note">${t.trip_date ? "📅 " + esc(fmtD(t.trip_date)) : "No date yet"}${t.place ? " · 📍 " + esc(t.place) : ""}</div>
+      return `<a class="tcard" href="#trip=${t.id}"><div class="row" style="justify-content:space-between"><span class="note">${k[1]}</span>${pill(t.status)}</div>
+        <h3>${esc(t.title)}</h3><div class="note">${t.trip_date ? esc(fmtD(t.trip_date)) : "No date yet"}${t.place ? " · " + esc(t.place) : ""}</div>
         <div class="note">${esc(classList(t))}</div>
         ${t.status === "sent" || t.status === "cancelled" ? `<div class="tbar"><i class="y" style="width:${c.all ? c.y / c.all * 100 : 0}%"></i><i class="n" style="width:${c.all ? c.n / c.all * 100 : 0}%"></i></div>
         <div class="note"><b style="color:var(--sage)">${c.y} yes</b> · <b style="color:var(--red)">${c.n} no</b> · ${c.w} waiting${t.cost ? ` · ${c.paid} paid` : ""}</div>` : ""}</a>`; }).join("")}</div>`
-      : `<div class="card empty"><p style="font-size:40px;margin:0">🚌</p><p class="note">${ui.tab === "pend" ? "Nothing is waiting for your approval." : ui.tab === "past" ? "No past trips yet." : "No trips yet. Click “New trip or form” to plan one."}</p></div>`}`;
+      : `<div class="card empty"><p class="note">${ui.tab === "pend" ? "Nothing is waiting for your approval." : ui.tab === "past" ? "No past trips yet." : "No trips yet. Click “New trip or form” to plan one."}</p></div>`}`;
   app.querySelectorAll("[data-t]").forEach(b => b.onclick = () => { ui.tab = b.dataset.t; listView(); });
   document.getElementById("new").onclick = () => editDialog(null);
   const st = document.getElementById("set"); if (st) st.onclick = settingsDialog;
@@ -100,7 +100,7 @@ function editDialog(t){
       <div class="checks" style="margin-top:6px">${cl.map(c => `<label><input type="checkbox" name="cls" value="${esc(c.id)}" data-g="${esc(c.grade_id)}" ${chosen.has(String(c.id)) ? "checked" : ""}> ${esc(c.name)}${myClassIds.has(String(c.id)) ? "" : ""}</label>`).join("")}</div></div>`;
   dlg.innerHTML = `<form class="dlg" method="dialog" id="tf"><h2>${t ? "Edit" : "New"} trip or form</h2>
     ${t && t.status === "sent" ? '<p class="okmsg" style="background:var(--amber-soft);color:var(--amber)">This has already gone to parents. They will see your changes straight away, and replies already given are kept.</p>' : ""}
-    <div class="two"><label class="f">What is it?<select id="fk">${Object.entries(KINDS).map(([k, v]) => `<option value="${k}" ${x.kind === k ? "selected" : ""}>${v[0]} ${v[1]}</option>`).join("")}</select></label>
+    <div class="two"><label class="f">What is it?<select id="fk">${Object.entries(KINDS).map(([k, v]) => `<option value="${k}" ${x.kind === k ? "selected" : ""}>${v[1]}</option>`).join("")}</select></label>
       <label class="f">Title<input type="text" id="ft" required maxlength="120" value="${esc(x.title)}" placeholder="e.g. Visit to Sharjah Aquarium"></label></div>
     <div class="f3"><label class="f">Date<input type="date" id="fd" value="${esc(x.trip_date || "")}"></label>
       <label class="f">Leaves at<input type="time" id="fl" value="${esc(x.leave_time || "")}"></label>
@@ -152,7 +152,7 @@ async function act(t, action, note){
 }
 const MEDS = {};
 async function medsOf(t){ if (MEDS[t.id]) return MEDS[t.id]; const m = {}; try { const { data } = await sb.rpc("trip_medical", { p_trip: t.id }); (data || []).forEach(x => m[x.student] = x); } catch (_) {} return MEDS[t.id] = m; }
-const medLine = x => x ? [x.allergies && "⚠️ " + x.allergies, x.conditions, x.medication && "💊 " + x.medication, x.dietary && "🍽 " + x.dietary].filter(Boolean).join(" · ") : "";
+const medLine = x => x ? [x.allergies && "⚠️ " + x.allergies, x.conditions, x.medication && "Medication: " + x.medication, x.dietary && "Diet: " + x.dietary].filter(Boolean).join(" · ") : "";
 async function openTrip(id){
   const t = trips.find(x => x.id === id); if (!t) return listView();
   const MED = await medsOf(t);
@@ -171,7 +171,7 @@ async function openTrip(id){
   if (mine(t) && t.status !== "sent") btns.push(`<button class="btn ghost" data-a="del">Delete</button>`);
   const onDay = t.trip_date && t.trip_date <= d0;
   app.innerHTML = `<p><a href="#" class="note">← All trips and forms</a></p>
-    <div class="card"><div class="row" style="justify-content:space-between"><span class="note">${k[0]} ${k[1]} · made by ${esc(staff[t.created_by] || "a colleague")}</span>${pill(t.status)}</div>
+    <div class="card"><div class="row" style="justify-content:space-between"><span class="note">${k[1]} · made by ${esc(staff[t.created_by] || "a colleague")}</span>${pill(t.status)}</div>
       <h1 class="ptitle" style="margin-top:6px">${esc(t.title)}</h1>
       ${t.status === "draft" && last.action === "return" ? `<p class="msg">↩️ Sent back by ${esc(last.name || "a school leader")}${last.note ? ": " + esc(last.note) : "."}</p>` : ""}
       <div class="facts"><div><b>Date</b>${t.trip_date ? esc(fmtD(t.trip_date)) : "Not set yet"}</div><div><b>Time</b>${esc([t.leave_time, t.return_time].filter(Boolean).join(" to ") || "Not set")}</div>

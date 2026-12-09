@@ -48,7 +48,7 @@ async function load(){
 function draw(){
   if (!canEdit && ["new", "settings"].includes(ui.tab)) ui.tab = "overview";
   app.innerHTML = `<div class="phead"><div><h1 class="ptitle">Fees</h1><p class="note" style="margin:0">Invoices, payments and balances. Families see theirs in the Parent Portal.</p></div></div>
-    <div class="tabs" role="tablist">${[["overview", "Overview"], ["invoices", "Invoices"], canEdit && ["new", "+ New invoices"], canEdit && ["settings", "⚙️ Fees and settings"]].filter(Boolean)
+    <div class="tabs" role="tablist">${[["overview", "Overview"], ["invoices", "Invoices"], canEdit && ["new", "+ New invoices"], canEdit && ["settings", "Fees and settings"]].filter(Boolean)
       .map(([k, l]) => `<button class="tab" data-t="${k}" aria-selected="${ui.tab === k}">${l}</button>`).join("")}</div><div id="pane"></div>`;
   app.querySelectorAll("[data-t]").forEach(b => b.onclick = () => { ui.tab = b.dataset.t; history.replaceState(null, "", "#" + ui.tab); draw(); });
   ({ overview, invoices, new: newInv, settings })[ui.tab]();
@@ -133,7 +133,7 @@ function newInv(){
   const render = () => {
     const T = targets(), tot = T.reduce((a, s) => a + Math.max(0, linesFor(s).reduce((b, x) => b + x.amount, 0) - Number(S.disc[s.id] || 0)), 0);
     pane.innerHTML = `<div class="card"><h2>1. What for?</h2><label class="f" style="max-width:520px">Title families will see<input type="text" id="tt" value="${esc(S.title || "")}" placeholder="e.g. Term 2 tuition 2026–2027"></label>
-        ${items.length ? `<p style="margin:12px 0 4px;font-weight:700">From your fees list (amounts by grade)</p><div class="checks">${items.map(it => `<label><input type="checkbox" data-it="${esc(it.id)}" ${S.pick.has(it.id) ? "checked" : ""}> ${esc(it.label)}</label>`).join("")}</div>` : `<p class="note">Tip: add your fees per grade in ⚙️ Fees and settings, so amounts fill in by themselves.</p>`}
+        ${items.length ? `<p style="margin:12px 0 4px;font-weight:700">From your fees list (amounts by grade)</p><div class="checks">${items.map(it => `<label><input type="checkbox" data-it="${esc(it.id)}" ${S.pick.has(it.id) ? "checked" : ""}> ${esc(it.label)}</label>`).join("")}</div>` : `<p class="note">Tip: add your fees per grade in Fees and settings, so amounts fill in by themselves.</p>`}
         <p style="margin:12px 0 4px;font-weight:700">Other lines (same for everyone)</p>${S.lines.map((l, k) => `<div class="row" style="margin-bottom:6px"><input type="text" data-ll="${k}" value="${esc(l.label)}" placeholder="e.g. Uniform" style="max-width:300px"><input type="number" data-la="${k}" value="${esc(l.amount)}" min="0" step="0.01" placeholder="Amount" style="max-width:140px"><button class="mini" data-lr="${k}">✕</button></div>`).join("")}
         <button class="btn ghost small" id="al">+ Add a line</button>
         <div class="two" style="margin-top:12px;max-width:520px"><label class="f">Due date<input type="date" id="dd" value="${esc(S.due || "")}"></label></div></div>

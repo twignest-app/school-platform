@@ -13,7 +13,7 @@
     return { home: (r.data || []).filter(x => !x.subject_id).map(x => String(x.class_id)), all: (r.data || []).map(x => String(x.class_id)) };
   }
   const note = (place, icon, text, href, label) => { const b = document.createElement("div");
-    b.innerHTML = `<p style="margin:0;font-weight:700">${icon} ${text}</p><p style="margin:8px 0 0"><a class="btn" href="${href}">${label}</a></p>`; place(b); };
+    b.innerHTML = `<p style="margin:0;font-weight:700">${text}</p><p style="margin:8px 0 0"><a class="btn" href="${href}">${label}</a></p>`; place(b); };
 
   async function waitingReminders(sb, p, school, place) {
     const lead = isLead(p), on = school.modules || [];

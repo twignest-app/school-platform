@@ -128,7 +128,7 @@ h3.strand{font-size:16px;font-weight:600;margin:18px 0 6px;color:var(--ink)}
 <div class="toast" id="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="hub.js?v=19"></script>
-<script src="parents-admin.js?v=5"></script>
+<script src="parents-admin.js?v=6"></script>
 <script>
 const PLATFORM = "Nestopia";
 const SUPABASE_URL = "https://gvhzbxpgebgjnegdiijp.supabase.co";
@@ -149,7 +149,7 @@ const toast = m => { const t = document.getElementById("toast"); t.textContent =
   app.innerHTML = `<div class="phead"><div><h1 class="ptitle">Parent portal</h1><p class="note">${esc(s.name)} · Parents sign in at <b>nestopia.school/parent.html</b> to see news, messages, reports, attendance and merits.</p></div>
       <a class="btn ghost" href="parent.html" target="_blank" rel="noopener">Open the parent portal ↗</a></div>
     <div class="set" style="margin-bottom:16px">
-      ${link("messages.html", "Messages and 📢 news", "Reply to parents, and post news for families.")}
+      ${link("messages.html", "Messages and news", "Reply to parents, and post news for families.")}
       ${link("attendance.html#today", "Absence notes", "Notes and forms parents have sent about absences.")}
       ${on.includes("conferences") ? link("conferences.html", "Parent conferences", "Booking times with teachers, and codes for families.") : ""}
     </div>
