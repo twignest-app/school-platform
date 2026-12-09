@@ -106,7 +106,8 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--n-sky)}
 <header><a class="brand" href="parent.html"><svg width="38" height="36" aria-hidden="true"><use href="#pbird"/></svg>Nestopia <small>Parents · أولياء الأمور</small></a><div id="hr"></div></header>
 <main id="app"><p class="muted">Loading…</p></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="/reportcard.js?v=3"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script src="/reportcard.js?v=4"></script>
 <script src="/subjects.js?v=1"></script>
 <script>
 const SUPABASE_URL = "https://gvhzbxpgebgjnegdiijp.supabase.co";
@@ -182,7 +183,7 @@ const NAV = [["home", "🏠", "Home · الرئيسية", "t-lav"], ["learning",
 let avs = {}, sub = {};
 async function show(id, note){
   if (!kids.length) return linkView(note);
-  cur = id || cur || kids[0].id;
+  const QC = new URLSearchParams(location.search).get("child"); cur = id || cur || ((QC && kids.find(k => String(k.id) === QC)) || {}).id || kids[0].id;
   const { data, error } = PREVIEW ? await sb.rpc("staff_parent_preview", { p_student: String(PREVIEW) }) : await sb.rpc("parent_child_view", { p_student: String(cur) });
   if (error) { app.innerHTML = `<div class="card">${msg(error.message)}</div>`; return; }
   view = data;
@@ -644,8 +645,9 @@ async function reports(){
   if (term == null || !vis.includes(term)) term = vis[vis.length - 1];
   const sn = snaps[term];   // a sent report card: exactly what the school checked and sent
   const subs = window.NestSubjects ? NestSubjects.forStudent(R.subjects || [], R.student || {}, (R.student || {}).grade) : (R.subjects || []);
+  let photo = null; if (((R.card || {}).show || {}).photo) { try { const { data } = await sb.storage.from("student-photos").createSignedUrl(sid + ".jpg", 3600); photo = data ? data.signedUrl : null; } catch (_) {} }
   const html = ReportCard.render({ card: R.card, scale: R.scale || [], subjects: subs, termName: (R.terms || [])[term], termIndex: term, year: R.year, school: R.school,
-    student: R.student || {}, teachers: sn ? sn.teachers || R.teachers || [] : R.teachers || [], att: sn && sn.att ? sn.att : R.att, stars: sn && sn.stars != null ? sn.stars : R.stars, ack: (R.acks || {})[term],
+    student: Object.assign({}, R.student || {}, { id: sid, photo }), teachers: sn ? sn.teachers || R.teachers || [] : R.teachers || [], att: sn && sn.att ? sn.att : R.att, stars: sn && sn.stars != null ? sn.stars : R.stars, ack: (R.acks || {})[term],
     cm: stid => sn ? (sn.comments || []).find(c => c.strand === stid) || null : (R.comments || []).find(c => c.strand === stid && String(c.term) === String(term)) || null });
   const seen = (R.acks || {})[term];
   p.innerHTML = `<div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Report card · بطاقة التقرير</h2>

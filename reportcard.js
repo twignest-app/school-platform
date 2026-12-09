@@ -6,7 +6,7 @@
   const DEF = {
     title: "Student Progress Report", titleAr: "تقرير تقدّم الطالب", nameAr: "", logo: "",
     color: "#33405A", accent: "#7BB3E6", bilingual: true,
-    show: { arabicName: true, studentNumber: true, teachers: true, issued: true, nextTerm: true, attendance: true, late: true, stars: true, key: true, signatures: true, parentAck: true, overall: false, targets: false },
+    show: { arabicName: true, studentNumber: true, teachers: true, issued: true, nextTerm: true, attendance: true, late: true, stars: true, key: true, signatures: true, parentAck: true, overall: false, targets: false, photo: false, qr: false },
     levelStyle: "bar", levelNames: [], subjects: {}, commentMode: "strand", commentModes: {},
     sig: [{ role: "Class teacher", name: "" }, { role: "Principal", name: "" }],
     footer: "Shared with families on the Nestopia Parent Portal",
@@ -58,8 +58,9 @@
     if (S.show.issued && ti.issued) info.push([bil("Issued", "تاريخ الإصدار"), esc(fmtDate(ti.issued))]);
     if (S.show.nextTerm && ti.next) info.push([bil("Next term starts", "بداية الفصل القادم"), esc(fmtDate(ti.next))]);
     const rows3 = []; for (let k = 0; k < info.length; k += 3) rows3.push(info.slice(k, k + 3));
-    h += `<table width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;margin-bottom:10px">${rows3.map(r => `<tr>${r.map(([l, v]) =>
+    const details = `<table width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;margin-bottom:10px">${rows3.map(r => `<tr>${r.map(([l, v]) =>
       `<td style="padding:3px 14px 6px 0;vertical-align:top;width:33%"><div style="font-size:10.5px;font-weight:800;color:#5d6a80;text-transform:uppercase;letter-spacing:.04em">${l}</div><div style="font-size:14px;font-weight:800">${v}</div></td>`).join("")}</tr>`).join("")}</table>`;
+    h += S.show.photo && st.photo ? `<table width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse"><tr><td style="width:100px;padding:2px 16px 10px 0;vertical-align:top"><img src="${esc(st.photo)}" alt="" width="88" height="110" style="width:88px;height:110px;object-fit:cover;border-radius:10px;border:2px solid ${soft};display:block"></td><td style="vertical-align:top">${details}</td></tr></table>` : details;
 
     // summary boxes
     const a = d.att, tiles = [];
@@ -116,6 +117,15 @@
       if (sigs.length) h += `<table width="100%" cellspacing="14" cellpadding="0" style="border-collapse:separate;margin:18px -14px 0;page-break-inside:avoid"><tr>${sigs.map(([n, r]) =>
         `<td style="border-top:1px solid #8b97ab;padding-top:6px;vertical-align:top;font-size:12px;color:#3d4a60;width:${Math.floor(100 / sigs.length)}%"><b style="display:block;color:#1f2a3d">${esc(n || " ")}</b>${esc(r || "")}</td>`).join("")}</tr></table>`;
     }
+    // QR code to the live Parent Portal (videos, reading and Nestlings posts)
+    if (S.show.qr && window.qrcode) { try {
+      const url = "https://nestopia.school/parent.html" + (st.id ? "?child=" + encodeURIComponent(st.id) : ""), q = window.qrcode(0, "M"); q.addData(url); q.make();
+      const fn = String(st.name || "").trim().split(/\s+/)[0] || "your child";
+      h += `<table width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;margin-top:14px;background:${soft};border-radius:12px;page-break-inside:avoid"><tr>
+        <td style="width:96px;padding:10px 12px;vertical-align:middle"><img src="${q.createDataURL(3, 0)}" alt="QR code to the Parent Portal" width="84" height="84" style="width:84px;height:84px;display:block;background:#fff;padding:4px;border-radius:6px"></td>
+        <td style="padding:10px 12px 10px 0;vertical-align:middle;line-height:1.5"><div style="font-family:Poppins,Arial,sans-serif;font-size:14px;font-weight:700;color:${col}">${bil("See more of " + esc(fn) + "’s learning", "شاهد المزيد من تعلّم " + esc(fn))}</div>
+          <div style="font-size:12px;color:#3d4a60">Scan with your phone camera to open the Parent Portal: videos, reading recordings and Nestlings posts.${S.bilingual ? `<br><span lang="ar" dir="rtl">امسح الرمز بكاميرا هاتفك لفتح بوابة أولياء الأمور: مقاطع فيديو وتسجيلات القراءة ومنشورات نستلينغز.</span>` : ""}</div></td></tr></table>`;
+    } catch (_) {} }
     h += `<div style="display:flex;justify-content:space-between;gap:10px;font-size:10.5px;color:#5d6a80;border-top:1px solid ${line};padding-top:8px;margin-top:14px"><span>${esc(st.name || "")} · ${esc(st.cls || "")} · ${esc(d.termName || "")}</span><span>${esc(S.footer || "")}</span></div></div>`;
     return h;
   }
