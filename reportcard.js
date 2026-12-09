@@ -5,7 +5,7 @@
   const esc = t => String(t ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const DEF = {
     title: "Student Progress Report", titleAr: "تقرير تقدّم الطالب", nameAr: "", logo: "",
-    color: "#33405A", accent: "#7BB3E6", bilingual: true,
+    color: "#33405A", accent: "#7BB3E6", soft: "", bilingual: true,
     show: { arabicName: true, studentNumber: true, teachers: true, issued: true, nextTerm: true, attendance: true, late: true, stars: true, key: true, signatures: true, parentAck: true, overall: false, targets: false, photo: false, qr: false },
     levelStyle: "bar", levelNames: [], subjects: {}, commentMode: "strand", commentModes: {},
     sig: [{ role: "Class teacher", name: "" }, { role: "Principal", name: "" }],
@@ -28,7 +28,7 @@
   const units = (card, sub) => modeOf(settings(card), sub) === "subject" ? [{ id: "subj:" + sub.id, name: sub.name, whole: true }] : (sub.strands || []);
   /* d = { card, scale, subjects, termName, termIndex, year, school, student:{name,arabic,number,cls}, teachers:[], att:{n,in,late}, stars, cm(strandId) → {level,text} } */
   function render(d) {
-    const S = settings(d.card), col = S.color || DEF.color, acc = S.accent || DEF.accent, soft = mix(acc, .16), line = "#D9E0EA";
+    const S = settings(d.card), col = S.color || DEF.color, acc = S.accent || DEF.accent, soft = S.soft || mix(acc, .16), line = "#D9E0EA";
     const scale = d.scale || [], ti = (S.termInfo || {})[d.termIndex] || {};
     const lvName = i => (S.levelNames && S.levelNames[i]) || "";
     const lab = i => i == null || i === "" ? "" : (scale[i] != null ? scale[i] : i);
