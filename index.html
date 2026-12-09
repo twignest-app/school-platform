@@ -1025,9 +1025,7 @@ async function overviewData(p, school, lead){
   } catch (_) { const box = document.getElementById("ovEvents"); if (box) box.innerHTML = '<p class="note" style="margin:0">Nothing coming up.</p>'; }
   // Student progress from TwigNest, term by term
   const ch = document.getElementById("ovChart");
-  try {
-    if (typeof twigSchoolSummary !== "function") throw new Error("x");
-    const S = await twigSchoolSummary(sb, school.id);
+  const draw = S => {
     const pts = S ? S.terms.filter(t => t.attainment != null || t.progress != null) : [];
     if (!pts.length) { ch.innerHTML = '<p class="note">Progress appears here once TwigNest has results for at least one term.</p>'; return; }
     const W = 640, H = 220, pad = 34, xs = k => pts.length === 1 ? W / 2 : pad + k * (W - pad * 2) / (pts.length - 1), ys = v => H - pad - (v / 100) * (H - pad * 2);
@@ -1039,7 +1037,21 @@ async function overviewData(p, school, lead){
       ${line("attainment", "#6E9BD8")}${line("progress", "#8BCFA8")}
       ${pts.map((t, k) => `<text x="${xs(k)}" y="${H - 8}" text-anchor="middle" font-size="12" fill="var(--muted)">${esc(t.name)}</text>`).join("")}</svg>
       <div class="ovlegend"><span><i style="background:#6E9BD8"></i>In line or above standards</span><span><i style="background:#8BCFA8"></i>Expected progress or better</span></div>`;
-  } catch (_) { ch.innerHTML = '<p class="note">Progress appears here once TwigNest is set up for your school.</p>'; }
+  };
+  try {
+    if (typeof twigSchoolSummary !== "function") throw new Error("x");
+    // Leaders see the whole school: show the saved summary at once, then refresh it quietly if it is more than 6 hours old
+    const whole = ["school_lead", "checker", "admin"].includes(p.role), note = document.getElementById("ovProgNote");
+    const stamp = t => { if (note && t) note.textContent = "From TwigNest · updated " + new Date(t).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }); };
+    let cached = null;
+    if (whole) { try { const { data } = await sb.from("twig_summaries").select("data,updated_at").eq("school_id", String(school.id)).maybeSingle(); cached = data; } catch (_) {} }
+    if (cached && cached.data) { draw(cached.data); stamp(cached.updated_at); }
+    if (!(cached && Date.now() - new Date(cached.updated_at).getTime() < 6 * 3600 * 1000)) {
+      const S = await twigSchoolSummary(sb, school.id);
+      draw(S);
+      if (whole && S) { const at = new Date().toISOString(); stamp(at); try { await sb.from("twig_summaries").upsert({ school_id: String(school.id), data: S, updated_at: at }); } catch (_) {} }
+    }
+  } catch (_) { if (!ch.querySelector("svg")) ch.innerHTML = '<p class="note">Progress appears here once TwigNest is set up for your school.</p>'; }
 }
 
 // Wellbeing: students who asked to talk today and haven't been followed up yet
