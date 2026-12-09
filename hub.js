@@ -166,6 +166,8 @@
       // drop empty group labels
       const list = items.filter((n, k) => n[0] !== "label" || (items[k + 1] && items[k + 1][0] !== "label"));
       if (!document.getElementById("hubcss")) { const st = document.createElement("style"); st.id = "hubcss"; st.textContent = CSS; document.head.appendChild(st); }
+      // the page can call hubInit more than once while it loads: only the first one builds the menu
+      if (document.querySelector(".hubwrap")) { document.querySelectorAll(".hubside a").forEach(a => a.toggleAttribute("aria-current", a.dataset.id === active)); return; }
       const main = document.querySelector("main"); if (!main) return;
       const wrap = document.createElement("div"); wrap.className = "hubwrap";
       const side = document.createElement("nav"); side.className = "hubside"; side.setAttribute("aria-label", "School hub");
