@@ -80,6 +80,11 @@
   .hubside a.hsub[aria-current="page"]{color:var(--hub-ink,var(--ink));font-weight:800}
   .hubside a .soonlbl{margin-left:auto;font-size:10.5px;font-weight:800;background:var(--line);border-radius:99px;padding:2px 7px}
   .hubmain{min-width:0}
+.hubback{display:flex;align-items:center;padding:14px 20px 0;max-width:1200px;margin:0 auto}
+.hubback button{font:inherit;font-family:"Poppins","Nunito",system-ui,sans-serif;font-weight:600;font-size:14px;color:var(--plum,#462D5B);background:var(--card,#fff);border:1px solid var(--line,#E4DDEE);border-radius:999px;padding:6px 14px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.hubback button:hover{border-color:var(--plum-2,#6A4B85)}
+[dir="rtl"] .hubback span{display:inline-block;transform:scaleX(-1)}
+@media print{.hubback{display:none}}
   .hubmain > main{max-width:1180px}
   .hubtoggle{display:none;font:inherit;font-weight:800;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:8px 12px;cursor:pointer}
   @media (max-width: 900px){
@@ -177,6 +182,18 @@
       side.querySelectorAll("a.soon").forEach(a => a.addEventListener("click", e => { e.preventDefault(); alert(a.textContent.replace("Soon", "").trim() + " is coming soon to the School hub."); }));
       const box = document.createElement("div"); box.className = "hubmain";
       main.parentNode.insertBefore(wrap, main); wrap.append(side, box); box.append(main);
+      /* Back button at the top of every page: goes back one step (also inside a page, e.g. from one application to the list);
+         if the page was opened directly, it goes to the Overview instead */
+      if (!document.querySelector(".hubback")) {
+        let steps = 0; window.addEventListener("hashchange", () => { steps++; });
+        const cameFromNestopia = () => { try { return !!document.referrer && new URL(document.referrer).origin === location.origin; } catch (_) { return false; } };
+        const bb = document.createElement("div"); bb.className = "hubback";
+        bb.innerHTML = '<button type="button" aria-label="Go back to the previous page"><span aria-hidden="true">←</span> Back</button>';
+        bb.querySelector("button").onclick = () => { if (steps > 0 || cameFromNestopia()) history.back(); else location.href = "/"; };
+        const showBack = () => { bb.style.display = active === "overview" && !location.hash ? "none" : ""; };
+        showBack(); window.addEventListener("hashchange", showBack);
+        box.insertBefore(bb, main);
+      }
       if (viewAs) { const vb = document.createElement("div"); vb.style.cssText = "background:#FBF0DC;color:#7A4E0B;padding:10px 16px;font-weight:700;display:flex;gap:10px;align-items:center;flex-wrap:wrap";
         vb.innerHTML = `You are seeing the menu as ${String(viewAs.name || "").replace(/[<>&"]/g, "")} (${String(viewAs.jobName || "").replace(/[<>&"]/g, "")}). The pages still show your own data. <button type="button" style="font:inherit;border:1px solid #7A4E0B;background:#fff;border-radius:99px;padding:4px 12px;cursor:pointer">Stop</button>`;
         vb.querySelector("button").onclick = () => { sessionStorage.removeItem("nest_viewas"); location.href = "access.html"; }; box.prepend(vb); }
