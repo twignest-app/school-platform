@@ -2,7 +2,9 @@
    Uses the shared dictionary hub-ar.js. Each person's choice is remembered and shared with the hub. */
 (function () {
   const BASE = (document.currentScript && document.currentScript.src || "").replace(/[^/]*$/, "");
-  let LANG = (() => { try { return localStorage.getItem("nest_staff_lang") || "en"; } catch (_) { return "en"; } })();
+  /* GrowNest pages have their own English/العربية button (gnLang): one shared choice, one button */
+  let LANG = (() => { try { return (window.gnLang ? window.gnLang() : localStorage.getItem("nest_staff_lang")) || "en"; } catch (_) { return "en"; } })();
+  const save = l => { try { localStorage.setItem("nest_staff_lang", l); localStorage.setItem("gn_lang", l); } catch (_) {} };
   const EMO = /^(\s*)((?:[\p{Extended_Pictographic}\uFE0F\u200D]|\s)*)(.*?)(\s*(?:→|↗|:|…)?)(\s*)$/u;
   const trCore = core => { const D = window.NEST_AR || {}; if (D[core]) return D[core]; const m = core.match(/^(.*?)\s*(\(\d+\))$/); if (m && D[m[1]]) return D[m[1]] + " " + m[2]; return window.trAr ? window.trAr(core) : null; };
   function trNode(n){ const orig = n._en != null ? n._en : n.nodeValue;
@@ -21,13 +23,17 @@
   function apply(){ document.documentElement.dir = LANG === "ar" ? "rtl" : "ltr"; document.documentElement.lang = LANG; translate(document.body); }
   function loadAr(cb){ if (window.NEST_AR) return cb(); const s = document.createElement("script"); s.src = BASE + "hub-ar.js?v=5"; s.onload = cb; document.head.appendChild(s); }
   function addSwitch(){
+    if (document.querySelector(".langsw")) { const extra = document.querySelector(".nest-langsw"); if (extra) extra.remove(); return; }
     if (document.querySelector(".nest-langsw")) return;
     const host = document.querySelector("header .wrap > div:last-child, header .wrap, header") || document.querySelector("#side .me") || null;
     const b = document.createElement("button"); b.type = "button"; b.className = "nest-langsw"; b.textContent = LANG === "ar" ? "English" : "العربية";
-    b.onclick = () => { LANG = LANG === "ar" ? "en" : "ar"; try { localStorage.setItem("nest_staff_lang", LANG); } catch (_) {} b.textContent = LANG === "ar" ? "English" : "العربية"; loadAr(apply); };
+    b.onclick = () => { LANG = LANG === "ar" ? "en" : "ar"; save(LANG); b.textContent = LANG === "ar" ? "English" : "العربية"; loadAr(apply); };
     if (host) host.appendChild(b); else { b.style.cssText = "position:fixed;bottom:14px;inset-inline-start:14px;z-index:99"; document.body.appendChild(b); }
   }
   let t = null; const run = () => { addSwitch(); if (LANG === "ar") loadAr(apply); };
+  /* GrowNest's own button changed the language: follow it */
+  document.addEventListener("click", e => { if (!e.target.closest || !e.target.closest(".langsw")) return;
+    setTimeout(() => { const l = window.gnLang ? window.gnLang() : LANG; if (l !== LANG) { LANG = l; save(l); loadAr(apply); } }, 0); });
   const start = () => { run(); new MutationObserver(() => { clearTimeout(t); t = setTimeout(run, 40); }).observe(document.body, { childList: true, subtree: true }); };
   document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", start) : start();
 })();

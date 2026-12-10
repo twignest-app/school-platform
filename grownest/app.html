@@ -31,7 +31,7 @@
   </section>
  </section>
 </main>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script><script src="gn.js?v=20261112h"></script><script src="../hub-lang.js?v=2"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script><script src="gn.js?v=20261112h"></script><script src="../hub-lang.js?v=3"></script>
 <script>
 async function load(){
  const {data:{session}}=await sb.auth.getSession();
@@ -54,7 +54,7 @@ async function load(){
  if(!isOwner&&!staff.active){return wait("Waiting for approval","Your request to join "+esc(school?.name||"your school")+" has been sent. Your school admin will approve you soon.");}
  if(!isOwner&&school&&school.status!=="active"){return wait("Thank you for registering!","GrowNest is reviewing "+esc(school.name)+". You’ll be able to start as soon as your school is approved.");}
  $("dash").classList.remove("hide");
- $("hello").textContent="Welcome, "+(staff.full_name||"").split(" ")[0];
+ $("hello").textContent="Welcome, "+((w)=>/^(mr|mrs|ms|miss|mx|dr|prof)\.?$/i.test(w[0]||"")&&w.length>1?w[0]+" "+w[w.length-1]:(w[0]||""))(String(staff.full_name||"").trim().split(/\s+/));
  $("schoolLine").textContent=(school?.name||"")+(staff.job_title?" · "+staff.job_title:"");
  const lead=["school_admin","leader"].includes(staff.role);
  if(!lead){$("tileSef").classList.add("hide");$("tileSettings").classList.add("hide");$("tileCriteria").classList.add("hide");}

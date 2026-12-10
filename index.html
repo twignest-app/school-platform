@@ -890,7 +890,7 @@ function topBar(p){
 }
 
 function chooseView(p){
-  app.innerHTML = `<div class="phead"><div><h1 class="ptitle serif">Welcome, ${esc((p.full_name || "").split(" ")[0])}</h1>
+  app.innerHTML = `<div class="phead"><div><h1 class="ptitle serif">Welcome, ${esc(((w)=>/^(mr|mrs|ms|miss|mx|dr|prof)\.?$/i.test(w[0]||"")&&w.length>1?w[0]+" "+w[w.length-1]:(w[0]||""))(String(p.full_name||"").trim().split(/\s+/)))}</h1>
       <p class="note">Is your school new to Nestopia, or has it already joined?</p></div></div>
     <div class="grid2">
       <div class="panel"><h2 class="serif" style="font-size:24px;color:var(--navy)">Register my school</h2><p class="note">For school leaders. We’ll check and approve your school, then you can invite your staff.</p>

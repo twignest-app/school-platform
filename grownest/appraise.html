@@ -42,7 +42,7 @@ textarea.f2{font:inherit;width:100%;border:1px solid var(--line);border-radius:1
  <button class="btn primary small" id="sendBtn">Send to teacher</button>
  <a class="btn ghost small" href="appraisals.html">Done</a>
 </div></div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script><script src="gn.js?v=20261112h"></script><script src="../hub-lang.js?v=2"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script><script src="gn.js?v=20261112h"></script><script src="../hub-lang.js?v=3"></script>
 <script>
 let ctx=null,ap=null,T=null,areas=[],evid=[],evJ={},levels={},notes={};
 const aid=new URLSearchParams(location.search).get("id");
@@ -87,7 +87,7 @@ $("sendBtn").onclick=async()=>{if(!T.email)return showMsg($("msg"),"This teacher
  if(!Object.keys(levels).length)return showMsg($("msg"),"Please judge at least one appraisal area before sending.","err");
  const ov=+$("ovSel").value||suggested();
  if(ap.status!=="sent"){const {error}=await sb.from("observations").update({status:"sent",sent_at:new Date().toISOString(),overall_level:ov||null}).eq("id",aid);if(error)return showMsg($("msg"),friendly(error),"err");ap.status="sent";}
- const link=ch=>SITE+"respond.html?t="+ap.response_token+"&c="+ch,first=(T.full_name||"").split(" ")[0],per=[ap.period_label,ap.academic_year].filter(Boolean).join(" ");
+ const link=ch=>SITE+"respond.html?t="+ap.response_token+"&c="+ch,first=((w)=>/^(mr|mrs|ms|miss|mx|dr|prof)\.?$/i.test(w[0]||"")&&w.length>1?w[0]+" "+w[w.length-1]:(w[0]||""))(String(T.full_name||"").trim().split(/\s+/)),per=[ap.period_label,ap.academic_year].filter(Boolean).join(" ");
  let body=["Dear "+first+",","","Thank you for meeting with me for your "+per+" appraisal. Here is a summary of what we discussed, aligned to the UAE MOE framework.","",
   "Overall: "+(ov?ov+" – "+lvl(ov).name:"Not recorded"),"","Appraisal areas:",...areas.filter(a=>levels[a.code]).map(a=>"• "+a.title+": "+lvl(levels[a.code]).name+(notes[a.code]?" – "+notes[a.code]:"")),"",
   ...(lines($("strengths").value).length?["Key strengths:",...lines($("strengths").value).map(x=>"• "+x),""]:[]),
