@@ -35,13 +35,22 @@ async function start(){
 // read every row in pages of 1000 (Supabase returns at most 1000 at a time)
 const pageAll = async build => { const out = []; for (let f = 0; ; f += 1000) { const { data, error } = await build().range(f, f + 999); if (error) throw error; out.push(...(data || [])); if (!data || data.length < 1000) break; } return out; };
 async function load(){ const r = await sb.from("admissions").select("*").eq("school_id", String(school.id)).order("created_at", { ascending: false }); if (r.error) return fail("Please run admissions.sql in Supabase first."); apps = r.data || []; }
-function route(){ const h = location.hash.slice(1); if (h.startsWith("a=")) return detail(h.slice(2)); if (h === "settings") return settings(); if (h === "classes") return classesView(); list(); }
+function route(){ const h = location.hash.slice(1); if (h.startsWith("a=")) return detail(h.slice(2)); if (h === "settings") return settings(); if (h === "classes") return classesView(); if (h === "import") return importView(); list(); }
+/* Move from another system: one import for a whole school exported from iSAMS or any other system (move-data.js). */
+function importView(){
+  if (!canEdit) { location.hash = ""; return; }
+  app.innerHTML = `<div class="phead"><div><h1 class="ptitle">Move from another system</h1><p class="note" style="margin:0">${esc(year || "")} · Students, classes, family contacts and health notes from one Excel or CSV file.</p></div>
+      <div class="row"><a class="btn ghost" href="#">← Applications</a><a class="btn ghost" href="#classes">Classes and allocation</a></div></div><div id="pbody"></div>`;
+  if (!window.NestImport) return fail("The import tool didn’t load. Please refresh the page.");
+  NestImport.open({ sb, school, setup: { id: setupId, year, config: C }, el: document.getElementById("pbody"), classes: () => classes, notify: toast,
+    onDone: async () => { let cq = sb.from("classes").select("id,name,grade_id").eq("school_id", school.id); if (year) cq = cq.eq("year", year); classes = ((await cq).data || []).sort((a, b) => String(a.name).localeCompare(String(b.name), undefined, { numeric: true })); } });
+}
 /* Classes and allocation: the one place where classes are named for the year and every child is added, placed or moved.
    Nestlings, the parent portal and TwigNest read the same list; Maths Quest, Science Quest and Nestory are updated automatically. */
 function classesView(){
   if (!canEdit) { location.hash = ""; return; }
   app.innerHTML = `<div class="phead"><div><h1 class="ptitle">Classes and allocation</h1><p class="note" style="margin:0">${esc(year || "")} · Name your classes and place every child. New families come in through applications and <b>Enrol</b>.</p></div>
-      <div class="row"><a class="btn ghost" href="#">← Applications</a><a class="btn ghost" href="platforms.html">ThinkNest platforms</a></div></div><div id="pbody"></div>`;
+      <div class="row"><a class="btn ghost" href="#">← Applications</a><a class="btn ghost" href="#import">Move from another system</a><a class="btn ghost" href="platforms.html">ThinkNest platforms</a></div></div><div id="pbody"></div>`;
   TNClasses.open({ sb, school, profile: me, el: document.getElementById("pbody"), mode: "admissions", notify: toast });
 }
 
@@ -50,7 +59,7 @@ function list(){
   const shown = apps.filter(a => (ui.st === "open" ? OPEN.includes(a.status) : a.status === ui.st) && (!ui.grade || a.grade_id === ui.grade));
   const link = location.origin + "/apply.html?s=" + school.id, A = C.admissions || {};
   app.innerHTML = `<div class="phead"><div><h1 class="ptitle">Admissions</h1><p class="note" style="margin:0">Applications from families, from the first form to enrolment.</p></div>
-      <div class="row">${canEdit ? '<a class="btn" href="#classes">Classes and allocation</a>' : ""}<button class="btn ghost" id="cp">Copy the application link</button>${canEdit ? '<a class="btn ghost" href="#settings">Settings</a>' : ""}</div></div>
+      <div class="row">${canEdit ? '<a class="btn" href="#classes">Classes and allocation</a><a class="btn ghost" href="#import">Move from another system</a>' : ""}<button class="btn ghost" id="cp">Copy the application link</button>${canEdit ? '<a class="btn ghost" href="#settings">Settings</a>' : ""}</div></div>
     ${!A.open ? `<p class="okmsg" style="background:var(--amber-soft);color:var(--amber)">Applications are closed. ${canEdit ? 'Open them in <a href="#settings">Settings</a> when you’re ready.' : ""}</p>` : ""}
     <div class="metrics">${[["new", "New"], ["assessment", "Assessments"], ["offered", "Offers out"], ["accepted", "Ready to enrol"], ["enrolled", "Enrolled"]].map(([k, l]) => `<div class="metric"><span>${l}</span><b>${cnt(k)}</b></div>`).join("")}</div>
     <div class="row" style="margin-bottom:10px"><div class="stg">${[["open", "In progress"], ["new", "New"], ["reviewing", "Being reviewed"], ["assessment", "Assessment"], ["offered", "Offer sent"], ["accepted", "Ready to enrol"], ["enrolled", "Enrolled"], ["waitlist", "Waiting list"], ["declined", "Declined"], ["withdrawn", "Withdrawn"]]
