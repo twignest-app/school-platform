@@ -75,6 +75,7 @@ async function form(){
           <div class="two">${t("pn2", "Full name · الاسم")}${t("pr2", "Relation · صلة القرابة")}</div><div class="two">${t("pe2", "Email · البريد", 0, "", "email")}${t("pp2", "Mobile · الهاتف", 0, "", "tel")}</div></div></details>
         ${t("ad", bi("Home address (area, city)", "العنوان (المنطقة، المدينة)"))}
         ${t("sib", bi("Brothers or sisters at this school (names)", "إخوة في هذه المدرسة (الأسماء)"))}
+        <div class="two"><label>${bi("Is a parent or guardian a member of staff at this school?", "هل أحد الوالدين أو وليّ الأمر من موظفي هذه المدرسة؟")}<select name="stf"><option value="no">No · لا</option><option value="yes">Yes · نعم</option></select></label>${t("stn", bi("If yes, staff member’s name", "إذا كانت الإجابة نعم، اسم الموظف"))}</div>
         ${t("hh", bi("How did you hear about us?", "كيف سمعت عنا؟"))}
         <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
       </div>
@@ -88,7 +89,7 @@ async function form(){
     go.disabled = true; err.innerHTML = "";
     const child = { name: v("cn"), arabic_name: v("ca"), dob: v("dob"), gender: v("g"), nationality: v("nat"), emirati: v("em"), current_school: v("cs"), allergies: v("al"), conditions: v("co"), medication: v("me"), support: v("sn") };
     const parent = { name: v("pn"), relation: v("pr"), email: v("pe"), phone: v("pp"), name2: v("pn2"), relation2: v("pr2"), email2: v("pe2"), phone2: v("pp2"), address: v("ad") };
-    const { data, error } = await sb.rpc("admissions_apply", { p_school: sid, p_grade: v("gr"), p_start: v("sd") || null, p_child: child, p_parent: parent, p_extra: { siblings: v("sib"), heard: v("hh") } });
+    const { data, error } = await sb.rpc("admissions_apply", { p_school: sid, p_grade: v("gr"), p_start: v("sd") || null, p_child: child, p_parent: parent, p_extra: { siblings: v("sib"), heard: v("hh"), staff: v("stf"), staff_name: v("stf") === "yes" ? v("stn") : "" } });
     if (error) { go.disabled = false; err.innerHTML = `<p class="msg">${esc(error.message)}</p>`; return; }
     sb.functions.invoke("nestopia-mail", { body: { action: "admission_new", id: data.id } }).catch(() => {});
     location.href = "apply.html?t=" + data.token + "&new=1"; };
