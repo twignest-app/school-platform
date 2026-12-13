@@ -739,7 +739,8 @@ section.band.fam{padding:clamp(28px,4vw,48px) 0}
 <script src="twcalc.js?v=4"></script>
 <script src="getstarted.js?v=1"></script>
 <script src="access.js?v=4"></script>
-<script src="waiting.js?v=7"></script>
+<script src="waiting.js?v=8"></script>
+<script src="overview-layout.js?v=1"></script>
 <script>
 document.documentElement.classList.add("js");
 const PLATFORM = "Nestopia";
@@ -917,31 +918,38 @@ function waitView(title, text){
   document.getElementById("chk").onclick = render;
 }
 
-function homeView(p, school){
+async function homeView(p, school){
   const on = school.modules || [];
   const first = (p.full_name || "").split(" ").filter(w => w && !/^(mr|mrs|ms|miss|mx|dr|prof)\.?$/i.test(w))[0] || (p.full_name || "").split(" ")[0];
   const lead = ["school_lead", "coordinator", "admin"].includes(p.role);
+  // the school's own layout (Settings tab), when the platform admin has switched it on for this school
+  const OV = window.NestOV ? await NestOV.load(sb, school) : null, L = OV ? OV.live : null, edit = OV && NestOV.canEdit(p, school, OV.cfg);
+  window.OV_DAYS = L ? +L.days || 21 : 21;
   const card = (label, id, sub, cls) => `<div class="ovcard"><span>${label}</span><b id="${id}">–</b><em class="${cls || ""}" id="${id}s">${sub}</em></div>`;
-  app.innerHTML = `<div class="ovhead"><div><p class="kicker">Your connected school</p><h1 class="ovtitle">Welcome back, ${esc(first)}!</h1><p class="note" style="margin:0">${esc(school.name)}</p></div></div>
+  const CARD = { att: card("Attendance today", "ovAtt", "Loading…", "muted"), stu: card("Active students", "ovStu", ["school_lead", "checker", "admin"].includes(p.role) ? "Across your school" : "In your classes"),
+    obs: card(lead ? "Observations this year" : "My observations", "ovObs", on.includes("grownest") ? "In GrowNest" : "GrowNest is off", "lav"), task: card("Waiting for you", "ovTask", "Across Nestopia", "amber") };
+  const cards = L ? NestOV.cardsOrder(L) : Object.keys(CARD);
+  app.innerHTML = `<div class="ovhead"><div><p class="kicker">Your connected school</p><h1 class="ovtitle">Welcome back, ${esc(first)}!</h1><p class="note" style="margin:0">${esc(school.name)}</p></div>${edit ? NestOV.tabs("home") : ""}</div>
     <section class="ovpanel" id="gsBox" hidden style="margin-bottom:18px"></section>
-    <div class="ovcards">
-      ${card("Attendance today", "ovAtt", "Loading…", "muted")}
-      ${card("Active students", "ovStu", ["school_lead", "checker", "admin"].includes(p.role) ? "Across your school" : "In your classes")}
-      ${card(lead ? "Observations this year" : "My observations", "ovObs", on.includes("grownest") ? "In GrowNest" : "GrowNest is off", "lav")}
-      ${card("Waiting for you", "ovTask", "Across Nestopia", "amber")}
-    </div>
-    <section class="ovpanel" id="sltBox" hidden style="margin-bottom:18px"></section>
-    <div class="ovgrid">
-      <section class="ovpanel"><div class="ovph"><h2>Student progress</h2><span class="note" id="ovProgNote">From TwigNest</span></div><div id="ovChart"><p class="note">Loading…</p></div></section>
-      <div class="ovcol">
-        <section class="ovpanel"><h2>Coming up</h2><div id="ovEvents"><p class="note" style="margin:0">Loading…</p></div></section>
-        <section class="ovpanel"><h2>Waiting for you</h2><div id="hubnotes"></div><p class="note" id="ovNoNotes" style="margin:0">Nothing needs you right now.</p></section>
-      </div>
+    <div class="ovstack" data-area="top"></div>
+    <div class="ovgrid ovflow"><div class="ovcol" data-area="left"></div><div class="ovcol" data-area="right"></div></div>
+    <div class="ovstack" data-area="bottom"></div>
+    <div id="ovPark" hidden>
+      ${L ? NestOV.messageHtml(L) : ""}
+      <div class="ovcards" data-ov="cards" ${cards.length ? "" : "hidden"} style="grid-template-columns:repeat(${Math.max(1, Math.min(4, cards.length))},minmax(0,1fr))">${cards.map(k => CARD[k]).join("")}</div>
+      <section class="ovpanel" id="sltBox" data-ov="slt" hidden></section>
+      <section class="ovpanel" data-ov="progress"><div class="ovph"><h2>Student progress</h2><span class="note" id="ovProgNote">From TwigNest</span></div><div id="ovChart"><p class="note">Loading…</p></div></section>
+      <section class="ovpanel" data-ov="events"><h2>Coming up</h2><div id="ovEvents"><p class="note" style="margin:0">Loading…</p></div></section>
+      <section class="ovpanel" data-ov="notes"><h2>Waiting for you</h2><div id="hubnotes"></div><p class="note" id="ovNoNotes" style="margin:0">Nothing needs you right now.</p></section>
+      ${L ? NestOV.linksHtml(L) : ""}
     </div>`;
+  const lay = () => { if (L) NestOV.arrange(app, L); else { const a = k => app.querySelector(`[data-area="${k}"]`); ["cards", "slt"].forEach(k => a("top").appendChild(app.querySelector(`[data-ov="${k}"]`))); a("left").appendChild(app.querySelector('[data-ov="progress"]')); ["events", "notes"].forEach(k => a("right").appendChild(app.querySelector(`[data-ov="${k}"]`))); } };
+  lay();
+  if (edit) NestOV.bindTabs(app, null, () => NestOV.settings(app, sb, p, school, OV, () => homeView(p, school)));
   if (window.hubInit) hubInit("overview");
   overviewData(p, school, lead);
   if (["school_lead", "admin"].includes(p.role) && typeof gsSteps === "function") gsSteps(sb, school).then(steps => { const b = document.getElementById("gsBox"); if (b && steps.some(s => !s[2])) { b.innerHTML = gsHtml(steps, true); b.hidden = false; } }).catch(() => {});
-  if (window.NestWaiting) NestWaiting.sltPanel(sb, p, school, document.getElementById("sltBox")).catch(() => {});
+  if (window.NestWaiting) NestWaiting.sltPanel(sb, p, school, document.getElementById("sltBox"), L ? { order: L.tiles, hidden: L.hiddenTiles } : null).then(lay).catch(() => {});
   Promise.all([inclusionReminder(p, school), wellbeingReminder(p, school), behaviourReminder(p, school), messagesReminder(p, school), surveyReminder(p, school), absenceNoteReminder(p, school), meetingReminder(p, school),
     window.NestWaiting ? NestWaiting.waitingReminders(sb, p, school, placeNote).catch(() => {}) : null]).then(() => {
     const n = document.querySelectorAll("#hubnotes > div").length;
@@ -1012,7 +1020,7 @@ async function overviewData(p, school, lead){
   } catch (_) {}
   // Coming up: inclusion observations and meetings, and plan reviews
   try {
-    const t = new Date().toISOString(), soon = new Date(Date.now() + 21 * 864e5).toISOString();
+    const t = new Date().toISOString(), soon = new Date(Date.now() + (window.OV_DAYS || 21) * 864e5).toISOString();
     const [ev, pl] = await Promise.all([
       sb.from("inclusion_events").select("kind,starts_at,status").eq("school_id", school.id).gte("starts_at", t).lte("starts_at", soon).neq("status", "cancelled").order("starts_at").limit(5),
       lead ? sb.from("inclusion_plans").select("review_date").eq("school_id", school.id).eq("status", "active").gte("review_date", t.slice(0, 10)).lte("review_date", soon.slice(0, 10)).order("review_date").limit(5) : Promise.resolve({ data: [] })]);
@@ -1021,7 +1029,7 @@ async function overviewData(p, school, lead){
       ...(pl.data || []).map(x => [x.review_date + "T08:00:00", "Support plan review", "inclusion.html#reviews"])].sort((a, b) => a[0].localeCompare(b[0])).slice(0, 6);
     const box = document.getElementById("ovEvents");
     if (box) box.innerHTML = rows.length ? rows.map(r => `<a class="ovev" href="${r[2]}"><span class="ovdate"><b>${new Date(r[0]).getDate()}</b>${new Date(r[0]).toLocaleDateString("en-GB", { month: "short" })}</span><span>${esc(r[1])}<br><small class="note">${new Date(r[0]).toLocaleDateString("en-GB", { weekday: "long" })}</small></span></a>`).join("")
-      : '<p class="note" style="margin:0">Nothing in the next three weeks. <a href="calendar.html">Open the calendar</a></p>';
+      : `<p class="note" style="margin:0">Nothing in the next ${window.OV_DAYS && window.OV_DAYS !== 21 ? window.OV_DAYS + " days" : "three weeks"}. <a href="calendar.html">Open the calendar</a></p>`;
   } catch (_) { const box = document.getElementById("ovEvents"); if (box) box.innerHTML = '<p class="note" style="margin:0">Nothing coming up.</p>'; }
   // Student progress from TwigNest, term by term
   const ch = document.getElementById("ovChart");
@@ -1150,6 +1158,8 @@ async function adminView(){
       <div class="switches"><h4>Parts switched on for this school</h4><div class="sw">
         ${MODULES.map(m => `<label class="toggle"><span>${esc(m.name)}<small>${m.url ? "Ready" : "Coming soon"}</small></span>
           <input type="checkbox" role="switch" value="${m.id}" ${on.includes(m.id) ? "checked" : ""} aria-label="${esc(m.name)} for ${esc(s.name)}"></label>`).join("")}</div>
+        <h4 style="margin-top:12px">Settings the school can use</h4><div class="sw"><label class="toggle"><span>Customise the Overview page<small>Leaders get a Settings tab to arrange it</small></span>
+          <input type="checkbox" role="switch" value="ov_custom" ${on.includes("ov_custom") ? "checked" : ""} aria-label="Customise the Overview page for ${esc(s.name)}"></label></div>
         <div class="saved" aria-live="polite"></div></div>
       ${PL.length ? `<div class="switches" style="border-top:1px solid var(--line);margin-top:12px;padding-top:12px"><h4>Plan and subscription</h4>
         <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:end">
@@ -1211,13 +1221,17 @@ async function adminView(){
     const sp = art.querySelector("[data-saveplan]");
     if (sp) sp.onclick = () => busy(sp, async () => { const pid = art.querySelector("[data-plan]").value; if (!pid) return alert("Choose a plan first.");
       const { error } = await sb.rpc("set_school_plan", { p_school: String(sid), p_plan: pid, p_status: art.querySelector("[data-sub]").value, p_trial_ends: art.querySelector("[data-te]").value || null, p_renews: art.querySelector("[data-rn]").value || null, p_note: null });
-      if (error) return alert(friendly(error)); adminView(); });
+      if (error) return alert(friendly(error));
+      // a plan sets the school's parts; keep the Overview setting switched on if it was
+      if ((schools.find(x => String(x.id) === String(sid)) || {}).modules?.includes("ov_custom")) { const { data: sc } = await sb.from("schools").select("modules").eq("id", sid).single();
+        if (sc && !(sc.modules || []).includes("ov_custom")) await sb.rpc("set_school_modules", { p_school: sid, p_modules: [...(sc.modules || []), "ov_custom"] }); }
+      adminView(); });
     art.querySelectorAll(".toggle input").forEach(c => c.onchange = async () => {
       const mods = [...art.querySelectorAll(".toggle input:checked")].map(x => x.value);
       note.textContent = "Saving…";
       const { error } = await sb.rpc("set_school_modules", { p_school: sid, p_modules: mods });
       if (error) { c.checked = !c.checked; note.textContent = "Not saved: " + friendly(error); return; }
-      note.textContent = `${MODULES.find(m => m.id === c.value).name} ${c.checked ? "switched on" : "switched off"}.`;
+      note.textContent = `${(MODULES.find(m => m.id === c.value) || { name: "Customise the Overview page" }).name} ${c.checked ? "switched on" : "switched off"}.`;
     });
   });
 }

@@ -76,7 +76,7 @@
   }
 
   // ---------- SLT dashboard ----------
-  async function sltPanel(sb, p, school, box) {
+  async function sltPanel(sb, p, school, box, opt) {
     if (!box || !isLead(p)) return;
     box.hidden = false;
     box.innerHTML = `<div class="ovph"><h2>School at a glance</h2><span class="note">For leaders · live from every part of Nestopia</span></div><div class="sltgrid" id="sltg"><p class="note">Loading…</p></div>`;
@@ -123,6 +123,8 @@
     ].map(x => x.catch(() => {})));
     const ORDER = ["Planning", "Assessment", "Teaching", "Care", "Parents"];
     tiles.sort((a, b) => ORDER.indexOf(a.group) - ORDER.indexOf(b.group));
+    if (opt && opt.order) { const ix = t => { const k = opt.order.indexOf(t.label); return k < 0 ? 999 : k; }; tiles.sort((a, b) => ix(a) - ix(b)); }   // the school's own order (Overview settings)
+    if (opt && opt.hidden && opt.hidden.length) for (let k = tiles.length - 1; k >= 0; k--) if (opt.hidden.includes(tiles[k].label)) tiles.splice(k, 1);
     document.getElementById("sltg").innerHTML = tiles.length ? tiles.map(t => `<a class="slt ${t.tone || ""}" href="${t.href}"><small>${esc(t.group)}</small><span>${esc(t.label)}</span><b>${esc(t.value)}</b><em>${esc(t.sub)}</em></a>`).join("")
       : '<p class="note">Nothing to show yet.</p>';
   }
