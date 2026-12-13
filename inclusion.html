@@ -142,7 +142,8 @@ const IEP_AREAS = ["Literacy", "Numeracy", "Communication and language", "Social
 
 let me, school, isMgr = false, isLead = false, staff = [], classes = [], studs = [], reg = [], plans = [], targets = [], conf = {}, meetings = [], notes = [], versions = [], acks = [], feedback = [], cteach = [];
 const MEET_KINDS = { review: "Plan review meeting", update: "Progress update", concern: "A concern raised", start: "New plan agreed", other: "Other" };
-let ui = { tab: location.hash === "#reviews" ? "reviews" : location.hash === "#register" ? "register" : "referrals", cat: "all", grade: "all", q: "" };
+const PSID = new URLSearchParams(location.search).get("student");   // ?student=ID opens that student's whole year
+let ui = { tab: PSID ? "student" : location.hash === "#reviews" ? "reviews" : location.hash === "#register" ? "register" : "referrals", cat: "all", grade: "all", q: "" };
 
 function fail(text){ app.innerHTML = `<div class="card"><div class="msg">${esc(text)}</div><p style="margin-top:14px"><a class="btn ghost" href="./">← Back to ${esc(PLATFORM)}</a></p></div>`; }
 async function fetchAll(q){ const out = []; for (let f = 0; ; f += 1000) { const { data, error } = await q().range(f, f + 999); if (error) throw error; out.push(...data); if (data.length < 1000) break; } return out; }
@@ -209,7 +210,7 @@ async function load(){
 
 /* ---------- Page ---------- */
 function render(){
-  if (!isMgr) return teacherView();
+  if (!isMgr) return ui.tab === "student" ? studentPage() : teacherView();
   const active = reg.filter(r => r.active !== false && stud(r.student_id));
   const by = k => active.filter(r => (r.categories || []).includes(k)).length;
   const due = active.filter(r => { const d = nextReview(r.student_id); return d && dayDiff(d) <= 14; }).length;
@@ -224,11 +225,11 @@ function render(){
       <div class="metric"><span>Reviews due in 14 days</span><b style="color:${due ? "var(--amber)" : "var(--plum)"}">${due}</b></div>
       <div class="metric"><span>SoD without an active plan</span><b style="color:${noPlan ? "var(--red)" : "var(--plum)"}">${noPlan}</b></div>
     </div>
-    <div class="tabs" role="tablist">${[["referrals", "Referrals" + (typeof myTasks === "function" && myTasks().length ? " (" + myTasks().length + ")" : "")], ["register", "Register"], ["reviews", "Reviews due"], ["calendar", "Calendar"], ["prov", "Provision map"], ["exams", "Exam arrangements"], ["trans", "Transition"], ["groups", "Progress by group"], ...(isLead ? [["team", "Inclusion team"]] : [])].map(([k, l]) => `<button class="tab" role="tab" aria-selected="${ui.tab === k}" data-tab="${k}">${l}</button>`).join("")}</div>
+    <div class="tabs" role="tablist">${[...(PSID ? [["student", stud(PSID) ? stud(PSID).full_name.split(" ")[0] + "’s year" : "Student"]] : []), ["referrals", "Referrals" + (typeof myTasks === "function" && myTasks().length ? " (" + myTasks().length + ")" : "")], ["register", "Register"], ["reviews", "Reviews due"], ["calendar", "Calendar"], ["prov", "Provision map"], ["exams", "Exam arrangements"], ["trans", "Transition"], ["groups", "Progress by group"], ...(isLead ? [["team", "Inclusion team"]] : [])].map(([k, l]) => `<button class="tab" role="tab" aria-selected="${ui.tab === k}" data-tab="${k}">${l}</button>`).join("")}</div>
     <div id="pane"></div>`;
   document.getElementById("add").onclick = () => openEntry(null);
   app.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { ui.tab = b.dataset.tab; render(); });
-  ({ referrals: () => refPane(), register: registerPane, reviews: reviewsPane, calendar: () => calPane(), prov: () => provPane(), exams: () => examPane(), trans: () => transPane(), groups: groupsPane, team: teamPane })[ui.tab]();
+  ({ referrals: () => refPane(), register: registerPane, reviews: reviewsPane, calendar: () => calPane(), prov: () => provPane(), exams: () => examPane(), trans: () => transPane(), groups: groupsPane, team: teamPane, student: studentPane })[ui.tab]();
 }
 
 function registerPane(){
@@ -341,6 +342,61 @@ function openEntry(sid, preStudent){
 }
 
 /* ---------- One student: needs and plans ---------- */
+/* ---------- One student: the whole school year (opened from the student page) ---------- */
+function studentPane(){
+  const pane = document.getElementById("pane"), s = stud(PSID);
+  if (!s) { pane.innerHTML = '<div class="card"><p class="note" style="margin:0">This student isn’t in your classes, so their inclusion record can’t be shown here.</p></div>'; return; }
+  if (window.nestLog) nestLog("inclusion", null, s.id);
+  const sid = String(s.id), r = regOf(sid), on = r && r.active !== false, c = conf[sid] || {}, cl = cls(s.class_id) || {};
+  const now = new Date(), y0 = (now.getMonth() >= 7 ? now.getFullYear() : now.getFullYear() - 1) + "-08-01";
+  const ps = plansOf(sid).sort((a, b) => (b.status === "active") - (a.status === "active") || (b.start_date || "").localeCompare(a.start_date || ""));
+  const active = ps.filter(p => p.status === "active"), ts = targets.filter(t => active.some(p => String(p.id) === String(t.plan_id))), done = ts.filter(t => t.progress === "a").length;
+  const nr = nextReview(sid), ms = meetingsOf(sid), ns = notesOf(sid), rf = (typeof refs === "object" ? refs : []).filter(x => String(x.student_id) === sid);
+  const d10 = x => String(x || "").slice(0, 10);
+  const tl = [];
+  if (r && r.added_on) tl.push([r.added_on, "📋", "Added to the inclusion register"]);
+  ps.forEach(p => { if (p.start_date) tl.push([p.start_date, "📝", `Plan started: ${esc(p.title || PLAN_KINDS[p.kind])}`]); if (p.status !== "active" && p.review_date) tl.push([p.review_date, "✅", `Plan reviewed and closed: ${esc(p.title || PLAN_KINDS[p.kind])}`]); });
+  versions.filter(v => ps.some(p => String(p.id) === String(v.plan_id)) && v.version > 1).forEach(v => { const p = ps.find(x => String(x.id) === String(v.plan_id)); tl.push([d10(v.created_at), "🔁", `${esc(p.title || PLAN_KINDS[p.kind])} updated to version ${v.version}${staffName(v.created_by) ? " by " + esc(staffName(v.created_by)) : ""}`]); });
+  ms.forEach(m => tl.push([m.meeting_date, "🤝", `${esc(MEET_KINDS[m.kind] || "Meeting")}${m.attendees ? ` <span class="note">· ${esc(m.attendees)}</span>` : ""}`]));
+  ns.forEach(n => tl.push([d10(n.created_at), "💬", `Note from ${esc(staffName(n.author_id) || "a teacher")}: ${esc(n.body)}`]));
+  rf.forEach(x => tl.push([d10(x.created_at), "📨", `Referral sent${(x.concerns || []).length ? `: ${esc([].concat(x.concerns).join(", "))}` : ""}${staffName(x.created_by || x.teacher_id) ? " by " + esc(staffName(x.created_by || x.teacher_id)) : ""}`]));
+  const year = tl.filter(x => x[0] >= y0).sort((a, b) => b[0].localeCompare(a[0]));
+  pane.innerHTML = `<div class="card"><div class="row" style="justify-content:space-between;align-items:center"><div><h2 style="margin:0">${esc(s.full_name)}${s.arabic_name ? ` <span dir="rtl" lang="ar" class="note">${esc(s.arabic_name)}</span>` : ""}</h2><p class="note" style="margin:0">${esc([cl.name, s.student_number].filter(Boolean).join(" · "))} · inclusion this school year (since ${fmt(y0)})</p></div>
+      <div class="row">${on ? '<button class="btn ghost small" id="fullRec">Full record</button>' : isMgr ? '<button class="btn small" id="addReg">+ Add to the register</button>' : ""}<a class="btn ghost small" href="students.html?id=${esc(sid)}">← Student page</a></div></div>
+      <p class="lock" style="margin:10px 0 0">Confidential: for staff working with ${esc(s.full_name.split(" ")[0])} only.</p></div>
+    <div class="metrics"><div class="metric"><span>On the register</span><b>${on ? "Yes" : "No"}</b></div><div class="metric"><span>Active plans</span><b>${active.length}</b></div><div class="metric"><span>Targets achieved</span><b>${ts.length ? done + " of " + ts.length : "–"}</b></div><div class="metric"><span>Next review</span><b style="font-size:18px;color:${nr && dayDiff(nr) < 0 ? "var(--red)" : nr && dayDiff(nr) <= 14 ? "var(--amber)" : "var(--plum)"}">${nr ? fmt(nr) : "–"}</b></div>${isMgr ? `<div class="metric"><span>Parent meetings this year</span><b>${ms.filter(m => m.meeting_date >= y0).length}</b></div>` : ""}<div class="metric"><span>Referrals this year</span><b>${rf.filter(x => d10(x.created_at) >= y0).length}</b></div></div>
+    <div class="card"><h2>Needs</h2>${on ? `<p style="margin:0">${(r.categories || []).map(k => `<span class="tag ${k}">${CATS[k]}</span>`).join("")} ${LEVELS[r.support_level] ? `<span class="lvl ${LEVELS[r.support_level][0]}">${LEVELS[r.support_level][1]}</span>` : ""}</p>
+      ${(r.sod_needs || []).length ? `<p class="note" style="margin:6px 0 0"><b>Areas of need:</b> ${esc(r.sod_needs.join(", "))}</p>` : ""}${(r.gt_areas || []).length ? `<p class="note" style="margin:6px 0 0"><b>Gifted and talented in:</b> ${esc(r.gt_areas.join(", "))}</p>` : ""}${r.eal_stage ? `<p class="note" style="margin:6px 0 0"><b>English:</b> ${esc(r.eal_stage)}</p>` : ""}${r.other_need ? `<p class="note" style="margin:6px 0 0"><b>Other:</b> ${esc(r.other_need)}</p>` : ""}
+      ${(r.key_staff || []).length ? `<p class="note" style="margin:6px 0 0"><b>Key staff:</b> ${esc(r.key_staff.map(staffName).filter(Boolean).join(", "))}</p>` : ""}${r.summary ? `<p style="margin:10px 0 0"><b>What teachers should know:</b> ${esc(r.summary)}</p>` : ""}
+      ${isMgr && c.notes ? `<p style="margin:10px 0 0"><span class="lock">Confidential:</span> ${esc(c.notes)}</p>` : ""}<p class="note" style="margin:8px 0 0">${r.parent_consent ? "Parents know and agree" : "⚠️ Parents’ agreement not recorded yet"} · On the register since ${fmt(r.added_on)}</p>`
+      : `<p class="note" style="margin:0">Not on the inclusion register.${rf.length ? "" : " If you’re worried about this student, you can send a referral to the inclusion team."}</p>`}</div>
+    <div class="card"><h2>Support plans <span class="note">(${ps.length})</span></h2>${ps.length ? ps.map(planHtml).join("") : '<p class="note" style="margin:0">No plans.</p>'}</div>
+    <div id="provBox"></div>
+    ${rf.length ? `<div class="card"><h2>Referrals <span class="note">(${rf.length})</span></h2><div class="tablewrap"><table class="reg"><tr><th>Sent</th><th>About</th><th>Status</th><th></th></tr>${rf.map(x => `<tr><td style="white-space:nowrap">${fmt(d10(x.created_at))}</td><td>${esc([].concat(x.concerns || []).join(", "))}${x.urgency && URGENCY[x.urgency] ? ` <span class="note">· ${esc(URGENCY[x.urgency])}</span>` : ""}</td><td>${refTag(x)}</td><td>${typeof openRefCase === "function" ? `<button class="btn ghost small" data-ref="${esc(x.id)}">Open</button>` : ""}</td></tr>`).join("")}</table></div></div>` : ""}
+    ${isMgr ? `<div class="card"><div class="row" style="justify-content:space-between"><h2>Parent meetings <span class="note">(${ms.length})</span></h2>${on ? '<button class="btn small" id="newmeet">+ Log a meeting</button>' : ""}</div>${ms.length ? ms.map(meetHtml).join("") : '<p class="note" style="margin:0">No parent meetings logged.</p>'}</div>` : ""}
+    <div class="card"><h2>Notes from teachers <span class="note">(${ns.length})</span></h2>${on ? `<form id="nf" style="display:grid;gap:8px;margin-bottom:10px"><textarea name="n" rows="2" maxlength="1500" placeholder="How is it going? Add a quick note for the inclusion team"></textarea><div><button class="btn small">Add note</button></div></form>` : ""}
+      ${ns.length ? ns.map(n => `<div class="box"><p style="margin:0">${esc(n.body)}</p><p class="note" style="margin:6px 0 0">${esc(staffName(n.author_id) || "A teacher")} · ${fmt(d10(n.created_at))}</p></div>`).join("") : '<p class="note" style="margin:0">No notes yet.</p>'}</div>
+    <div class="card"><h2>This year, step by step <span class="note">(${year.length})</span></h2>${year.length ? year.map(([d, ic, h]) => `<div style="padding:8px 0;border-top:1px solid var(--line)"><span class="note" style="font-size:12.5px">${fmt(d)}</span><br>${ic} ${h}</div>`).join("") : '<p class="note" style="margin:0">Nothing recorded for this student yet this school year.</p>'}</div>`;
+  const fr = document.getElementById("fullRec"); if (fr) fr.onclick = () => openStudent(sid);
+  const ar = document.getElementById("addReg"); if (ar) ar.onclick = () => openEntry(null, sid);
+  const nm = document.getElementById("newmeet"); if (nm) nm.onclick = () => openMeeting(sid, null);
+  pane.querySelectorAll("[data-meet]").forEach(b => b.onclick = () => openMeeting(sid, b.dataset.meet));
+  pane.querySelectorAll("[data-plan]").forEach(b => b.onclick = () => openPlan(sid, b.dataset.plan));
+  pane.querySelectorAll("[data-iep]").forEach(b => b.onclick = () => openIEP(b.dataset.iep));
+  pane.querySelectorAll("[data-ref]").forEach(b => b.onclick = () => openRefCase(b.dataset.ref));
+  pane.querySelectorAll("[data-prog]").forEach(b => b.onclick = async () => { if (!isMgr) return;
+    const t = targets.find(x => String(x.id) === b.dataset.prog), order = ["n", "w", "a"], nx = order[(order.indexOf(t.progress || "n") + 1) % 3];
+    const { error } = await sb.from("inclusion_targets").update({ progress: nx, updated_at: new Date().toISOString() }).eq("id", t.id); if (error) return toast(error.message); t.progress = nx; studentPane(); });
+  const nf = document.getElementById("nf"); if (nf) nf.onsubmit = async e => { e.preventDefault(); const body = nf.n.value.trim(); if (!body) return;
+    const { error } = await sb.from("inclusion_notes").insert({ school_id: school.id, student_id: sid, author_id: me.id, body }); if (error) return toast(error.message); await load(); studentPane(); toast("Note added"); };
+  if (typeof provStudentHtml === "function") provStudentHtml(sid).then(x => { const b = document.getElementById("provBox"); if (b && x && x.trim()) b.innerHTML = `<div class="card"><h2>Interventions and transition</h2>${x}</div>`; });
+}
+function studentPage(){   // teachers: just this student's page, with a link to the rest of Inclusion
+  app.innerHTML = `<div class="phead"><div><h1 class="ptitle">Inclusion</h1><p class="note">${esc(school.name)}</p></div><button class="btn ghost" id="allInc">My students with additional needs</button></div><div id="pane"></div>`;
+  document.getElementById("allInc").onclick = () => { ui.tab = "referrals"; history.replaceState(null, "", "inclusion.html"); render(); };
+  studentPane();
+}
+
 function openStudent(sid){
   const s = stud(sid), r = regOf(sid) || {}, c = conf[sid] || {}, cl = cls(s.class_id) || {};
   if (window.nestLog) nestLog("inclusion", null, sid);
