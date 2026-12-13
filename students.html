@@ -48,6 +48,7 @@ table.grid th{font-size:13px;color:var(--muted);text-align:left;font-weight:700;
 .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin-top:8px}
 .legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.actbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:-2px 0 12px;padding:10px 12px;background:var(--bg);border-radius:12px}
 .chip{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:5px 12px;font-size:13px;font-weight:700;cursor:pointer}
 .chip[aria-pressed="true"]{background:var(--plum);color:#fff;border-color:var(--plum)}
 h3.strand{font-size:16px;font-weight:600;margin:18px 0 6px;color:var(--ink)}
@@ -128,7 +129,7 @@ const FACES = { 1: "😢", 2: "🙁", 3: "😐", 4: "🙂", 5: "😄" };
 const BAND = { below: "Below", inline: "In line", above: "Above" }, PROGW = { below: "Below expected", inline: "Expected", above: "Better than expected" };
 const STAFF_KID = "Staff child", isStaffKid = s => (s.groups || []).includes(STAFF_KID);   // children of staff, kept in the student's groups
 const CAT = { sod: ["SoD", "sod"], gt: ["G&T", "gt"], eal: ["EAL", "eal"], other: ["Other need", "other"] };
-let me, school, lead = false, classes = [], studs = [], myClassIds = [], reg = [], ui = { q: "", grade: "all", cls: "all", grp: "all", gen: "all", tab: "list" };
+let me, school, lead = false, classes = [], studs = [], myClassIds = [], reg = [], ui = { q: "", grade: "all", cls: "all", grp: "all", gen: "all", tab: "list", sel: new Set() };
 const age = d => { if (!d) return null; const b = new Date(d + "T00:00:00"), n = new Date(); let a = n.getFullYear() - b.getFullYear(); if (n < new Date(n.getFullYear(), b.getMonth(), b.getDate())) a--; return a; };
 const cls = id => classes.find(c => String(c.id) === String(id)) || {};
 const gName = g => { const G = window.SETUP && (window.SETUP.grades || []).find(x => x.id === g); return G ? G.name : g || ""; };
@@ -182,8 +183,9 @@ function list(){
       <select id="fp" aria-label="Group"><option value="all">All students</option><option value="reg" ${ui.grp === "reg" ? "selected" : ""}>On the inclusion register</option>${Object.entries(CAT).slice(0, 3).map(([k, v]) => `<option value="${k}" ${ui.grp === k ? "selected" : ""}>${v[0]}</option>`).join("")}<option value="staff" ${ui.grp === "staff" ? "selected" : ""}>Staff children</option></select>
       <select id="fgn" aria-label="More filters"><option value="all">Everyone</option><option value="boy" ${ui.gen === "boy" ? "selected" : ""}>Boys</option><option value="girl" ${ui.gen === "girl" ? "selected" : ""}>Girls</option><option value="em" ${ui.gen === "em" ? "selected" : ""}>Emirati</option><option value="nonem" ${ui.gen === "nonem" ? "selected" : ""}>Non-Emirati</option><option value="allergy" ${ui.gen === "allergy" ? "selected" : ""}>With allergies</option></select>
       <span class="note">${rows.length} shown</span></div>
-    ${rows.length ? `<div class="tablewrap"><table class="reg"><tr><th>Student</th><th class="hide-sm">Number</th><th>Class</th><th>Groups</th></tr>${rows.slice(0, 500).map(s => { const r = regOf(s.id), c = cls(s.class_id);
-      return `<tr><td><button class="nm" data-id="${esc(s.id)}">${esc(s.full_name)}</button>${MED[String(s.id)] ? ` <span title="Allergies: ${esc(MED[String(s.id)])}" style="color:var(--red)">🩺</span>` : ""}${s.arabic_name ? `<br><span class="note" dir="rtl" lang="ar">${esc(s.arabic_name)}</span>` : ""}</td><td class="hide-sm">${esc(s.student_number || "")}</td><td>${esc(c.name || "")}${c.grade_id ? `<br><span class="note">${esc(gName(c.grade_id))}</span>` : ""}</td>
+    ${rows.length ? actBar(rows) : ""}
+    ${rows.length ? `<div class="tablewrap"><table class="reg"><tr><th style="width:34px"><input type="checkbox" id="selAll" aria-label="Select all shown" ${rows.length && rows.slice(0, 500).every(s => ui.sel.has(String(s.id))) ? "checked" : ""}></th><th>Student</th><th class="hide-sm">Number</th><th>Class</th><th>Groups</th></tr>${rows.slice(0, 500).map(s => { const r = regOf(s.id), c = cls(s.class_id);
+      return `<tr><td><input type="checkbox" data-sel="${esc(s.id)}" aria-label="Select ${esc(s.full_name)}" ${ui.sel.has(String(s.id)) ? "checked" : ""}></td><td><button class="nm" data-id="${esc(s.id)}">${esc(s.full_name)}</button>${MED[String(s.id)] ? ` <span title="Allergies: ${esc(MED[String(s.id)])}" style="color:var(--red)">🩺</span>` : ""}${s.arabic_name ? `<br><span class="note" dir="rtl" lang="ar">${esc(s.arabic_name)}</span>` : ""}</td><td class="hide-sm">${esc(s.student_number || "")}</td><td>${esc(c.name || "")}${c.grade_id ? `<br><span class="note">${esc(gName(c.grade_id))}</span>` : ""}</td>
         <td>${r ? (r.categories || []).map(k => CAT[k] ? `<span class="tag ${CAT[k][1]}">${CAT[k][0]}</span>` : "").join("") : ""}${(s.groups || []).filter(g => !["SEN", "G&T", "EAL"].includes(g)).map(g => `<span class="tag other">${esc(g)}</span>`).join("")}</td></tr>`; }).join("")}</table></div>${rows.length > 500 ? '<p class="note">Showing the first 500. Search or filter to narrow down.</p>' : ""}`
       : `<p class="note" style="margin:0">${studs.length ? "No students match." : lead ? "No students yet. Add them in TwigNest → Classes and students." : "You don’t have a class linked in TwigNest yet."}</p>`}</div>`;
   const q = document.getElementById("q"); q.oninput = () => { ui.q = q.value; clearTimeout(q.t); q.t = setTimeout(() => { list(); const n = document.getElementById("q"); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 250); };
@@ -192,10 +194,81 @@ function list(){
   document.getElementById("fp").onchange = e => { ui.grp = e.target.value; list(); };
   document.getElementById("fgn").onchange = e => { ui.gen = e.target.value; list(); };
   const ib = document.getElementById("impB"); if (ib) ib.onclick = importDetails;
+  app.querySelectorAll("[data-act]").forEach(b => b.onclick = () => runAct(b.dataset.act, rows));
+  const as = document.getElementById("actSet"); if (as) as.onclick = actSettings;
+  const sc = document.getElementById("selClr"); if (sc) sc.onclick = e => { e.preventDefault(); ui.sel.clear(); list(); };
+  const keepY = () => { const y = window.scrollY; list(); window.scrollTo(0, y); };
+  app.querySelectorAll("[data-sel]").forEach(x => x.onchange = () => { x.checked ? ui.sel.add(x.dataset.sel) : ui.sel.delete(x.dataset.sel); keepY(); });
+  const sa = document.getElementById("selAll"); if (sa) sa.onchange = () => { rows.slice(0, 500).forEach(s => sa.checked ? ui.sel.add(String(s.id)) : ui.sel.delete(String(s.id))); keepY(); };
   const tb = document.getElementById("tplB"); if (tb) tb.onclick = template;
   app.querySelectorAll("[data-stab]").forEach(b => b.onclick = () => { ui.tab = b.dataset.stab; ui.tab === "groups" ? groupsView() : list(); });
   app.querySelectorAll("[data-id]").forEach(b => b.onclick = () => { history.pushState(null, "", "?id=" + b.dataset.id); profile(b.dataset.id); });
   window.scrollTo(0, 0);
+}
+
+/* ---------- Action buttons for the list (print, download, copy, email parents…); leaders switch each one on or off with ⚙ ---------- */
+const ACTIONS = { print: ["🖨", "Print list"], sheet: ["📝", "Sign-in sheet"], excel: ["⬇", "Download Excel"], copy: ["📋", "Copy list"], emails: ["✉️", "Copy parent emails"], mail: ["📨", "Email parents"], phones: ["📞", "Copy parent phones"] };
+const ACT_DEFAULT = ["print", "excel", "copy", "emails", "mail"];
+const actOn = () => { const a = ((window.SETUP || {}).studentActions || {}).on; return Array.isArray(a) ? a.filter(k => ACTIONS[k]) : ACT_DEFAULT; };
+function actBar(rows){
+  const on = actOn(), sel = rows.filter(s => ui.sel.has(String(s.id)));
+  if (!on.length && !lead) return "";
+  return `<div class="actbar">${on.map(k => `<button type="button" class="btn ghost small" data-act="${k}">${ACTIONS[k][0]} ${ACTIONS[k][1]}</button>`).join("")}
+    <span class="note">${sel.length ? `For the <b>${sel.length} selected</b> · <a href="#" id="selClr">clear</a>` : `For all ${rows.length} shown (tick students to choose)`}</span>${lead ? '<button type="button" class="btn ghost small" id="actSet" title="Choose which buttons show" style="margin-left:auto">⚙ Buttons</button>' : ""}</div>`;
+}
+const actTarget = rows => { const sel = rows.filter(s => ui.sel.has(String(s.id))); return sel.length ? sel : rows; };
+const filterLabel = () => [ui.grade !== "all" ? gName(ui.grade) : "", ui.cls !== "all" ? cls(ui.cls).name : "", ({ reg: "On the inclusion register", sod: "SoD", gt: "G&T", eal: "EAL", staff: "Staff children" })[ui.grp] || "",
+  ({ boy: "Boys", girl: "Girls", em: "Emirati", nonem: "Non-Emirati", allergy: "Allergies" })[ui.gen] || "", ui.q ? `“${ui.q}”` : ""].filter(Boolean).join(" · ") || (lead ? "All students" : "My students");
+async function contactsOf(list){
+  const out = {}, ids = list.map(s => String(s.id));
+  for (let i = 0; i < ids.length; i += 200) { const { data } = await sb.from("student_contacts").select("student_id,contacts").in("student_id", ids.slice(i, i + 200)); (data || []).forEach(x => out[x.student_id] = x.contacts || []); }
+  return out;
+}
+async function copyText(t, okMsg){ try { await navigator.clipboard.writeText(t); toastS(okMsg); } catch (_) { prompt("Copy this:", t); } }
+const toastS = m => { let t = document.getElementById("toastS"); if (!t) { t = document.createElement("div"); t.id = "toastS"; t.style.cssText = "position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--plum);color:#fff;padding:10px 18px;border-radius:999px;font-weight:700;z-index:99;box-shadow:0 8px 24px rgba(0,0,0,.2)"; document.body.appendChild(t); } t.textContent = m; t.hidden = false; clearTimeout(t.h); t.h = setTimeout(() => t.hidden = true, 2800); };
+function printPage(title, head, body){
+  const w = window.open("", "_blank"); if (!w) return alert("Please allow pop-ups to print.");
+  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>body{font-family:Arial,sans-serif;margin:24px;color:#222}h1{font-size:20px;margin:0 0 2px;color:#462D5B}p{margin:0 0 14px;color:#666;font-size:13px}table{width:100%;border-collapse:collapse;font-size:12.5px}th,td{border:1px solid #ccc;padding:6px 8px;text-align:left}th{background:#EDE6F5}tr{page-break-inside:avoid}</style></head><body>
+    <h1>${esc(title)}</h1><p>${esc(school.name)} · ${esc(filterLabel())} · ${new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}</p><table><tr>${head.map(h => `<th>${esc(h)}</th>`).join("")}</tr>${body.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</table>
+    <script>setTimeout(function(){window.print()},300)<\/script></body></html>`);
+  w.document.close();
+}
+const groupsOf = s => { const r = regOf(s.id); return [...(r ? (r.categories || []).map(k => CAT[k] ? CAT[k][0] : "") : []), ...(s.groups || []).filter(g => !["SEN", "G&T", "EAL"].includes(g))].filter(Boolean).join(", "); };
+async function runAct(k, rows){
+  const L = actTarget(rows); if (!L.length) return toastS("No students to use.");
+  if (k === "print") return printPage("Student list", ["#", "Student", "Number", "Class", "Groups"], L.map((s, i) => [i + 1, s.full_name, s.student_number || "", cls(s.class_id).name || "", groupsOf(s)]));
+  if (k === "sheet") return printPage("Sign-in sheet", ["#", "Student", "Class", "Time in", "Time out", "Signature"], L.map((s, i) => [i + 1, s.full_name, cls(s.class_id).name || "", "", "", ""]));
+  if (k === "copy") return copyText(["Student\tNumber\tClass\tGroups", ...L.map(s => [s.full_name, s.student_number || "", cls(s.class_id).name || "", groupsOf(s)].join("\t"))].join("\n"), `${L.length} student${L.length === 1 ? "" : "s"} copied. Paste into Excel, Word or an email.`);
+  if (k === "excel") { toastS("Preparing the file…"); const C = lead ? await contactsOf(L) : {};
+    const head = ["Student", "Arabic name", "Number", "Class", "Grade", "Gender", "Nationality", "Groups", ...(lead ? ["Parent 1", "Phone 1", "Email 1", "Parent 2", "Phone 2", "Email 2"] : [])];
+    const data = [head, ...L.map(s => { const c = C[String(s.id)] || []; return [s.full_name, s.arabic_name || "", s.student_number || "", cls(s.class_id).name || "", gName(cls(s.class_id).grade_id), s.gender === "boy" ? "Boy" : s.gender === "girl" ? "Girl" : "", s.nationality || "", groupsOf(s),
+      ...(lead ? [0, 1].flatMap(n => c[n] ? [[c[n].name, c[n].relation ? "(" + c[n].relation + ")" : ""].filter(Boolean).join(" "), c[n].phone || "", c[n].email || ""] : ["", "", ""]) : [])]; })];
+    if (!window.XLSX) return alert("The Excel tool didn’t load. Please refresh the page and try again.");
+    const ws = XLSX.utils.aoa_to_sheet(data), wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Students"); XLSX.writeFile(wb, "Students - " + filterLabel().replace(/[^\w\s-]+/g, "").slice(0, 60) + ".xlsx"); return; }
+  const C = await contactsOf(L), em = [...new Set(L.flatMap(s => (C[String(s.id)] || []).map(c => String(c.email || "").trim()).filter(e => /@/.test(e))))];
+  const ph = [...new Set(L.flatMap(s => (C[String(s.id)] || []).map(c => String(c.phone || "").trim()).filter(Boolean)))];
+  const missing = L.filter(s => !(C[String(s.id)] || []).some(c => k === "phones" ? c.phone : /@/.test(c.email || ""))).length, miss = missing ? ` ${missing} student${missing === 1 ? " has" : "s have"} none recorded.` : "";
+  if (k === "phones") return ph.length ? copyText(ph.join("\n"), `${ph.length} phone number${ph.length === 1 ? "" : "s"} copied.${miss}`) : toastS("No parent phone numbers recorded for these students.");
+  if (!em.length) return toastS("No parent emails recorded for these students. Add them with Import student details.");
+  if (k === "emails") return copyText(em.join("; "), `${em.length} parent email${em.length === 1 ? "" : "s"} copied.${miss}`);
+  if (k === "mail") { const url = "mailto:?bcc=" + encodeURIComponent(em.join(",")) + "&subject=" + encodeURIComponent(school.name);
+    if (url.length > 1900) return copyText(em.join("; "), `That’s too many addresses for your email app to open at once, so the ${em.length} emails were copied: paste them into Bcc.`);
+    location.href = url; toastS(`Opening your email app with ${em.length} parent${em.length === 1 ? "" : "s"} in Bcc.${miss}`); }
+}
+function actSettings(){
+  const on = new Set(actOn()), dl = document.getElementById("dlg") || Object.assign(document.createElement("dialog"), { id: "dlg" }); document.body.appendChild(dl);
+  dl.innerHTML = `<form class="dlg"><h2>Action buttons</h2><p class="note" style="margin:0">Choose which buttons show above the student list, for everyone in your school.</p>
+    <div style="display:grid;gap:8px">${Object.entries(ACTIONS).map(([k, [ic, l]]) => `<label style="display:flex;gap:10px;align-items:center;font-weight:700;border:1px solid var(--line);border-radius:12px;padding:10px 12px"><input type="checkbox" value="${k}" ${on.has(k) ? "checked" : ""}> ${ic} ${l}<span class="note" style="font-weight:400;margin-left:auto">${{ print: "a printable list", sheet: "for trips and events", excel: "with parent contacts for leaders", copy: "paste into Excel or Word", emails: "to paste into an email", mail: "opens your email app (Bcc)", phones: "for calls or WhatsApp" }[k]}</span></label>`).join("")}</div>
+    <p class="note" style="margin:0">They act on the students shown, or on the ones you tick.</p>
+    <div class="row" style="justify-content:flex-end"><button type="button" class="btn ghost" data-x>Cancel</button><button class="btn">Save</button></div></form>`;
+  dl.querySelector("[data-x]").onclick = () => dl.close();
+  dl.querySelector("form").onsubmit = async e => { e.preventDefault(); const pick = [...dl.querySelectorAll("input:checked")].map(x => x.value);
+    const { data: row, error: e1 } = await sb.from("school_setups").select("id,config").eq("school_id", school.id).order("updated_at", { ascending: false }).limit(1).maybeSingle();
+    if (e1 || !row) return alert("This wasn’t saved: " + (e1 ? e1.message : "please finish School setup first."));
+    const cfg = row.config || {}; cfg.studentActions = { on: pick };
+    const { error } = await sb.from("school_setups").update({ config: cfg }).eq("id", row.id); if (error) return alert("This wasn’t saved: " + error.message);
+    window.SETUP = Object.assign(window.SETUP || {}, { studentActions: { on: pick } }); dl.close(); toastS("Saved. Everyone in your school sees these buttons."); list(); };
+  dl.showModal();
 }
 
 /* ---------- One student, everything in one place ---------- */
