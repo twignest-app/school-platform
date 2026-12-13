@@ -145,7 +145,8 @@ const pctCls = p => p == null ? "" : p >= 95 ? "good" : p >= 90 ? "warn" : "bad"
 let notes = [];
 async function loadNotes(){ try { const since = ymd(new Date(Date.now() - 60 * 864e5)); notes = await fetchAll(() => sb.from("att_parent_notes").select("*").eq("school_id", String(school.id)).gte("day_to", since).order("created_at", { ascending: false }).order("id")); } catch (_) { notes = []; } }
 const noteFor = (sid, day, st) => notes.find(n => n.student_id === String(sid) && n.day_from <= day && n.day_to >= day && (!st || n.status === st));
-let me, school, lead = false, grades = [], classes = [], myClassIds = [], studs = [], marks = [], ui = { tab: location.hash === "#today" ? "today" : "register", cls: null, day: ymd(new Date()), range: 30 };
+const PSID = new URLSearchParams(location.search).get("student");   // ?student=ID opens that student's whole year
+let me, school, lead = false, grades = [], classes = [], myClassIds = [], studs = [], marks = [], ui = { tab: PSID ? "student" : location.hash === "#today" ? "today" : "register", cls: null, day: ymd(new Date()), range: 30 };
 const cls = id => classes.find(c => String(c.id) === String(id)) || {};
 function fail(t){ app.innerHTML = `<div class="card"><div class="msg">${esc(t)}</div></div>`; }
 async function fetchAll(q){ const out = []; for (let f = 0; ; f += 1000) { const { data, error } = await q().range(f, f + 999); if (error) throw error; out.push(...data); if (data.length < 1000) break; } return out; }
@@ -198,11 +199,12 @@ async function loadMarks(){
 const markOf = (sid, day) => marks.find(m => String(m.student_id) === String(sid) && m.day === day);
 
 function draw(){
-  const tabs = [["register", "Take the register"], ["desk", "Front desk"], ...(lead ? [["today", "Today"], ["trends", "Trends and students"], ["asettings", "Settings"]] : [["mine", "My classes"]])];
+  const ps = PSID && studs.find(x => String(x.id) === String(PSID));
+  const tabs = [...(PSID ? [["student", ps ? ps.full_name.split(" ")[0] + "’s year" : "Student"]] : []), ["register", "Take the register"], ["desk", "Front desk"], ...(lead ? [["today", "Today"], ["trends", "Trends and students"], ["asettings", "Settings"]] : [["mine", "My classes"]])];
   app.innerHTML = `<div class="phead"><div><h1 class="ptitle">Attendance</h1><p class="note">${esc(school.name)} · The daily register.</p></div></div>
     <div class="tabs" role="tablist">${tabs.map(([k, l]) => `<button class="tab" role="tab" aria-selected="${ui.tab === k}" data-tab="${k}">${l}</button>`).join("")}</div><div id="pane"></div>`;
   app.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { ui.tab = b.dataset.tab; draw(); });
-  const r = ({ register: registerPane, desk: deskPane, asettings: attSettingsPane, today: todayPane, trends: trendsPane, mine: minePane })[ui.tab]();
+  const r = ({ register: registerPane, desk: deskPane, asettings: attSettingsPane, today: todayPane, trends: trendsPane, mine: minePane, student: studentPane })[ui.tab]();
   if (ui.tab === "register") Promise.resolve(r).then(() => loadReqs()).then(deskNews).catch(() => {});
 }
 
@@ -457,6 +459,41 @@ function trendsPane(){
     <div class="card"><h2>Day by day</h2>${daily.length ? `<div style="display:flex;align-items:flex-end;gap:3px;height:120px">${daily.map(([d, p]) => `<div title="${fmt(d)}: ${p}%" style="flex:1;min-width:4px;height:${Math.max(4, (p - 70) / 30 * 100)}%;background:${p >= 95 ? "#3F8A4B" : p >= 90 ? "#C98A2B" : "#B4473A"};border-radius:4px 4px 0 0"></div>`).join("")}</div><p class="note">Each bar is a school day (the scale starts at 70%). Green 95% or more, amber 90–94%, red below 90%.</p>` : '<p class="note" style="margin:0">No registers in this period yet.</p>'}</div>
     <div class="card"><h2>Students below 95% <span class="note">(${low.length})</span></h2>${low.length ? `<div class="tablewrap"><table class="reg"><tr><th>Student</th><th>Class</th><th>Attendance</th><th>Days absent</th><th class="hide-sm">Unauthorised</th><th class="hide-sm">Late</th></tr>${low.map(([s, a, p]) => `<tr><td><a class="nm" href="students.html?id=${esc(s.id)}">${esc(s.full_name)}</a></td><td>${esc(cls(s.class_id).name || "")}</td><td class="pct ${pctCls(p)}">${p}%</td><td>${a.abs}</td><td class="hide-sm">${a.unex}</td><td class="hide-sm">${a.late}</td></tr>`).join("")}</table></div>` : '<p class="note" style="margin:0">Every student is at 95% or above.</p>'}</div>`;
   document.getElementById("rg").onchange = e => { ui.range = +e.target.value; trendsPane(); };
+}
+
+/* ---------- One student: the whole school year (opened from the student page) ---------- */
+function studentPane(){
+  const pane = document.getElementById("pane"), s = studs.find(x => String(x.id) === String(PSID));
+  if (!s) { pane.innerHTML = '<div class="card"><p class="note" style="margin:0">This student isn’t in your classes, so their attendance can’t be shown here.</p></div>'; return; }
+  const now = new Date(), today = ymd(now), y0 = (now.getMonth() >= 7 ? now.getFullYear() : now.getFullYear() - 1) + "-08-01";
+  const M = marks.filter(m => String(m.student_id) === String(s.id) && m.day >= y0).sort((a, b) => a.day.localeCompare(b.day));
+  const n = M.length, inn = M.filter(m => attended(m.status)).length, p = n ? Math.round(inn / n * 100) : null;
+  const cnt = st => M.filter(m => m.status === st).length, early = M.filter(m => m.left_early_at).length;
+  const C = { present: "#3F8A4B", late: "#C9A227", excused: "#6E9BD8", absent: "#B4473A" };
+  const step = p == null ? "" : p < AS.steps.leader ? "Leadership" : p < AS.steps.meeting ? "Attendance meeting" : p < AS.steps.letter ? "Letter and phone call" : p < AS.steps.watch ? "Watch: a friendly chat" : "";
+  const months = []; for (let d = new Date(y0 + "T00:00:00"); d <= now; d.setMonth(d.getMonth() + 1)) months.push([d.getFullYear(), d.getMonth()]);
+  const why = m => [m.reason_code, m.reason].filter(Boolean).join(" · ");
+  const monthCard = ([y, mo]) => {
+    const key = y + "-" + String(mo + 1).padStart(2, "0"), first = new Date(y, mo, 1), dim = new Date(y, mo + 1, 0).getDate(), skip = (first.getDay() + 6) % 7;
+    const mm = M.filter(m => m.day.slice(0, 7) === key), mp = mm.length ? Math.round(mm.filter(m => attended(m.status)).length / mm.length * 100) : null;
+    let cells = "MTWTFSS".split("").map(l => `<span style="font-size:11px;color:var(--muted);font-weight:800">${l}</span>`).join("");
+    for (let i = 0; i < skip; i++) cells += "<span></span>";
+    for (let d = 1; d <= dim; d++) { const k = ymd(new Date(y, mo, d)), m = mm.find(x => x.day === k);
+      const tip = fmt(k) + (m ? ": " + (ST[m.status] ? ST[m.status][2] : m.status) + (m.arrived_at ? ", arrived " + String(m.arrived_at).slice(0, 5) : "") + (m.left_early_at ? ", left early " + String(m.left_early_at).slice(0, 5) : "") + (why(m) ? " · " + why(m) : "") : k > today ? "" : ": no register");
+      cells += `<span title="${esc(tip)}" style="display:flex;align-items:center;justify-content:center;height:26px;border-radius:7px;font-size:12px;font-weight:700;${m ? `background:${C[m.status] || "#ccc"};color:${m.status === "late" ? "#2E2140" : "#fff"};` : `background:var(--bg);color:var(--muted);`}${k > today ? "opacity:.35;" : ""}${m && m.left_early_at ? "box-shadow:inset 0 0 0 2px var(--plum);" : ""}">${d}</span>`; }
+    return `<div style="border:1px solid var(--line);border-radius:14px;padding:12px"><div class="row" style="justify-content:space-between;margin-bottom:6px"><b>${first.toLocaleDateString("en-GB", { month: "long", year: "numeric" })}</b><span class="pct ${pctCls(mp)}" style="font-weight:800">${mp == null ? "–" : mp + "%"}</span></div>
+      <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center">${cells}</div></div>`; };
+  const away = M.filter(m => m.status !== "present" || m.left_early_at).reverse();
+  const what = m => (m.status === "late" ? "Late" + (m.arrived_at ? ", arrived " + esc(String(m.arrived_at).slice(0, 5)) : "") + (m.minutes_late ? ` (${m.minutes_late} min)` : "") : m.status === "present" ? "Present" : ST[m.status] ? ST[m.status][2] : esc(m.status))
+    + (m.left_early_at ? `<br><span class="note">Left early at ${esc(String(m.left_early_at).slice(0, 5))}${m.collected_by ? " with " + esc(m.collected_by) : ""}${m.left_reason ? " · " + esc(m.left_reason) : ""}</span>` : "");
+  pane.innerHTML = `<div class="card"><div class="row" style="justify-content:space-between;align-items:center"><div class="row"><span style="font-size:34px">${avOf(s.id)}</span><div><h2 style="margin:0">${esc(s.full_name)}</h2><p class="note" style="margin:0">${esc(cls(s.class_id).name || "")} · attendance this school year (since ${fmt(y0)})</p></div></div>
+      <a class="btn ghost small" href="students.html?id=${esc(s.id)}">← Student page</a></div></div>
+    <div class="metrics"><div class="metric"><span>Attendance</span><b class="pct ${pctCls(p)}">${p == null ? "–" : p + "%"}</b></div><div class="metric"><span>Days in school</span><b>${inn} of ${n}</b></div><div class="metric"><span>Authorised absence</span><b>${cnt("excused")}</b></div><div class="metric"><span>Unauthorised absence</span><b style="color:var(--red)">${cnt("absent")}</b></div><div class="metric"><span>Late</span><b style="color:var(--amber)">${cnt("late")}</b></div><div class="metric"><span>Left early</span><b>${early}</b></div></div>
+    ${step ? `<div class="card" style="border-left:5px solid ${p < AS.steps.meeting ? "var(--red)" : "var(--amber)"}"><p style="margin:0"><b>Follow-up step:</b> ${step} <span class="note">(attendance is below ${p < AS.steps.leader ? AS.steps.leader : p < AS.steps.meeting ? AS.steps.meeting : p < AS.steps.letter ? AS.steps.letter : AS.steps.watch}%)</span></p></div>` : ""}
+    <div class="card"><h2>Month by month</h2>${n ? `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px">${months.map(monthCard).join("")}</div>
+      <div class="legend"><span><i style="background:${C.present}"></i>Present</span><span><i style="background:${C.late}"></i>Late</span><span><i style="background:${C.excused}"></i>Authorised absence</span><span><i style="background:${C.absent}"></i>Unauthorised absence</span><span><i style="background:var(--bg);box-shadow:inset 0 0 0 2px var(--plum)"></i>Left early (outlined)</span><span><i style="background:var(--bg);border:1px solid var(--line)"></i>No register</span></div>` : '<p class="note" style="margin:0">No registers taken for this student yet this school year.</p>'}</div>
+    <div class="card"><h2>Absences, lates and early pickups <span class="note">(${away.length})</span></h2>${away.length ? `<div class="tablewrap"><table class="reg"><tr><th>Date</th><th>What</th><th>Reason</th><th class="hide-sm">Form</th></tr>${away.map(m => `<tr><td style="white-space:nowrap">${fmt(m.day)}</td><td><span style="display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;background:${C[m.status] || "#ccc"}"></span>${what(m)}</td><td>${esc(why(m)) || '<span class="note">–</span>'}</td><td class="hide-sm">${m.doc_path ? `<a href="#" data-doc="${esc(m.doc_path)}">${esc(m.doc_name || "Form")}</a>` : '<span class="note">–</span>'}</td></tr>`).join("")}</table></div>` : '<p class="note" style="margin:0">Full attendance so far: no absences, lates or early pickups.</p>'}</div>`;
+  pane.querySelectorAll("[data-doc]").forEach(a => a.onclick = async e => { e.preventDefault(); const u = await docUrl(a.dataset.doc); if (u) window.open(u, "_blank"); });
 }
 
 /* ---------- Teachers: my classes ---------- */

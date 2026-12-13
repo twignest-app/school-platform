@@ -217,7 +217,7 @@ async function profile(id){
       <section class="card" id="medCard"><div class="row" style="justify-content:space-between"><h2>Medical</h2>${lead ? '<button class="btn ghost small" data-edit="med">Edit</button>' : ""}</div><div id="med"><p class="note">Loading…</p></div></section>
       <section class="card"><div class="row" style="justify-content:space-between"><h2>Family contacts</h2>${lead ? '<button class="btn ghost small" data-edit="fam">Edit</button>' : ""}</div><div id="fam"><p class="note">Loading…</p></div></section>
       <section class="card"><div class="row" style="justify-content:space-between"><h2>Behaviour</h2><a class="btn ghost small" href="behaviour.html">Behaviour →</a></div><div id="bh"><p class="note">Loading…</p></div></section>
-      <section class="card"><div class="row" style="justify-content:space-between"><h2>Attendance</h2><a class="btn ghost small" href="attendance.html">Attendance →</a></div><div id="att"><p class="note">Loading…</p></div></section>
+      <section class="card"><div class="row" style="justify-content:space-between"><h2>Attendance</h2><a class="btn ghost small" href="attendance.html?student=${encodeURIComponent(s.id)}">Attendance →</a></div><div id="att"><p class="note">Loading…</p></div></section>
     </div></div>`;
   document.getElementById("bk").onclick = back; window.scrollTo(0, 0);
   if (lead) document.querySelector(".ph").insertAdjacentHTML("beforeend", '<button class="btn ghost small" id="editDet" style="margin-left:auto">Edit details</button>');
