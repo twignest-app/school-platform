@@ -148,7 +148,8 @@ const dayStr = d => { const x = d || new Date(); return x.getFullYear() + "-" + 
 const today = () => dayStr();
 const fmt = d => d ? new Date(d + "T00:00:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }) : "";
 let me, school, isTeam = false, isLead = false, staff = [], classes = [], studs = [], myClassIds = [], checks = [], reg = [];
-let ui = { tab: location.hash === "#surveys" ? "surveys" : "today", days: 7 };
+const PSID = new URLSearchParams(location.search).get("student");   // ?student=ID opens that student's whole year
+let ui = { tab: PSID ? "student" : location.hash === "#surveys" ? "surveys" : "today", days: 7 };
 
 function fail(t){ app.innerHTML = `<div class="card"><div class="msg">${esc(t)}</div><p style="margin-top:14px"><a class="btn ghost" href="./">← Back to ${esc(PLATFORM)}</a></p></div>`; }
 async function fetchAll(q){ const out = []; for (let f = 0; ; f += 1000) { const { data, error } = await q().range(f, f + 999); if (error) throw error; out.push(...data); if (data.length < 1000) break; } return out; }
@@ -196,14 +197,15 @@ async function load(){
 function render(){
   const myClasses = classes.filter(c => myClassIds.includes(String(c.id)));
   const openC = sg => concerns.filter(c => !!c.safeguarding === sg && c.status !== "closed").length;
-  const tabs = [["today", "Today"], ...(isTeam ? [["concerns", "Concerns" + (openC(false) ? " (" + openC(false) + ")" : "")]] : []), ...(isDSL() ? [["safeguarding", "Safeguarding" + (openC(true) ? " (" + openC(true) + ")" : "")]] : []), ["surveys", "Surveys"], ...(isTeam ? [["overview", "Overview"], ["evidence", "Evidence"]] : []), ...(isLead ? [["team", "Wellbeing team"]] : [])];
+  const ps = PSID && stud(PSID);
+  const tabs = [...(PSID ? [["student", ps ? ps.full_name.split(" ")[0] + "’s year" : "Student"]] : []), ["today", "Today"], ...(isTeam ? [["concerns", "Concerns" + (openC(false) ? " (" + openC(false) + ")" : "")]] : []), ...(isDSL() ? [["safeguarding", "Safeguarding" + (openC(true) ? " (" + openC(true) + ")" : "")]] : []), ["surveys", "Surveys"], ...(isTeam ? [["overview", "Overview"], ["evidence", "Evidence"]] : []), ...(isLead ? [["team", "Wellbeing team"]] : [])];
   app.innerHTML = `<div class="phead"><div><h1 class="ptitle">Wellbeing</h1><p class="note">${esc(school.name)} · Short daily check-ins, so the right adult hears when a student needs to talk.</p></div>
     <div class="row"><button class="btn ghost" data-logc="">Log a concern</button>${myClasses.length ? `<select id="kc" aria-label="Class">${myClasses.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("")}</select><button class="btn" id="startK">▶ Start the class check-in</button>` : ""}</div></div>
     ${tabs.length > 1 ? `<div class="tabs" role="tablist">${tabs.map(([k, l]) => `<button class="tab" role="tab" aria-selected="${ui.tab === k}" data-tab="${k}">${l}</button>`).join("")}</div>` : ""}
     <div id="pane"></div>`;
   const sk = document.getElementById("startK"); if (sk) sk.onclick = () => startKiosk(document.getElementById("kc").value);
   app.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { ui.tab = b.dataset.tab; render(); });
-  ({ today: todayPane, concerns: concernsPane, safeguarding: concernsPane, surveys: () => surveysPane(), evidence: () => wbEvidencePane(), overview: overviewPane, team: teamPane })[ui.tab]();
+  ({ today: todayPane, concerns: concernsPane, safeguarding: concernsPane, surveys: () => surveysPane(), evidence: () => wbEvidencePane(), overview: overviewPane, team: teamPane, student: studentPane })[ui.tab]();
   bindCC(app);
 }
 
@@ -240,6 +242,38 @@ function repeatedLow(){
   return Object.entries(by).filter(([, l]) => l.length >= 2).map(([id, l]) => [stud(id), l.length, l.sort((a, b) => b.day.localeCompare(a.day))[0]]).filter(x => x[0]);
 }
 function moodBar(list){ const n = list.length; if (!n) return '<div class="mbar"></div>'; return `<div class="mbar">${FACES.map(f => { const k = list.filter(c => c.mood === f[0]).length; return k ? `<i title="${f[2]}: ${k}" style="width:${k / n * 100}%;background:${f[3]}"></i>` : ""; }).join("")}</div>`; }
+
+/* ---------- One student: the whole school year (opened from the student page) ---------- */
+async function studentPane(){
+  const pane = document.getElementById("pane"), s = stud(PSID);
+  if (!s) { pane.innerHTML = '<div class="card"><p class="note" style="margin:0">This student isn’t in your classes, so their wellbeing can’t be shown here.</p></div>'; return; }
+  pane.innerHTML = '<div class="card"><p class="note" style="margin:0">Loading…</p></div>';
+  if (window.nestLog) nestLog("wellbeing", null, s.id);
+  const now = new Date(), t = today(), y0 = (now.getMonth() >= 7 ? now.getFullYear() : now.getFullYear() - 1) + "-08-01";
+  let C = []; try { C = await fetchAll(() => sb.from("wellbeing_checkins").select("*").eq("student_id", s.id).gte("day", y0).order("day")); } catch (_) { C = checks.filter(c => String(c.student_id) === String(s.id)); }
+  const n = C.length, avg = n ? (C.reduce((a, c) => a + c.mood, 0) / n).toFixed(1) : null, low = C.filter(c => c.mood <= 2), talks = C.filter(c => c.talk);
+  const cs = concerns.filter(c => String(c.student_id) === String(s.id)), openCs = cs.filter(c => c.status !== "closed");
+  const last14 = C.filter(c => c.day >= dayStr(new Date(Date.now() - 13 * 864e5))), lowRecent = last14.filter(c => c.mood <= 2).length;
+  const months = []; for (let d = new Date(y0 + "T00:00:00"); d <= now; d.setMonth(d.getMonth() + 1)) months.push([d.getFullYear(), d.getMonth()]);
+  const monthCard = ([y, mo]) => {
+    const key = y + "-" + String(mo + 1).padStart(2, "0"), first = new Date(y, mo, 1), dim = new Date(y, mo + 1, 0).getDate(), skip = (first.getDay() + 6) % 7;
+    const mm = C.filter(c => c.day.slice(0, 7) === key), ma = mm.length ? (mm.reduce((a, c) => a + c.mood, 0) / mm.length).toFixed(1) : null;
+    let cells = "MTWTFSS".split("").map(l => `<span style="font-size:11px;color:var(--muted);font-weight:800">${l}</span>`).join("");
+    for (let i = 0; i < skip; i++) cells += "<span></span>";
+    for (let d = 1; d <= dim; d++) { const k = dayStr(new Date(y, mo, d)), c = mm.find(x => x.day === k), f = c ? face(c.mood) : null;
+      cells += `<span title="${esc(fmt(k) + (c ? ": " + f[2] + (c.talk ? ", wanted to talk" : "") + (c.follow_note ? " · " + c.follow_note : "") : ""))}" style="display:flex;align-items:center;justify-content:center;height:28px;border-radius:7px;font-size:${c ? 17 : 11}px;${c ? `background:${f[3]}22;` : "background:var(--bg);color:var(--muted);"}${c && c.talk ? "box-shadow:inset 0 0 0 2px var(--red);" : ""}${k > t ? "opacity:.35;" : ""}">${c ? f[1] : d}</span>`; }
+    return `<div style="border:1px solid var(--line);border-radius:14px;padding:12px"><div class="row" style="justify-content:space-between;margin-bottom:6px"><b>${first.toLocaleDateString("en-GB", { month: "long", year: "numeric" })}</b><span class="note">${ma ? "average " + ma + (ma >= 1 ? " " + face(Math.round(ma))[1] : "") : "no check-ins"}</span></div>
+      <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center">${cells}</div></div>`; };
+  pane.innerHTML = `<div class="card"><div class="row" style="justify-content:space-between;align-items:center"><div><h2 style="margin:0">${esc(s.full_name)}</h2><p class="note" style="margin:0">${esc((cls(s.class_id) || {}).name || "")} · wellbeing this school year (since ${fmt(y0)})</p></div>
+      <div class="row"><button class="btn ghost small" data-logc="${esc(s.id)}">Log a concern</button><a class="btn ghost small" href="students.html?id=${esc(s.id)}">← Student page</a></div></div></div>
+    <div class="metrics"><div class="metric"><span>Check-ins</span><b>${n}</b></div><div class="metric"><span>Average mood (1 to 5)</span><b>${avg ? avg + " " + face(Math.round(avg))[1] : "–"}</b></div><div class="metric"><span>Sad or very sad days</span><b style="color:var(--red)">${low.length}</b></div><div class="metric"><span>Asked to talk</span><b>${talks.length}</b></div><div class="metric"><span>Open concerns</span><b>${openCs.length}</b></div></div>
+    ${lowRecent >= 2 ? `<div class="card" style="border-left:5px solid var(--red)"><p style="margin:0"><b>Low on ${lowRecent} days in the last 2 weeks.</b> <span class="note">Consider a check-in with ${esc(s.full_name.split(" ")[0])}, or logging a concern for the wellbeing team.</span></p></div>` : ""}
+    <div class="card"><h2>Mood mix</h2>${n ? moodBar(C) + `<div class="legend">${FACES.map(f => `<span><i style="background:${f[3]}"></i>${f[1]} ${f[2]} (${C.filter(c => c.mood === f[0]).length})</span>`).join("")}</div>` : '<p class="note" style="margin:0">No check-ins yet this school year.</p>'}</div>
+    ${n ? `<div class="card"><h2>Month by month</h2><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px">${months.map(monthCard).join("")}</div><p class="note" style="margin:8px 0 0">Each face is that day’s check-in. A red outline means ${esc(s.full_name.split(" ")[0])} asked to talk to someone. Hover for details.</p></div>` : ""}
+    <div class="card"><h2>Asked to talk <span class="note">(${talks.length})</span></h2>${talks.length ? `<div class="tablewrap"><table class="reg"><tr><th>Date</th><th>Mood</th><th>Follow-up</th></tr>${talks.slice().reverse().map(c => `<tr><td style="white-space:nowrap">${fmt(c.day)}</td><td class="mood">${face(c.mood)[1]} <span class="note">${face(c.mood)[2]}</span></td><td>${c.followed_up_at ? `Followed up${c.followed_up_by && sName(c.followed_up_by) ? " by " + esc(sName(c.followed_up_by)) : ""}${c.follow_note ? `<br><span class="note">${esc(c.follow_note)}</span>` : ""}` : '<b style="color:var(--red)">Not followed up yet</b>'}</td></tr>`).join("")}</table></div>` : '<p class="note" style="margin:0">Hasn’t asked to talk this year.</p>'}</div>
+    <div class="card"><div class="row" style="justify-content:space-between"><h2>Concerns <span class="note">(that you can see)</span></h2><button class="btn small" data-logc="${esc(s.id)}">Log a concern</button></div>${cs.length ? cTable(cs) : '<p class="note" style="margin:0">No concerns logged that you can see.</p>'}</div>`;
+  bindCC(pane);
+}
 
 function overviewPane(){
   const pane = document.getElementById("pane"), since = dayStr(new Date(Date.now() - (ui.days - 1) * 864e5));
