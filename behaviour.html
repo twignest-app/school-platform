@@ -167,7 +167,8 @@ const DEFAULTS = { merits: ["Kindness", "Effort", "Respect", "Responsibility", "
   incidents: { low: ["Disrupting learning", "Not following instructions", "Uniform", "Homework not done", "Lateness to lesson"], medium: ["Disrespect to staff", "Unkind words", "Repeated low-level disruption", "Misuse of devices"], high: ["Physical aggression", "Bullying", "Unsafe behaviour", "Damage to property", "Leaving class without permission"] },
   actions: ["Verbal reminder", "Moved seat", "Time out", "Restorative conversation", "Lost break or privilege", "Parents contacted", "Referred to a leader"] };
 const LV = { low: "Low", medium: "Medium", high: "High" };
-let me, school, lead = false, cfg = DEFAULTS, classes = [], myClassIds = [], studs = [], evs = [], ui = { tab: "log", cls: null, pick: new Set(), range: 30 };
+const PSID = new URLSearchParams(location.search).get("student");   // ?student=ID opens that student's whole year
+let me, school, lead = false, cfg = DEFAULTS, classes = [], myClassIds = [], studs = [], evs = [], ui = { tab: PSID ? "student" : "log", cls: null, pick: new Set(), range: 30 };
 const cls = id => classes.find(c => String(c.id) === String(id)) || {};
 const sName = id => (studs.find(s => String(s.id) === String(id)) || { full_name: "Student" }).full_name;
 function fail(t){ app.innerHTML = `<div class="card"><div class="msg">${esc(t)}</div></div>`; }
@@ -200,12 +201,13 @@ async function fetchAll(q){ const out = []; for (let f = 0; ; f += 1000) { const
 async function load(){ try { const data = await fetchAll(() => sb.from("bh_avatars").select("student_id,avatar").eq("school_id", String(school.id)).order("student_id")); avatars = {}; (data || []).forEach(a => avatars[a.student_id] = a.avatar); } catch (_) {} const since = ymd(new Date(Date.now() - 365 * 864e5)); evs = await fetchAll(() => sb.from("behaviour_events").select("*").eq("school_id", school.id).gte("happened_on", since).order("created_at", { ascending: false })); }
 
 function draw(){
-  const tabs = [["log", "Log"], ["steps", "Steps"], ["cards", "Daily cards"], ["recent", lead ? "Recent" : "My classes"], ...(lead ? [["overview", "Overview"], ["settings", "Settings"]] : [])];
+  const ps = PSID && studs.find(x => String(x.id) === String(PSID));
+  const tabs = [...(PSID ? [["student", ps ? ps.full_name.split(" ")[0] + "’s year" : "Student"]] : []), ["log", "Log"], ["steps", "Steps"], ["cards", "Daily cards"], ["recent", lead ? "Recent" : "My classes"], ...(lead ? [["overview", "Overview"], ["settings", "Settings"]] : [])];
   const open = evs.filter(e => e.kind === "incident" && e.level === "high" && e.status === "open").length;
   app.innerHTML = `<div class="phead"><div><h1 class="ptitle">Behaviour</h1><p class="note">${esc(school.name)} · Celebrate the positives, and follow up incidents.</p></div></div>
     <div class="tabs" role="tablist">${tabs.map(([k, l]) => `<button class="tab" role="tab" aria-selected="${ui.tab === k}" data-tab="${k}">${l}${k === "recent" && lead && open ? ` (${open})` : ""}</button>`).join("")}</div><div id="pane"></div>`;
   app.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { ui.tab = b.dataset.tab; draw(); });
-  ({ log: logPane, steps: () => stepsPane(), cards: () => cardsPane(), recent: recentPane, overview: overviewPane, settings: settingsPane })[ui.tab]();
+  ({ log: logPane, steps: () => stepsPane(), cards: () => cardsPane(), recent: recentPane, overview: overviewPane, settings: settingsPane, student: studentPane })[ui.tab]();
 }
 
 /* ---------- Log: pick students, then a merit or an incident ---------- */
@@ -276,6 +278,38 @@ function recentPane(){
   pane.innerHTML = `${open.length ? `<div class="card" style="border-left:5px solid var(--red)"><h2>Open high-level incidents <span class="note">(${open.length})</span></h2><div class="tablewrap"><table class="reg">${open.map(evRow).join("")}</table></div></div>` : ""}
     <div class="card"><h2>Recent</h2>${mine.length ? `<div class="tablewrap"><table class="reg"><tr><th>Date</th><th>Student</th><th>What</th><th class="hide-sm">Details</th><th></th></tr>${mine.slice(0, 80).map(evRow).join("")}</table></div>` : '<p class="note" style="margin:0">Nothing logged yet.</p>'}</div>`;
   pane.querySelectorAll("[data-ev]").forEach(b => b.onclick = () => { const e = evs.find(x => x.id === b.dataset.ev); incidentForm(studs.find(s => String(s.id) === String(e.student_id)) || { id: e.student_id, full_name: sName(e.student_id), class_id: e.class_id }, e); });
+}
+
+/* ---------- One student: the whole school year (opened from the student page) ---------- */
+async function studentPane(){
+  const pane = document.getElementById("pane"), s = studs.find(x => String(x.id) === String(PSID));
+  if (!s) { pane.innerHTML = '<div class="card"><p class="note" style="margin:0">This student isn’t in your classes, so their behaviour can’t be shown here.</p></div>'; return; }
+  const y0 = yearStart(), now = new Date();
+  const E = evs.filter(e => String(e.student_id) === String(s.id) && e.happened_on >= y0).sort((a, b) => (b.happened_on + (b.created_at || "")).localeCompare(a.happened_on + (a.created_at || "")));
+  const M = E.filter(e => e.kind === "merit"), I = E.filter(e => e.kind === "incident"), pts = M.reduce((a, e) => a + (e.points || 1), 0);
+  const b = badgeOf(pts), nb = nextBadge(pts), f = (typeof files === "object" && files[String(s.id)]) || { step: 0 }, st = typeof STEPS === "object" ? STEPS[f.step || 0] : null;
+  const top = (list, key, w) => Object.entries(list.reduce((a, e) => (a[e[key]] = (a[e[key]] || 0) + (w ? e.points || 1 : 1), a), {})).sort((a, c) => c[1] - a[1]);
+  const months = []; for (let d = new Date(y0 + "T00:00:00"); d <= now; d.setMonth(d.getMonth() + 1)) months.push([d.getFullYear(), d.getMonth()]);
+  const mrows = months.map(([y, mo]) => { const k = y + "-" + String(mo + 1).padStart(2, "0"), l = E.filter(e => e.happened_on.slice(0, 7) === k);
+    return [new Date(y, mo, 1).toLocaleDateString("en-GB", { month: "short" }), l.filter(e => e.kind === "merit").reduce((a, e) => a + (e.points || 1), 0), l.filter(e => e.kind === "incident").length]; });
+  const maxP = Math.max(1, ...mrows.map(r => r[1])), maxI = Math.max(1, ...mrows.map(r => r[2]));
+  const who = {}; try { const ids = [...new Set(E.map(e => e.logged_by).filter(Boolean))]; if (ids.length) { const { data } = await sb.from("profiles").select("id,full_name").in("id", ids); (data || []).forEach(p => who[p.id] = p.full_name); } } catch (_) {}
+  const by = e => who[e.logged_by] ? ` <span class="note">· by ${esc(who[e.logged_by])}</span>` : "";
+  pane.innerHTML = `<div class="card"><div class="row" style="justify-content:space-between;align-items:center"><div class="row"><span style="font-size:34px">${avOf(s.id)}</span><div><h2 style="margin:0">${esc(s.full_name)}</h2><p class="note" style="margin:0">${esc(cls(s.class_id).name || "")} · behaviour this school year (since ${fmt(y0)})</p></div></div>
+      <div class="row">${typeof openFile === "function" ? '<button class="btn ghost small" id="bfile">Behaviour file</button>' : ""}<a class="btn ghost small" href="students.html?id=${esc(s.id)}">← Student page</a></div></div></div>
+    <div class="metrics"><div class="metric"><span>Merit points</span><b style="color:var(--sage)">${pts}</b></div><div class="metric"><span>Badge</span><b>${b ? b[1] + " " + esc(b[2]) : "–"}</b>${nb ? `<span style="font-weight:600">${nb[0] - pts} more for ${nb[1]} ${esc(nb[2])}</span>` : ""}</div><div class="metric"><span>Incidents</span><b>${I.length}</b></div><div class="metric"><span>High-level</span><b style="color:var(--red)">${I.filter(e => e.level === "high").length}</b></div><div class="metric"><span>Positives for every incident</span><b>${I.length ? (M.length / I.length).toFixed(1) : "–"}</b></div></div>
+    ${st ? `<div class="card" style="border-left:5px solid ${f.step ? "var(--amber)" : "var(--sage)"}"><p style="margin:0"><b>${st[0]} ${esc(st[1])}</b>${f.step && f.step_since ? ` <span class="note">since ${fmt(f.step_since)}</span>` : ""}</p><p class="note" style="margin:4px 0 0">${esc(st[2])}</p></div>` : ""}
+    <div class="card"><h2>Month by month</h2>${E.length ? `<div class="tablewrap"><table class="reg"><tr><th>Month</th><th>Merit points</th><th>Incidents</th></tr>${mrows.map(([m, p, i]) => `<tr><td><b>${m}</b></td>
+        <td><div class="row" style="gap:8px;flex-wrap:nowrap"><span style="display:inline-block;height:12px;border-radius:99px;background:var(--sage);width:${p ? Math.max(6, p / maxP * 160) : 0}px"></span><span>${p}</span></div></td>
+        <td><div class="row" style="gap:8px;flex-wrap:nowrap"><span style="display:inline-block;height:12px;border-radius:99px;background:var(--red);width:${i ? Math.max(6, i / maxI * 120) : 0}px"></span><span>${i}</span></div></td></tr>`).join("")}</table></div>` : '<p class="note" style="margin:0">Nothing logged for this student yet this school year.</p>'}</div>
+    ${E.length ? `<div class="two"><div class="card"><h2>Merits by value</h2>${top(M, "category", true).map(([k, n]) => `<p style="margin:4px 0">${emOf(k)} ${esc(k)} <span class="note">· ${n} point${n === 1 ? "" : "s"}</span></p>`).join("") || '<p class="note" style="margin:0">None yet.</p>'}</div>
+      <div class="card"><h2>Incidents by type</h2>${top(I, "category").map(([k, n]) => `<p style="margin:4px 0">⚠️ ${esc(k)} <span class="note">· ${n}</span></p>`).join("") || '<p class="note" style="margin:0">No incidents this year.</p>'}</div></div>` : ""}
+    <div class="card"><h2>Everything logged <span class="note">(${E.length})</span></h2>${E.length ? `<div class="tablewrap"><table class="reg"><tr><th>Date</th><th>What</th><th class="hide-sm">Details</th><th></th></tr>${E.map(e => `<tr><td style="white-space:nowrap">${fmt(e.happened_on)}</td>
+      <td>${e.kind === "merit" ? `<span class="lv merit">+${e.points || 1}</span> ${emOf(e.category)} ${esc(e.category)}` : `<span class="lv ${e.level}">${LV[e.level] || ""}</span> ${esc(e.category)}${e.status === "open" ? ' <b style="color:var(--red)">· open</b>' : ""}`}${by(e)}</td>
+      <td class="hide-sm">${e.kind === "incident" ? esc(e.details || "") + (e.action ? `<br><span class="note">Action: ${esc(e.action)}</span>` : "") + (e.parents_informed ? '<br><span class="note">Parents informed</span>' : "") : ""}</td>
+      <td>${e.kind === "incident" ? `<button class="btn ghost small" data-ev="${esc(e.id)}">Open</button>` : ""}</td></tr>`).join("")}</table></div>` : '<p class="note" style="margin:0">Nothing logged yet.</p>'}</div>`;
+  const bf = document.getElementById("bfile"); if (bf) bf.onclick = () => openFile(s.id);
+  pane.querySelectorAll("[data-ev]").forEach(x => x.onclick = () => incidentForm(s, evs.find(e => e.id === x.dataset.ev)));
 }
 
 /* ---------- Leaders: overview ---------- */
