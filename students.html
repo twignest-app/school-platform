@@ -126,6 +126,7 @@ const esc = t => String(t ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "
 const fmt = d => d ? new Date(d + "T00:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "";
 const FACES = { 1: "😢", 2: "🙁", 3: "😐", 4: "🙂", 5: "😄" };
 const BAND = { below: "Below", inline: "In line", above: "Above" }, PROGW = { below: "Below expected", inline: "Expected", above: "Better than expected" };
+const STAFF_KID = "Staff child", isStaffKid = s => (s.groups || []).includes(STAFF_KID);   // children of staff, kept in the student's groups
 const CAT = { sod: ["SoD", "sod"], gt: ["G&T", "gt"], eal: ["EAL", "eal"], other: ["Other need", "other"] };
 let me, school, lead = false, classes = [], studs = [], myClassIds = [], reg = [], ui = { q: "", grade: "all", cls: "all", grp: "all", gen: "all", tab: "list" };
 const age = d => { if (!d) return null; const b = new Date(d + "T00:00:00"), n = new Date(); let a = n.getFullYear() - b.getFullYear(); if (n < new Date(n.getFullYear(), b.getMonth(), b.getDate())) a--; return a; };
@@ -171,14 +172,14 @@ function list(){
   if (ui.grade !== "all") rows = rows.filter(s => cls(s.class_id).grade_id === ui.grade);
   if (ui.cls !== "all") rows = rows.filter(s => String(s.class_id) === ui.cls);
   if (ui.gen === "boy" || ui.gen === "girl") rows = rows.filter(s => s.gender === ui.gen); else if (ui.gen === "em") rows = rows.filter(s => s.emirati === true); else if (ui.gen === "nonem") rows = rows.filter(s => s.emirati === false); else if (ui.gen === "allergy") rows = rows.filter(s => MED[String(s.id)]);
-  if (ui.grp === "reg") rows = rows.filter(s => regOf(s.id)); else if (ui.grp !== "all") rows = rows.filter(s => (regOf(s.id) || { categories: [] }).categories.includes(ui.grp) || (s.groups || []).includes(ui.grp));
+  if (ui.grp === "reg") rows = rows.filter(s => regOf(s.id)); else if (ui.grp === "staff") rows = rows.filter(isStaffKid); else if (ui.grp !== "all") rows = rows.filter(s => (regOf(s.id) || { categories: [] }).categories.includes(ui.grp) || (s.groups || []).includes(ui.grp));
   const classOpts = classes.filter(c => (ui.grade === "all" || c.grade_id === ui.grade) && (lead || myClassIds.includes(String(c.id))));
   app.innerHTML = `<div class="phead"><div><h1 class="ptitle">Students</h1><p class="note">${esc(school.name)} · ${lead ? "Every student in the school" : "Students in your classes"} (${studs.length}). Open a student to see everything about them in one place.</p></div>${lead ? '<div class="row"><button class="btn ghost" id="tplB">Details template</button><button class="btn" id="impB">Import student details</button></div>' : ""}</div>
     ${lead ? `<div class="tabs" role="tablist"><button class="tab" role="tab" aria-selected="true" data-stab="list">All students</button><button class="tab" role="tab" aria-selected="false" data-stab="groups">Results by group</button></div>` : ""}
     <div class="card"><div class="row" style="margin-bottom:12px"><input type="search" id="q" placeholder="Search a name or student number" value="${esc(ui.q)}" style="max-width:280px">
       ${lead ? `<select id="fg" aria-label="Grade"><option value="all">All grades</option>${grades.map(g => `<option value="${esc(g.id)}" ${ui.grade === g.id ? "selected" : ""}>${esc(g.name)}</option>`).join("")}</select>` : ""}
       <select id="fc" aria-label="Class"><option value="all">All classes</option>${classOpts.map(c => `<option value="${esc(c.id)}" ${ui.cls === String(c.id) ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select>
-      <select id="fp" aria-label="Group"><option value="all">All students</option><option value="reg" ${ui.grp === "reg" ? "selected" : ""}>On the inclusion register</option>${Object.entries(CAT).slice(0, 3).map(([k, v]) => `<option value="${k}" ${ui.grp === k ? "selected" : ""}>${v[0]}</option>`).join("")}</select>
+      <select id="fp" aria-label="Group"><option value="all">All students</option><option value="reg" ${ui.grp === "reg" ? "selected" : ""}>On the inclusion register</option>${Object.entries(CAT).slice(0, 3).map(([k, v]) => `<option value="${k}" ${ui.grp === k ? "selected" : ""}>${v[0]}</option>`).join("")}<option value="staff" ${ui.grp === "staff" ? "selected" : ""}>Staff children</option></select>
       <select id="fgn" aria-label="More filters"><option value="all">Everyone</option><option value="boy" ${ui.gen === "boy" ? "selected" : ""}>Boys</option><option value="girl" ${ui.gen === "girl" ? "selected" : ""}>Girls</option><option value="em" ${ui.gen === "em" ? "selected" : ""}>Emirati</option><option value="nonem" ${ui.gen === "nonem" ? "selected" : ""}>Non-Emirati</option><option value="allergy" ${ui.gen === "allergy" ? "selected" : ""}>With allergies</option></select>
       <span class="note">${rows.length} shown</span></div>
     ${rows.length ? `<div class="tablewrap"><table class="reg"><tr><th>Student</th><th class="hide-sm">Number</th><th>Class</th><th>Groups</th></tr>${rows.slice(0, 500).map(s => { const r = regOf(s.id), c = cls(s.class_id);
@@ -303,6 +304,7 @@ function editDetails(s, part){
   dl.innerHTML = `<form class="dlg"><h2>${esc(s.full_name)}</h2>
     ${part === "det" ? `<div class="two"><label class="f">Gender <select name="g"><option value="">–</option><option value="boy" ${s.gender === "boy" ? "selected" : ""}>Boy</option><option value="girl" ${s.gender === "girl" ? "selected" : ""}>Girl</option></select></label><label class="f">Date of birth <input type="date" name="dob" value="${esc(s.dob || "")}"></label></div>
       <div class="two"><label class="f">Nationality <input name="nat" value="${esc(s.nationality || "")}" placeholder="For example: Emirati, Egyptian, Indian"></label><label class="f">Emirati <select name="em"><option value="">–</option><option value="yes" ${s.emirati === true ? "selected" : ""}>Yes</option><option value="no" ${s.emirati === false ? "selected" : ""}>No</option></select></label></div>
+      <div class="checks"><label><input type="checkbox" name="sk" ${isStaffKid(s) ? "checked" : ""}> Child of a staff member</label></div>
       <label class="f">Subject pathway (Arabic, Islamic Education, Social Studies) <select name="pw"><option value="">Automatic from nationality${window.NestSubjects && NestSubjects.pathOf(Object.assign({}, s, { pathway: null })) ? " (now " + NestSubjects.pathOf(Object.assign({}, s, { pathway: null })) + ")" : ""}</option><option value="A" ${s.pathway === "A" ? "selected" : ""}>A: Arab student</option><option value="B" ${s.pathway === "B" ? "selected" : ""}>B: non-Arab student</option></select></label>` : ""}
     ${part === "fam" ? `<div><b>Family contacts</b><div id="cts">${[...(ct.contacts || []), {}, {}].slice(0, Math.max(2, (ct.contacts || []).length + 1)).map(ctRow).join("")}</div></div><label class="f">Address (optional) <input name="addr" value="${esc(ct.address || "")}"></label>` : ""}
     ${part === "med" ? `<label class="f">⚠️ Allergies <input name="al" value="${esc(md.allergies || "")}" placeholder="For example: peanuts (EpiPen in the office)"></label><label class="f">Medical conditions <input name="co" value="${esc(md.conditions || "")}" placeholder="For example: asthma"></label>
@@ -313,7 +315,7 @@ function editDetails(s, part){
     <div class="row" style="justify-content:flex-end"><button type="button" class="btn ghost" data-x>Cancel</button><button class="btn">Save</button></div></form>`;
   const f = dl.querySelector("form"); dl.querySelector("[data-x]").onclick = () => dl.close();
   f.onsubmit = async e => { e.preventDefault(); let error;
-    if (part === "det") { const row = { gender: f.g.value || null, dob: f.dob.value || null, nationality: f.nat.value.trim() || null, emirati: f.em.value === "yes" ? true : f.em.value === "no" ? false : null, pathway: f.pw.value || null };
+    if (part === "det") { const row = { gender: f.g.value || null, dob: f.dob.value || null, nationality: f.nat.value.trim() || null, emirati: f.em.value === "yes" ? true : f.em.value === "no" ? false : null, pathway: f.pw.value || null, groups: [...(s.groups || []).filter(g => g !== STAFF_KID), ...(f.sk.checked ? [STAFF_KID] : [])] };
       ({ error } = await sb.from("students").update(row).eq("id", s.id)); if (!error) Object.assign(s, row); }
     if (part === "fam") { const contacts = [...f.querySelectorAll("[data-c]")].map(r => Object.fromEntries([...r.querySelectorAll("[data-k]")].map(i => [i.dataset.k, i.value.trim()]))).filter(x => x.name || x.phone || x.email);
       ({ error } = await sb.from("student_contacts").upsert({ student_id: String(s.id), school_id: String(school.id), contacts, address: f.addr.value.trim() || null, updated_at: new Date().toISOString() })); }
@@ -325,9 +327,9 @@ function editDetails(s, part){
   dl.showModal();
 }
 // ---------- Import student details from Excel or CSV ----------
-const COLS = ["Student ID", "Name", "Gender", "Date of birth", "Nationality", "Emirati", "Parent 1 name", "Parent 1 relation", "Parent 1 phone", "Parent 1 email", "Parent 2 name", "Parent 2 relation", "Parent 2 phone", "Parent 2 email", "Emergency contact", "Emergency phone", "Allergies", "Medical conditions", "Medication", "Dietary needs"];
+const COLS = ["Student ID", "Name", "Gender", "Date of birth", "Nationality", "Emirati", "Staff child", "Parent 1 name", "Parent 1 relation", "Parent 1 phone", "Parent 1 email", "Parent 2 name", "Parent 2 relation", "Parent 2 phone", "Parent 2 email", "Emergency contact", "Emergency phone", "Allergies", "Medical conditions", "Medication", "Dietary needs"];
 function template(){
-  const rows = [COLS, ...studs.slice(0, 500).map(s => [s.student_number || "", s.full_name, s.gender === "boy" ? "Boy" : s.gender === "girl" ? "Girl" : "", s.dob || "", s.nationality || "", s.emirati === true ? "Yes" : s.emirati === false ? "No" : ""])];
+  const rows = [COLS, ...studs.slice(0, 500).map(s => [s.student_number || "", s.full_name, s.gender === "boy" ? "Boy" : s.gender === "girl" ? "Girl" : "", s.dob || "", s.nationality || "", s.emirati === true ? "Yes" : s.emirati === false ? "No" : "", isStaffKid(s) ? "Yes" : ""])];
   if (window.XLSX) { const ws = XLSX.utils.aoa_to_sheet(rows), wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Students"); XLSX.writeFile(wb, "Student details.xlsx"); return; }
   const q = v => '"' + String(v).replace(/"/g, '""') + '"', a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\ufeff" + rows.map(r => r.map(q).join(",")).join("\n")], { type: "text/csv" })); a.download = "Student details.csv"; document.body.appendChild(a); a.click(); a.remove();
 }
@@ -342,6 +344,9 @@ function importDetails(){
     rows.forEach(r => { const s = byNo[String(get(r, "Student ID")).trim().toLowerCase()] || byName[String(get(r, "Name")).trim().toLowerCase()]; if (!s) { if (get(r, "Name") || get(r, "Student ID")) missing.push(get(r, "Name") || get(r, "Student ID")); return; }
       const g = String(get(r, "Gender")).trim().toLowerCase(), em = String(get(r, "Emirati")).trim().toLowerCase();
       const det = { gender: /^(b|boy|m|male|ذكر)$/.test(g) ? "boy" : /^(g|girl|f|female|أنثى)$/.test(g) ? "girl" : undefined, dob: ymd(get(r, "Date of birth")) || undefined, nationality: String(get(r, "Nationality")).trim() || undefined, emirati: /^(yes|y|true|نعم)$/.test(em) ? true : /^(no|n|false|لا)$/.test(em) ? false : undefined };
+      const sk = String(get(r, "Staff child")).trim().toLowerCase();
+      if (/^(yes|y|true|نعم)$/.test(sk) && !isStaffKid(s)) det.groups = [...(s.groups || []), STAFF_KID];
+      else if (/^(no|n|false|لا)$/.test(sk) && isStaffKid(s)) det.groups = (s.groups || []).filter(g => g !== STAFF_KID);
       Object.keys(det).forEach(k => det[k] === undefined && delete det[k]);
       const contacts = [1, 2].map(n => ({ name: String(get(r, `Parent ${n} name`)).trim(), relation: String(get(r, `Parent ${n} relation`)).trim(), phone: String(get(r, `Parent ${n} phone`)).trim(), email: String(get(r, `Parent ${n} email`)).trim() })).filter(x => x.name || x.phone || x.email);
       const medical = { allergies: String(get(r, "Allergies")).trim(), conditions: String(get(r, "Medical conditions")).trim(), medication: String(get(r, "Medication")).trim(), dietary: String(get(r, "Dietary needs")).trim(), en: String(get(r, "Emergency contact")).trim(), ep: String(get(r, "Emergency phone")).trim() };
@@ -368,7 +373,7 @@ async function groupsView(){
   const y0 = (() => { const d = new Date(), y = d.getMonth() >= 7 ? d.getFullYear() : d.getFullYear() - 1; return y + "-08-01"; })();
   const att = await safe(() => fetchAll(() => sb.from("attendance_marks").select("student_id,status").eq("school_id", school.id).gte("day", y0)), []);
   const nats = Object.entries(studs.reduce((a, s) => { if (s.nationality) a[s.nationality] = (a[s.nationality] || 0) + 1; return a; }, {})).filter(([, n]) => n >= 5).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([n]) => n);
-  const G = [["All students", s => true], ["Boys", s => s.gender === "boy"], ["Girls", s => s.gender === "girl"], ["Emirati", s => s.emirati === true], ["Non-Emirati", s => s.emirati === false], ["A pathway (Arab)", s => window.NestSubjects && NestSubjects.pathOf(s) === "A"], ["B pathway (non-Arab)", s => window.NestSubjects && NestSubjects.pathOf(s) === "B"], ...nats.map(n => [n, s => s.nationality === n])];
+  const G = [["All students", s => true], ["Boys", s => s.gender === "boy"], ["Girls", s => s.gender === "girl"], ["Emirati", s => s.emirati === true], ["Non-Emirati", s => s.emirati === false], ["A pathway (Arab)", s => window.NestSubjects && NestSubjects.pathOf(s) === "A"], ["B pathway (non-Arab)", s => window.NestSubjects && NestSubjects.pathOf(s) === "B"], ["Staff children", isStaffKid], ...nats.map(n => [n, s => s.nationality === n])];
   const terms = T ? T.C.terms : [], lastT = T ? Math.max(0, ...T.C.terms.map((t, k) => T.studs.some(st => T.avgBand(st, T.strands().map(p => p[1]), String(k))) ? k : 0)) : 0;
   const subjects = T ? T.C.subjects : [];
   const pct = (a, b) => b ? Math.round(a / b * 100) : null, col = v => v == null ? "var(--muted)" : v >= 75 ? "var(--sage)" : v >= 50 ? "var(--amber)" : "var(--red)";

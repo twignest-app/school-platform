@@ -2,6 +2,7 @@
 (function () {
   const esc = t => String(t ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const lines = v => v.split("\n").map(x => x.trim()).filter(Boolean);
+  const keepSK = (old, g) => (old || []).includes("Staff child") && !(g || []).includes("Staff child") ? [...(g || []), "Staff child"] : g;   // the Students page marks staff children; keep that mark
   let ctx, setup, classes = [], teachers = [], links = [], students = [], openClass = null, bound = false, preview = null, mode = "twignest";
   /* mode "admissions": classes and children (add, move, allocate). mode "twignest": teachers; children are shown read-only. */
   const ADM = () => mode === "admissions";
@@ -67,7 +68,7 @@
   }
   function previewCard() {
     const p = preview, ok = p.rows.filter(x => !x.problem && !x.dupe), bad = p.rows.filter(x => x.problem), dup = p.rows.filter(x => x.dupe);
-    const add = ok.filter(x => !x.match).length, upd = ok.filter(x => x.match && (JSON.stringify(x.match.groups || []) !== JSON.stringify(x.groups) || (x.sn && x.match.student_number !== x.sn) || (x.existing && x.match.class_id !== x.existing.id))).length, same = ok.length - add - upd;
+    const add = ok.filter(x => !x.match).length, upd = ok.filter(x => x.match && (JSON.stringify(x.match.groups || []) !== JSON.stringify(keepSK(x.match.groups, x.groups)) || (x.sn && x.match.student_number !== x.sn) || (x.existing && x.match.class_id !== x.existing.id))).length, same = ok.length - add - upd;
     return `<div class="card"><h2>Check the list before importing</h2><p class="note">From <b>${esc(p.file)}</b></p>
       <div class="grid3" style="margin:12px 0">
         <div class="colcard" style="margin:0"><b style="font-size:24px;color:var(--plum)">${add}</b><div class="note">new students to add</div></div>
@@ -221,7 +222,7 @@
       const ok = p.rows.filter(x => !x.problem && !x.dupe), cid = n => classes.find(c => c.name.toLowerCase() === n.toLowerCase()).id;
       const ins = ok.filter(x => !x.match).map(x => ({ school_id: ctx.school.id, class_id: cid(x.cls), full_name: x.name, first_name: x.first || null, last_name: x.first ? (x.last || null) : null, groups: x.groups, student_number: x.sn, arabic_name: x.ar }));
       for (let i = 0; i < ins.length; i += 400) { const { error } = await sb.from("students").insert(ins.slice(i, i + 400)); if (error) { msg.textContent = error.message; return; } msg.textContent = `Importing… ${Math.min(i + 400, ins.length)} of ${ins.length}`; }
-      for (const x of ok.filter(x => x.match)) { const ch = { groups: x.groups, class_id: cid(x.cls) }; if (x.sn) ch.student_number = x.sn; if (x.first) { ch.first_name = x.first; ch.last_name = x.last || null; } if (x.ar) ch.arabic_name = x.ar; { const { error: saveErr } = await sb.from("students").update(ch).eq("id", x.match.id); if (saveErr) return alert("This wasn’t saved: " + saveErr.message); } }
+      for (const x of ok.filter(x => x.match)) { const ch = { groups: keepSK(x.match.groups, x.groups), class_id: cid(x.cls) }; if (x.sn) ch.student_number = x.sn; if (x.first) { ch.first_name = x.first; ch.last_name = x.last || null; } if (x.ar) ch.arabic_name = x.ar; { const { error: saveErr } = await sb.from("students").update(ch).eq("id", x.match.id); if (saveErr) return alert("This wasn’t saved: " + saveErr.message); } }
       preview = null; await load(); render();
       ctx.el.insertAdjacentHTML("afterbegin", `<div class="msg ok" style="margin-bottom:12px">Imported ${ins.length} student${ins.length === 1 ? "" : "s"}.</div>`); synced(); return;
     }
@@ -252,9 +253,9 @@
       const inserts = [], updates = [];
       rows.forEach(r => { const ex = (r.sid && current.find(s => String(s.id) === r.sid)) || current.find(s => !keep.has(s.id) && s.student_number && norm(s.student_number) === norm(r.student_number));
         if (ex) { keep.add(ex.id);
-          if (JSON.stringify(ex.groups || []) !== JSON.stringify(r.groups) || (ex.first_name || "") !== r.first_name || (ex.last_name || null) !== r.last_name || ex.full_name !== r.full_name
+          if (JSON.stringify(ex.groups || []) !== JSON.stringify(keepSK(ex.groups, r.groups)) || (ex.first_name || "") !== r.first_name || (ex.last_name || null) !== r.last_name || ex.full_name !== r.full_name
               || (ex.student_number || null) !== r.student_number || (ex.arabic_name || null) !== r.arabic_name || ex.class_id !== r.class_id)
-            updates.push({ id: ex.id, full_name: r.full_name, first_name: r.first_name, last_name: r.last_name, groups: r.groups, student_number: r.student_number, arabic_name: r.arabic_name, class_id: r.class_id }); }
+            updates.push({ id: ex.id, full_name: r.full_name, first_name: r.first_name, last_name: r.last_name, groups: keepSK(ex.groups, r.groups), student_number: r.student_number, arabic_name: r.arabic_name, class_id: r.class_id }); }
         else inserts.push({ school_id: ctx.school.id, class_id: r.class_id || id, full_name: r.full_name, first_name: r.first_name, last_name: r.last_name, groups: r.groups, student_number: r.student_number, arabic_name: r.arabic_name }); });
       const archive = current.filter(s => !keep.has(s.id)).map(s => s.id);
       if (archive.length && !confirm(`${archive.length} student${archive.length === 1 ? " was" : "s were"} removed from this class and will be archived. Continue?`)) return;
