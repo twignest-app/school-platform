@@ -445,11 +445,13 @@ async function recentPane(){
     <div class="card" id="rlist"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Incidents and merits</h2><button class="btn small" id="rprint" data-mine="1">Print a report</button></div>
       <div class="row" style="flex-wrap:wrap;gap:6px;margin-bottom:8px">${[["all", "All"], ["incident", "Incidents"], ["merit", "Merits"], ["closed", "Closed cases"]].map(([k, l]) => `<button class="btn small ${ui.rk === k || (!ui.rk && k === "all") ? "" : "ghost"}" data-rk="${k}">${l}</button>`).join("")}
         <select id="rcls" style="width:auto"><option value="">All classes</option>${myCls.map(c => `<option value="${esc(c.id)}" ${String(ui.rcls || "") === String(c.id) ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select>
-        ${ui.rweek ? '<button class="btn small" data-rweek>This week only ✕</button>' : ""}<input id="rq" type="search" placeholder="Search a child" value="${esc(ui.rq || "")}" style="width:auto;min-width:180px"></div>
+        ${ui.rweek ? '<button class="btn small" data-rweek>This week only ✕</button>' : ""}<select id="rcat" style="width:auto"><option value="">All rewards and types</option>${(() => { const cats = k => [...new Set(mine.filter(e => e.kind === k).map(e => e.category).filter(Boolean))].sort(); const m = cats("merit"), i = cats("incident");
+          return (m.length ? `<optgroup label="Rewards (merits)">${m.map(c => `<option value="merit|${esc(c)}" ${ui.rcat === "merit|" + c ? "selected" : ""}>${esc(c)}</option>`).join("")}</optgroup>` : "") + (i.length ? `<optgroup label="Incident types">${i.map(c => `<option value="incident|${esc(c)}" ${ui.rcat === "incident|" + c ? "selected" : ""}>${esc(c)}</option>`).join("")}</optgroup>` : ""); })()}</select>
+        <input id="rq" type="search" placeholder="Search a child or reward" value="${esc(ui.rq || "")}" style="width:auto;min-width:180px"></div>
       <div id="rfeed"></div></div>`;
   const feed = () => {
     const q = (ui.rq || "").toLowerCase();
-    const L = mine.filter(e => (!ui.rweek || e.happened_on >= wk) && (!ui.rk || ui.rk === "all" || (ui.rk === "closed" ? e.kind === "incident" && e.level === "high" && e.status !== "open" : e.kind === ui.rk)) && (!ui.rcls || String(e.class_id) === String(ui.rcls)) && (!q || sName(e.student_id).toLowerCase().includes(q)))
+    const L = mine.filter(e => (!ui.rcat || ui.rcat === e.kind + "|" + e.category) && (!ui.rweek || e.happened_on >= wk) && (!ui.rk || ui.rk === "all" || (ui.rk === "closed" ? e.kind === "incident" && e.level === "high" && e.status !== "open" : e.kind === ui.rk)) && (!ui.rcls || String(e.class_id) === String(ui.rcls)) && (!q || sName(e.student_id).toLowerCase().includes(q) || (e.category || "").toLowerCase().includes(q)))
       .sort((a, b) => (b.happened_on + (b.created_at || "")).localeCompare(a.happened_on + (a.created_at || ""))).slice(0, 150);
     let last = "", h = "";
     L.forEach(e => { if (e.happened_on !== last) { last = e.happened_on; const n = days(last); h += `<div class="note" style="margin:14px 0 2px;font-weight:600">${n === 0 ? "Today" : n === 1 ? "Yesterday" : new Date(last + "T00:00:00").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}</div>`; }
@@ -471,6 +473,7 @@ async function recentPane(){
   pane.querySelectorAll("[data-rk]").forEach(b => b.onclick = () => { ui.rk = b.dataset.rk; pane.querySelectorAll("[data-rk]").forEach(x => x.classList.toggle("ghost", x !== b)); feed(); });
   document.getElementById("rcls").onchange = e => { ui.rcls = e.target.value; feed(); };
   document.getElementById("rq").oninput = e => { ui.rq = e.target.value; feed(); };
+  document.getElementById("rcat").onchange = e => { ui.rcat = e.target.value; feed(); };
   const wk2 = pane.querySelector("[data-rweek]"); if (wk2) wk2.onclick = () => { ui.rweek = false; recentPane(); };
   pane.querySelectorAll("[data-go]").forEach(b => { const go = () => { const g = b.dataset.go;
       if (g === "steps") { ui.tab = "steps"; draw(); window.scrollTo(0, 0); return; }
