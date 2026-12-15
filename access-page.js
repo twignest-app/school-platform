@@ -38,6 +38,7 @@ async function load(){
   classes = (await sb.from("classes").select("id,name").eq("school_id", school.id)).data || [];
   ct = classes.length ? ((await sb.from("class_teachers").select("class_id,teacher_id,subject_id").in("class_id", classes.map(c => c.id))).data || []) : [];
   grants = (await sb.from("access_grants").select("*").eq("school_id", String(school.id))).data || [];
+  try { const iv = await sb.from("staff_invites").select("*").eq("school_id", school.id).is("used_at", null).order("created_at"); invites = iv.error ? null : iv.data || []; } catch (_) { invites = null; }
   reqs = (await sb.from("access_requests").select("*").eq("school_id", String(school.id)).eq("status", "pending").order("created_at")).data || [];
 }
 const clsName = id => (classes.find(c => String(c.id) === String(id)) || {}).name || "";
@@ -54,6 +55,26 @@ function draw(){
 }
 
 // ---------- staff ----------
+let invites = [];
+/* invite staff by email: when they create an account with that email, they join the school with this job */
+function inviteHtml(){
+  if (!canEdit) return "";
+  return `<div class="card"><h2>Invite staff by email</h2><p class="note" style="margin-top:0">Add their email and job. When they create a Nestopia account with this email, they join your school straight away with this job. No code or approval needed.</p>
+    ${invites === null ? '<p class="note" style="color:var(--amber)">Please run the staff invites database step first.</p>' : `<form id="invF" class="row" style="flex-wrap:wrap;gap:8px;align-items:flex-end">
+      <label class="f" style="flex:2;min-width:200px;margin:0">Email <input type="email" name="em" required placeholder="name@school.ae"></label>
+      <label class="f" style="flex:2;min-width:160px;margin:0">Full name <input type="text" name="nm" placeholder="Ms Amal Nasser"></label>
+      <label class="f" style="flex:1;min-width:160px;margin:0">Job <select name="jb">${A.JOBS.map(([k, l]) => `<option value="${k}" ${k === "class_teacher" ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+      <button class="btn">Invite</button></form>
+    ${invites.length ? `<div class="tablewrap" style="margin-top:10px"><table class="reg"><tr><th>Invited</th><th>Job</th><th></th></tr>${invites.map(v => `<tr><td><b>${esc(v.full_name || "")}</b>${v.full_name ? "<br>" : ""}<span class="note">${esc(v.email)}</span></td><td>${esc(A.jobName(v.job))}<br><span class="note">Waiting for them to create an account</span></td><td style="text-align:right"><button class="btn ghost small" data-cpi="${esc(v.email)}">Copy message</button> <button class="btn ghost small" data-rmi="${v.id}">Remove</button></td></tr>`).join("")}</table></div>` : ""}`}</div>`;
+}
+function wireInvites(pane){
+  const f = pane.querySelector("#invF"); if (f) f.onsubmit = async e => { e.preventDefault();
+    const { error } = await sb.rpc("invite_staff", { p_email: f.em.value.trim(), p_name: f.nm.value.trim(), p_job: f.jb.value });
+    if (error) return alert(error.message); toast("Invited. Ask them to create an account at nestopia.school with this email."); await load(); draw(); };
+  pane.querySelectorAll("[data-rmi]").forEach(b => b.onclick = async () => { if (!confirm("Remove this invitation?")) return; const { error } = await sb.rpc("invite_remove", { p_id: b.dataset.rmi }); if (error) return alert(error.message); await load(); draw(); });
+  pane.querySelectorAll("[data-cpi]").forEach(b => b.onclick = async () => { const msg = `You have been invited to ${school.name} on Nestopia. Go to https://nestopia.school, choose “Create account” and use this email: ${b.dataset.cpi}. You will join the school automatically.`;
+    try { await navigator.clipboard.writeText(msg); toast("Message copied. Paste it into an email or WhatsApp."); } catch (_) { prompt("Copy this message:", msg); } });
+}
 function staffTab(){
   const pane = document.getElementById("pane"), noJob = staff.filter(s => s.active && !s.job).length;
   pane.innerHTML = `${noJob ? `<p class="okmsg" style="background:var(--amber-soft);color:var(--amber)">${noJob} ${noJob === 1 ? "person has" : "people have"} no job title yet, so Nestopia is guessing from their old role. Choose a job for each person.</p>` : ""}
@@ -66,7 +87,8 @@ function staffTab(){
         <td class="hide-sm note">${home.length ? "Class: " + esc(home.join(", ")) : ""}${home.length && subs.length ? "<br>" : ""}${subs.length ? "Teaches: " + esc(subs.join(", ")) : ""}${!home.length && !subs.length ? "—" : ""}</td>
         <td>${g.map(x => `<span class="grant">${esc(areaName(x.area))}: ${LBL[x.level]}${x.until ? " until " + esc(fmtD(x.until)) : ""}${canEdit ? `<button data-rg="${x.id}" aria-label="Remove">✕</button>` : ""}</span>`).join("")}${canEdit && s.active ? `<button class="mini" data-add="${s.id}">+ Add</button>` : ""}</td>
         <td>${s.active ? `<button class="btn ghost small" data-va="${s.id}">View as</button>` : ""}</td></tr>`; }).join("")}
-    </tbody></table></div><p class="note" style="margin:10px 0 0">New staff join with your school code (Settings), then appear here as “Waiting to join”.</p></div>`;
+    </tbody></table></div><p class="note" style="margin:10px 0 0">New staff can also join with your school code (Settings), then appear here as “Waiting to join”.</p></div>${inviteHtml()}`;
+  wireInvites(pane);
   pane.querySelectorAll("[data-job]").forEach(sel => sel.onchange = async () => { if (!sel.value) return;
     const { error } = await sb.rpc("set_job", { p_member: sel.dataset.job, p_job: sel.value }); if (error) { alert(error.message); await load(); return draw(); }
     toast(`${nameOf(sel.dataset.job)} is now ${A.jobName(sel.value)}.`); await load(); draw(); });

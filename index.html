@@ -891,6 +891,8 @@ function topBar(p){
 }
 
 function chooseView(p){
+  /* invited by email? join the school automatically */
+  if (!chooseView._tried) { chooseView._tried = true; sb.rpc("hub_claim_invite").then(({ data }) => { if (data) render(); }).catch(() => {}); }
   app.innerHTML = `<div class="phead"><div><h1 class="ptitle serif">Welcome, ${esc(((w)=>/^(mr|mrs|ms|miss|mx|dr|prof)\.?$/i.test(w[0]||"")&&w.length>1?w[0]+" "+w[w.length-1]:(w[0]||""))(String(p.full_name||"").trim().split(/\s+/)))}</h1>
       <p class="note">Is your school new to Nestopia, or has it already joined?</p></div></div>
     <div class="grid2">
@@ -898,7 +900,7 @@ function chooseView(p){
         <form id="regF"><label for="sn">School name</label><input id="sn" type="text" required>
         <label for="sc">Country</label><input id="sc" type="text" value="United Arab Emirates" required>
         <button class="btn full" id="regB" type="submit">Register school</button></form><div id="regM"></div></div>
-      <div class="panel"><h2 class="serif" style="font-size:24px;color:var(--navy)">Join my school</h2><p class="note">For teachers. Ask your school leader for your school’s 8-character code.</p>
+      <div class="panel"><h2 class="serif" style="font-size:24px;color:var(--navy)">Join my school</h2><p class="note">For teachers. Ask your school leader for your school’s 8-character code. If your school invited your email, you join automatically.</p>
         <form id="joinF"><label for="jc">School code</label><input id="jc" type="text" maxlength="8" style="text-transform:uppercase;letter-spacing:.15em" required>
         <button class="btn full" id="joinB" type="submit">Join school</button></form><div id="joinM"></div></div>
     </div>
