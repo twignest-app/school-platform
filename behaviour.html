@@ -213,7 +213,7 @@ function draw(){
   const tabs0 = [...(PSID ? [["student", ps ? ps.full_name.split(" ")[0] + "’s year" : "Student"]] : []), ["log", "Log"], ["steps", "Steps"], ["cards", "Daily cards"], ["recent", lead ? "Incidents and merits" : "My classes"], ...(lead ? [["overview", "Overview"], ["settings", "Settings"]] : [])];
   const tabs = VIEWONLY ? tabs0.filter(([k]) => k !== "log" && k !== "settings") : tabs0;
   const open = evs.filter(e => e.kind === "incident" && e.level === "high" && e.status === "open").length;
-  app.innerHTML = `<div class="phead"><div><h1 class="ptitle">Behaviour</h1><p class="note">${esc(school.name)} · Celebrate the positives, and follow up incidents.</p></div>${cfg.policy && cfg.policy.path ? '<button class="btn ghost small" id="bpol">📄 Behaviour policy</button>' : ""}</div>
+  app.innerHTML = `<div class="phead"><div><h1 class="ptitle">Behaviour</h1><p class="note">${esc(school.name)} · Celebrate positive behaviour and follow up on incidents.</p></div>${cfg.policy && cfg.policy.path ? '<button class="btn ghost small" id="bpol">📄 Behaviour policy</button>' : ""}</div>
     <div class="tabs" role="tablist">${tabs.map(([k, l]) => `<button class="tab" role="tab" aria-selected="${ui.tab === k}" data-tab="${k}">${l}${k === "recent" && lead && open ? ` <span style="background:var(--red);color:#fff;border-radius:999px;padding:1px 8px;font-size:12px;margin-left:4px" title="Need follow-up">${open}</span>` : ""}</button>`).join("")}</div><div id="pane"></div>`;
   app.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { ui.tab = b.dataset.tab; draw(); });
   const bp = document.getElementById("bpol"); if (bp) bp.onclick = () => openPolicy();
@@ -235,7 +235,7 @@ function logPane(){
     <p style="margin:12px 0 0" class="row"><button class="btn ghost small" id="chars">Choose characters</button><button class="btn ghost small" id="board1">Show the class display</button></p></div>
     <div class="card"><h2>Give a merit</h2><div class="row" style="margin-bottom:8px"><label class="f" style="flex-direction:row;display:flex;gap:8px;align-items:center">Points <input type="number" id="pts" min="1" max="10" value="1" style="width:80px"></label></div>
       <div class="vals">${cfg.merits.map(v => `<button class="val" data-merit="${esc(v)}"><span class="em">${emOf(v)}</span>${esc(v)}</button>`).join("")}</div></div>
-    <div class="card"><div class="row" style="justify-content:space-between"><h2>⚠️ Log an incident</h2><button class="btn" id="inc">Log an incident</button></div><p class="note" style="margin:0">Choose one student, then log what happened.</p></div>`;
+    <div class="card"><div class="row" style="justify-content:space-between"><h2>⚠️ Log an incident</h2><button class="btn" id="inc">Log an incident</button></div><p class="note" style="margin:0">Select a student to log an incident.</p></div>`;
   document.getElementById("lc").onchange = e => { ui.cls = e.target.value; ui.pick.clear(); logPane(); };
   document.getElementById("chars").onclick = () => chooseChars(kids);
   document.getElementById("board1").onclick = () => classBoard(ui.cls);
