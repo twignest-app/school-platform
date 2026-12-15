@@ -224,13 +224,13 @@ function render(){
       <div class="metric" data-go="reports" style="cursor:pointer"><span>Reviews due in 14 days</span><b style="color:${due ? "var(--amber)" : "var(--plum)"}">${due}</b></div>
       <div class="metric" data-go="students" data-cat="sod" style="cursor:pointer"><span>SoD without an active plan</span><b style="color:${noPlan ? "var(--red)" : "var(--plum)"}">${noPlan}</b></div>
     </div>
-    <div class="tabs" role="tablist">${[...(PSID ? [["student", stud(PSID) ? stud(PSID).full_name.split(" ")[0] + "’s profile" : "Student"]] : []), ["today", "Today" + (todo ? " (" + todo + ")" : "")], ["referrals", "Referrals"], ["students", "Students"], ["calendar", "Calendar"], ["reports", "Reports"], ...(ui.tab === "team" ? [["team", "Inclusion team"]] : [])].map(([k, l]) => `<button class="tab" role="tab" aria-selected="${ui.tab === k}" data-tab="${k}">${l}</button>`).join("")}</div>
+    <div class="tabs" role="tablist">${[...(PSID ? [["student", stud(PSID) ? stud(PSID).full_name.split(" ")[0] + "’s profile" : "Student"]] : []), ["today", "Today" + (todo ? " (" + todo + ")" : "")], ["referrals", "Referrals"], ["students", "Students"], ["cards", "Daily cards"], ["calendar", "Calendar"], ["reports", "Reports"], ...(ui.tab === "team" ? [["team", "Inclusion team"]] : [])].map(([k, l]) => `<button class="tab" role="tab" aria-selected="${ui.tab === k}" data-tab="${k}">${l}</button>`).join("")}</div>
     <div id="pane"></div>`;
   document.getElementById("add").onclick = () => openEntry(null);
   { const st = document.getElementById("incSet"); if (st) st.onclick = () => { ui.tab = "team"; render(); }; }
   app.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { ui.tab = b.dataset.tab; render(); });
   app.querySelectorAll("[data-go]").forEach(b => b.onclick = () => { ui.tab = b.dataset.go; if (b.dataset.cat) ui.cat = b.dataset.cat; if (b.dataset.go === "reports") ui.rep = "reviews"; render(); });
-  ({ today: todayPane, referrals: () => refPane(), students: registerPane, register: registerPane, calendar: () => calPane(), reports: reportsPane, reviews: () => { ui.tab = "reports"; ui.rep = "reviews"; render(); }, team: teamPane, student: studentPane })[ui.tab]();
+  ({ today: todayPane, cards: cardsListPane, referrals: () => refPane(), students: registerPane, register: registerPane, calendar: () => calPane(), reports: reportsPane, reviews: () => { ui.tab = "reports"; ui.rep = "reviews"; render(); }, team: teamPane, student: studentPane })[ui.tab]();
 }
 
 function registerPane(){
@@ -297,6 +297,28 @@ async function todayPane(){
       const ids = (c.data || []).map(x => x.id), sc = ids.length ? await sb.from("bh_card_scores").select("card_id").in("card_id", ids).eq("day", d) : { data: [] };
       window.TODAY_CARDS = (c.data || []).filter(x => (sc.data || []).filter(y => y.card_id === x.id).length < (x.sessions || []).length * (x.targets || []).length && new Date().getDay() !== 0 && new Date().getDay() !== 6);
       if (ui.tab === "today") render(); } catch (_) { window.TODAY_CARDS = []; } }
+}
+
+/* ---------- Daily cards: run by the inclusion team; scoring happens on the Behaviour page ---------- */
+async function cardsListPane(){
+  const pane = document.getElementById("pane"), d = today(), INC = me.inclusion_lead || me.inclusion_head || me.role === "admin" || (window.NestAccess && NestAccess.jobOf(me) === "inclusion");
+  pane.innerHTML = '<div class="card"><p class="note" style="margin:0">Loading…</p></div>';
+  const c = await sb.from("bh_cards").select("*").eq("school_id", String(school.id)).order("start_on", { ascending: false });
+  if (c.error) { pane.innerHTML = '<div class="card"><p class="note" style="margin:0">Daily cards aren’t set up yet.</p></div>'; return; }
+  const all = c.data || [], act = all.filter(x => x.status === "active"), ids = act.map(x => x.id);
+  const [sc, dy] = ids.length ? await Promise.all([sb.from("bh_card_scores").select("card_id,day,score").in("card_id", ids), sb.from("bh_card_days").select("card_id,day,star").in("card_id", ids)]) : [{ data: [] }, { data: [] }];
+  const pct = (x, day) => { const S = (sc.data || []).filter(y => y.card_id === x.id && y.day === day); return S.length ? Math.round(S.reduce((a, y) => a + y.score, 0) / (2 * S.length) * 100) : null; };
+  const stars = x => (dy.data || []).filter(y => y.card_id === x.id && y.star).length;
+  const done = x => (sc.data || []).filter(y => y.card_id === x.id && y.day === d).length >= (x.sessions || []).length * (x.targets || []).length;
+  const ended = all.filter(x => x.status !== "active").slice(0, 20);
+  pane.innerHTML = `<div class="card"><div class="row" style="justify-content:space-between;align-items:center"><div><h2 style="margin:0">Daily cards <span class="note">(${act.length} running)</span></h2><p class="note" style="margin:4px 0 0">${INC ? "Your team starts, scores and reviews these. Scoring opens on the Behaviour page." : "The inclusion team runs these. You can see them and add staff comments on the Behaviour page."}</p></div><a class="btn" href="behaviour.html?tab=cards">${INC ? "Score today’s cards" : "See the cards"}</a></div>
+    ${act.length ? `<div class="tablewrap" style="margin-top:10px"><table class="reg"><tr><th>Child</th><th>Targets</th><th>Today</th><th class="hide-sm">Star days</th><th>Until</th><th></th></tr>${act.map(x => { const s = stud(x.student_id), p = pct(x, d), late = x.end_on < d;
+      return `<tr><td><b>${esc(s ? s.full_name : "Student")}</b><br><span class="note">${esc(s ? (cls(s.class_id) || {}).name || "" : "")}</span></td><td class="note">${(x.targets || []).map(esc).join("<br>")}</td>
+        <td>${p == null ? '<span class="note">Not scored</span>' : `<b style="color:${p >= x.goal ? "var(--sage)" : "var(--amber)"}">${p}%</b>`}${INC && !done(x) ? '<br><span class="note" style="color:var(--amber)">To score</span>' : ""}</td>
+        <td class="hide-sm">${stars(x)}</td><td>${fmt(x.end_on)}${late ? '<br><b style="color:var(--red)">Finished: review it</b>' : ""}</td>
+        <td style="text-align:right;white-space:nowrap"><a class="btn ghost small" href="behaviour.html?student=${encodeURIComponent(x.student_id)}">Behaviour file</a></td></tr>`; }).join("")}</table></div>`
+      : `<p class="note" style="margin:10px 0 0">No daily cards are running. ${INC ? "Start one from a child’s behaviour file (on a behaviour step)." : ""}</p>`}</div>
+    ${ended.length ? `<div class="card"><details><summary class="note">Finished cards (${ended.length})</summary><div class="tablewrap"><table class="reg">${ended.map(x => { const s = stud(x.student_id); return `<tr><td>${esc(s ? s.full_name : "Student")}</td><td class="note">${fmt(x.start_on)} to ${fmt(x.end_on)}</td><td>${esc({ down: "Targets met", same: "Some progress", up: "More support needed" }[x.outcome] || "Ended")}</td></tr>`; }).join("")}</table></div></details></div>` : ""}`;
 }
 
 /* ---------- Reports: for leaders and inspections ---------- */
