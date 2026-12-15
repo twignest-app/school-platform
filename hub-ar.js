@@ -365,7 +365,7 @@ window.NEST_AR = {
 "Open meeting requests": "فتح طلبات الاجتماعات",
 "Short daily check-ins, so the right adult hears when a student needs to talk.": "تسجيلات مشاعر يومية قصيرة، ليعرف الشخص المناسب متى يحتاج الطالب إلى التحدث.",
 "Celebrate positive behaviour and follow up on incidents.": "احتفِ بالسلوك الإيجابي، وتابع المخالفات.",
-"Select a student, or press Log an incident to choose one.": "اختر طالبًا، أو اضغط تسجيل مخالفة لاختياره.",
+"Select one or more students, or press Log an incident to choose.": "اختر طالبًا أو أكثر، أو اضغط تسجيل مخالفة للاختيار.",
 "Messages from parents, and news for families.": "رسائل أولياء الأمور، وأخبار للعائلات.",
 "Everything you set up for your school, in one place.": "كل إعدادات مدرستك في مكان واحد.",
 "Students of determination, gifted and talented, EAL and other needs, with their support plans.": "أصحاب الهمم والموهوبون ومتعلمو الإنجليزية وغيرهم، مع خطط دعمهم.",

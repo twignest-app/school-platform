@@ -235,7 +235,7 @@ function logPane(){
     <p style="margin:12px 0 0" class="row"><button class="btn ghost small" id="chars">Choose characters</button><button class="btn ghost small" id="board1">Show the class display</button></p></div>
     <div class="card"><h2>Give a merit</h2><div class="row" style="margin-bottom:8px"><label class="f" style="flex-direction:row;display:flex;gap:8px;align-items:center">Points <input type="number" id="pts" min="1" max="10" value="1" style="width:80px"></label></div>
       <div class="vals">${cfg.merits.map(v => `<button class="val" data-merit="${esc(v)}"><span class="em">${emOf(v)}</span>${esc(v)}</button>`).join("")}</div></div>
-    <div class="card"><div class="row" style="justify-content:space-between"><h2>⚠️ Log an incident</h2><button class="btn" id="inc">Log an incident</button></div><p class="note" style="margin:0">Select a student, or press Log an incident to choose one.</p></div>`;
+    <div class="card"><div class="row" style="justify-content:space-between"><h2>⚠️ Log an incident</h2><button class="btn" id="inc">Log an incident</button></div><p class="note" style="margin:0">Select one or more students, or press Log an incident to choose.</p></div>`;
   document.getElementById("lc").onchange = e => { ui.cls = e.target.value; ui.pick.clear(); logPane(); };
   document.getElementById("chars").onclick = () => chooseChars(kids);
   document.getElementById("board1").onclick = () => classBoard(ui.cls);
@@ -249,23 +249,26 @@ function logPane(){
     const { error } = await sb.from("behaviour_events").insert(rows); if (error) return toast(error.message);
     party(b.dataset.merit, pts, rows.length); ui.pick.clear(); await load(); logPane();
   });
-  document.getElementById("inc").onclick = () => { if (ui.pick.size === 1) return incidentForm(studs.find(x => String(x.id) === [...ui.pick][0])); if (ui.pick.size > 1) return toast("Choose just one student for an incident."); pickStudent(); };
+  document.getElementById("inc").onclick = () => { if (ui.pick.size) return incidentForm([...ui.pick].map(id => studs.find(x => String(x.id) === id))); pickStudent(); };
 }
 /* no student selected: choose one, then log the incident */
 function pickStudent(){
   const L = studs.filter(s => lead || myClassIds.includes(String(s.class_id))).sort((a, b) => a.full_name.localeCompare(b.full_name));
-  const cur = ui.cls ? String(ui.cls) : "";
-  dlg.innerHTML = `<div class="dlg"><h2>Log an incident · choose a student</h2><input type="search" id="psq" placeholder="Search a name" style="width:100%;margin-bottom:8px">
-    <div id="psl" style="max-height:55vh;overflow:auto"></div><div class="row" style="justify-content:flex-end;margin-top:8px"><button class="btn ghost" data-x>Cancel</button></div></div>`;
+  const cur = ui.cls ? String(ui.cls) : "", sel = new Set();
+  dlg.innerHTML = `<div class="dlg"><h2>Log an incident · choose the students</h2><p class="note" style="margin-top:0">Choose one or more children who were involved.</p><input type="search" id="psq" placeholder="Search a name" style="width:100%;margin-bottom:8px">
+    <div id="psl" style="max-height:52vh;overflow:auto"></div><div class="row" style="justify-content:flex-end;margin-top:8px;gap:6px"><button class="btn ghost" data-x>Cancel</button><button class="btn" id="psgo" disabled>Next</button></div></div>`;
+  const go = dlg.querySelector("#psgo");
   const draw2 = () => { const q = dlg.querySelector("#psq").value.toLowerCase(), R = L.filter(s => !q || s.full_name.toLowerCase().includes(q)).sort((a, b) => (String(b.class_id) === cur) - (String(a.class_id) === cur));
-    dlg.querySelector("#psl").innerHTML = R.length ? R.slice(0, 200).map(s => `<button class="btn ghost" data-ps="${esc(s.id)}" style="display:flex;width:100%;justify-content:flex-start;gap:10px;margin:3px 0"><span style="font-size:22px">${typeof avOf === "function" ? avOf(s.id) : ""}</span>${esc(s.full_name)} <span class="note">${esc(cls(s.class_id).name || "")}</span></button>`).join("") : '<p class="note">No students found.</p>';
-    dlg.querySelectorAll("[data-ps]").forEach(b => b.onclick = () => { dlg.close(); incidentForm(studs.find(x => String(x.id) === b.dataset.ps)); }); };
+    dlg.querySelector("#psl").innerHTML = R.length ? R.slice(0, 200).map(s => `<label style="display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:12px;cursor:pointer;${sel.has(String(s.id)) ? "background:#EFE8F8" : ""}"><input type="checkbox" data-ps="${esc(s.id)}" ${sel.has(String(s.id)) ? "checked" : ""}><span style="font-size:22px">${typeof avOf === "function" ? avOf(s.id) : ""}</span>${esc(s.full_name)} <span class="note">${esc(cls(s.class_id).name || "")}</span></label>`).join("") : '<p class="note">No students found.</p>';
+    dlg.querySelectorAll("[data-ps]").forEach(b => b.onchange = () => { b.checked ? sel.add(b.dataset.ps) : sel.delete(b.dataset.ps); go.disabled = !sel.size; go.textContent = sel.size ? `Next (${sel.size})` : "Next"; draw2(); }); };
+  go.onclick = () => { const list = [...sel].map(id => studs.find(x => String(x.id) === id)); dlg.close(); incidentForm(list); };
   dlg.querySelector("#psq").oninput = draw2; dlg.querySelector("[data-x]").onclick = () => dlg.close(); draw2();
   dlg.open || dlg.showModal(); dlg.querySelector("#psq").focus();
 }
 function incidentForm(s, e){
+  const many = Array.isArray(s) ? s.filter(Boolean) : [s]; s = many[0]; if (!s) return;
   const lvl0 = e ? e.level : "low";
-  dlg.innerHTML = `<form class="dlg"><h2>${e ? "Incident" : "Log an incident"} · ${esc(s.full_name)}</h2>${!e && typeof positiveFirstHtml === "function" ? positiveFirstHtml(s) : ""}
+  dlg.innerHTML = `<form class="dlg"><h2>${e ? "Incident" : "Log an incident"} · ${many.length > 1 ? many.length + " students" : esc(s.full_name)}</h2>${many.length > 1 ? `<p class="note" style="margin-top:0">${many.map(x => esc(x.full_name)).join(", ")}. Each child gets their own record, with the same details.</p>` : ""}${!e && typeof positiveFirstHtml === "function" ? positiveFirstHtml(s) : ""}
     <div class="two"><label class="f">Level <select name="lv">${Object.entries(LV).map(([k, v]) => `<option value="${k}" ${lvl0 === k ? "selected" : ""}>${v}</option>`).join("")}</select></label><label class="f">Type <select name="ty"></select></label></div>
     <div class="two"><label class="f">Date <input type="date" name="d" value="${esc(e ? e.happened_on : ymd(new Date()))}" max="${ymd(new Date())}"></label><label class="f">Where <input type="text" name="lo" value="${esc(e ? e.location || "" : "")}" placeholder="Classroom, playground, corridor…"></label></div>
     <label class="f">What happened <textarea name="dt" rows="3" required placeholder="Facts: what happened and who was involved">${esc(e ? e.details || "" : "")}</textarea></label>
@@ -273,7 +276,7 @@ function incidentForm(s, e){
     <div class="checks"><label><input type="checkbox" name="pi" ${e && e.parents_informed ? "checked" : ""}> Parents have been informed</label></div>
     <div id="shp" class="box" style="background:#F6F3FB">${e && e.share_status ? `<p style="margin:0 0 6px;font-weight:600;color:${e.share_status === "shared" ? "#256B3A" : e.share_status === "pending" ? "#8A5A00" : "var(--red)"}">${{ shared: e.share_decided_by ? "Approved and shared with parents" : "Shared with parents", pending: "Waiting for principal / vice principal approval", declined: "Not approved for parents" + (e.share_reason ? ": " + esc(e.share_reason) : "") }[e.share_status] || ""}</p>` : ""}
       <div class="checks"><label><input type="checkbox" name="sp" ${e ? (e.share_status && e.share_status !== "declined" ? "checked" : "") : "checked"}> <span id="spl">Share with parents in the Parent Portal</span></label></div>
-      <label class="f">Note for parents <textarea name="pn" rows="2" placeholder="Today ${esc(s.full_name.split(" ")[0])} found it hard to… We talked about… Please talk about it at home.">${esc(e ? e.parent_note || "" : "")}</textarea></label>
+      <label class="f">Note for parents <textarea name="pn" rows="2" placeholder="Today ${many.length > 1 ? "your child" : esc(s.full_name.split(" ")[0])} found it hard to… We talked about… Please talk about it at home.">${esc(e ? e.parent_note || "" : "")}</textarea></label>
       <p class="note" style="margin:0" id="spn"></p></div>
     <p class="lock" id="bully" hidden>If this could be bullying, please also log a <a href="wellbeing.html">wellbeing concern</a>, so the wellbeing team can support everyone involved.</p>
     ${e && lead ? `<div class="checks"><label><input type="checkbox" name="rs" ${e.status === "resolved" ? "checked" : ""}> Resolved</label></div>` : ""}
@@ -296,7 +299,7 @@ function incidentForm(s, e){
     if (f._busy) return; f._busy = true; const sv = f.querySelector("button:not([type=button])"); if (sv) { sv.disabled = true; sv.textContent = "Saving…"; }
     const unbusy = () => { f._busy = false; if (sv) { sv.disabled = false; sv.textContent = "Save"; } };
     const row = { school_id: school.id, student_id: s.id, class_id: s.class_id, kind: "incident", ...(f.tp ? { tried_positive: f.tp.checked } : {}), level: f.lv.value, category: f.ty.value, happened_on: f.d.value, location: f.lo.value.trim() || null, details: f.dt.value.trim(), action: [...f.querySelectorAll("input[name=ac]:checked")].map(x => x.value).join("; ") || null, parents_informed: f.pi.checked, share_status: !f.sp.checked ? null : (f.lv.value === "low" || isHead() || (e && e.share_status === "shared" && e.level === f.lv.value) ? "shared" : "pending"), parent_note: f.sp.checked ? (f.pn.value.trim() || null) : null, status: f.rs ? (f.rs.checked ? "resolved" : "open") : (e ? e.status : (f.lv.value === "high" ? "open" : "resolved")) };
-    const { error } = e ? await sb.from("behaviour_events").update(row).eq("id", e.id) : await sb.from("behaviour_events").insert(Object.assign(row, { logged_by: me.id }));
+    const { error } = e ? await sb.from("behaviour_events").update(row).eq("id", e.id) : await sb.from("behaviour_events").insert(many.map(x => Object.assign({}, row, { student_id: x.id, class_id: x.class_id, logged_by: me.id })));
     if (error) unbusy();
     if (error) return toast(/share_status|parent_note/.test(error.message) ? "Please run the parent incidents database step first." : error.message);
     if (row.share_status === "pending" && (!e || e.share_status !== "pending")) setTimeout(() => toast("Sent to the principal and vice principal for approval. You’ll see here when it’s approved."), 50);
