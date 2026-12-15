@@ -170,7 +170,7 @@ function fileAction(s, act){
     review: ["Review", `<label class="f">How it went <select name="o"><option value="down">Going well: step down</option><option value="same">Some progress: keep going</option><option value="up">Not working: more support (step up)</option></select></label><label class="f">Notes <textarea name="t" rows="3"></textarea></label>`],
     note: ["Note", `<label class="f">Note <textarea name="t" rows="4"></textarea></label>`],
     evidence: ["Add evidence", `<label class="f">What it is <input type="text" name="ti" placeholder="Witness statement, photo, signed agreement"></label><label class="f">File <input type="file" name="fl" accept="image/*,.pdf,.doc,.docx" required></label><p class="lock">Kept private. Only school leaders and ${esc(first)}’s teachers can open it.</p>`],
-    step: ["Change the step", `<label class="f">Step <select name="st">${[0, ...ladder().map((_, i) => i + 1)].map(k => `<option value="${k}" ${k === f.step ? "selected" : ""}>${stp(k)[0]} ${stp(k)[1]}</option>`).join("")}</select></label><label class="f">Why <textarea name="t" rows="2"></textarea></label>`] }[act];
+    step: ["Change the step", `<label class="f">Step <select name="st">${[0, ...ladder().map((_, i) => i + 1)].map(k => `<option value="${k}" ${k === f.step ? "selected" : ""}>${stp(k)[1]}</option>`).join("")}</select></label><label class="f">Why <textarea name="t" rows="2"></textarea></label>`] }[act];
   dlg.innerHTML = `<form class="dlg"><h2>${F[0]} · ${esc(s.full_name)}</h2>${F[1]}<div class="row" style="justify-content:flex-end"><button type="button" class="btn ghost" data-back>Back</button><button class="btn">Save</button></div></form>`;
   const fm = dlg.querySelector("form"); dlg.querySelector("[data-back]").onclick = () => openFile(s.id);
   fm.onsubmit = async e => { e.preventDefault(); const v = n => fm[n] ? fm[n].value.trim() : "";
@@ -230,7 +230,7 @@ function cardSummaryHtml(sid){
   const c = cards.find(x => x.student_id === String(sid) && x.status === "active"); if (!c) return "";
   const days = []; for (let d = new Date(c.start_on + "T00:00:00"); ymd(d) <= ymd(new Date()) && ymd(d) <= c.end_on; d.setDate(d.getDate() + 1)) { const k = ymd(d), p = dayPct(c, k); if (p.pct != null) days.push([k, p.pct]); }
   const over = c.end_on < ymd(new Date());
-  return `<div class="box"><b>Daily card</b> <span class="note">${fmt(c.start_on)} to ${fmt(c.end_on)} · goal ${c.goal}% · 🔥 ${streak(c)} star day${streak(c) === 1 ? "" : "s"} in a row</span>
+  return `<div class="box"><b>Daily card</b> <span class="note">${fmt(c.start_on)} to ${fmt(c.end_on)} · goal ${c.goal}% · ${streak(c)} star day${streak(c) === 1 ? "" : "s"} in a row</span>
     ${days.length ? `<div style="display:flex;align-items:flex-end;gap:4px;height:70px;margin-top:8px">${days.map(([d, p]) => `<div title="${fmt(d)}: ${p}%" style="flex:1;max-width:28px;height:${Math.max(6, p)}%;background:${p >= c.goal ? "#3F8A4B" : p >= 50 ? "#C9A227" : "#B4473A"};border-radius:5px 5px 0 0"></div>`).join("")}</div>` : '<p class="note" style="margin:6px 0 0">No scores yet.</p>'}
     <p style="margin:8px 0 0" class="row"><button class="btn ghost small" data-endcard="${c.id}">${over ? "The card has finished: review it" : "End the card early"}</button></p></div>`;
 }
