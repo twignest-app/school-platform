@@ -268,7 +268,11 @@ async function cardsLoad(){
   const [a, b, c] = await Promise.all([sb.from("bh_cards").select("*").eq("school_id", sid).order("start_on", { ascending: false }), sb.from("bh_card_scores").select("*").eq("school_id", sid).gte("day", ymd(new Date(Date.now() - 60 * 864e5))), sb.from("bh_card_days").select("*").eq("school_id", sid).gte("day", ymd(new Date(Date.now() - 60 * 864e5)))]);
   if (a.error) return false; cards = a.data || []; cScores = b.data || []; cDays = c.data || [];
   if (!TTB.loaded) { TTB.loaded = true; try { const st = await sb.from("school_setups").select("config").eq("school_id", school.id).order("updated_at", { ascending: false }).limit(1); const C = (st.data && st.data[0] && st.data[0].config) || {};
-    TTB.periods = (C.timetable && C.timetable.periods) || []; TTB.days = (C.timetable && C.timetable.days) || [1, 2, 3, 4, 5]; TTB.subjects = C.subjects || [];
+    /* same default days and periods as the Timetable page, when the school hasn't changed them */
+    const P = (id, name, start, end, brk, days) => ({ id, name, start, end, brk: !!brk, days: days || [1, 2, 3, 4, 5] });
+    const DEF = { days: [1, 2, 3, 4, 5], periods: [P("p1", "Period 1", "07:45", "08:30"), P("p2", "Period 2", "08:30", "09:15"), P("b1", "Break", "09:15", "09:35", 1), P("p3", "Period 3", "09:35", "10:20"), P("p4", "Period 4", "10:20", "11:05"), P("b2", "Lunch", "11:05", "11:35", 1, [1, 2, 3, 4]), P("p5", "Period 5", "11:35", "12:20", 0, [1, 2, 3, 4]), P("p6", "Period 6", "12:20", "13:05", 0, [1, 2, 3, 4]), P("p7", "Period 7", "13:05", "13:50", 0, [1, 2, 3, 4])] };
+    const TT = C.timetable && C.timetable.periods && C.timetable.periods.length ? C.timetable : DEF;
+    TTB.periods = TT.periods; TTB.days = TT.days || [1, 2, 3, 4, 5]; TTB.subjects = C.subjects || [];
     const sl = await sb.from("timetable_slots").select("class_id,day,period_id,subject_id,label,teacher_id").eq("school_id", String(school.id)); TTB.slots = sl.data || []; } catch (_) {} }
   return true;
 }
@@ -284,7 +288,8 @@ function startCard(s){
     <div class="row" style="justify-content:flex-end"><button type="button" class="btn ghost" data-back>Back</button><button class="btn">Start the card</button></div></form>`;
   const f = dlg.querySelector("form"); dlg.querySelector("[data-back]").onclick = () => openFile(s.id);
   f.onsubmit = async e => { e.preventDefault(); const sp = v => v.split("\n").map(x => x.trim()).filter(Boolean), t = sp(f.t.value), ss = sp(f.s.value);
-    if (!t.length || !ss.length) return toast("Add at least one target and one part of the day.");
+    if (!ss.length) ss.push(...(TTB.periods.filter(p => !p.brk).map(p => p.name)), ...(TTB.periods.length ? [] : ["Morning", "Before break", "After break", "After lunch"]));
+    if (!t.length) return toast("Add at least one target.");
     const { error } = await sb.from("bh_cards").insert({ school_id: String(school.id), student_id: String(s.id), targets: t.slice(0, 4), sessions: ss.slice(0, 12), start_on: f.a.value, end_on: f.b.value, goal: +f.g.value || 70, merit_on_star: f.m.checked, created_by: me.id });
     if (error) return toast(/bh_cards/.test(error.message) ? "Please run the daily card database step first." : error.message);
     await sb.from("bh_log").insert({ school_id: String(school.id), student_id: String(s.id), kind: "note", title: "Daily card started", data: { text: "Targets: " + t.join("; ") + "\nUntil " + f.b.value }, created_by: me.id });
