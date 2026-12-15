@@ -116,7 +116,7 @@ dialog::backdrop{background:rgba(30,20,45,.45)}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="hub.js?v=24"></script>
 <script src="access.js?v=5"></script>
-<script src="inclusion-referrals.js?v=6"></script>
+<script src="inclusion-referrals.js?v=7"></script>
 <script src="inclusion-provision.js?v=2"></script>
 <script>
 /* Keep this the same as in index.html */
@@ -143,7 +143,7 @@ const IEP_AREAS = ["Literacy", "Numeracy", "Communication and language", "Social
 let me, school, isMgr = false, isLead = false, staff = [], classes = [], studs = [], reg = [], plans = [], targets = [], conf = {}, meetings = [], notes = [], versions = [], acks = [], feedback = [], cteach = [];
 const MEET_KINDS = { review: "Plan review meeting", update: "Progress update", concern: "A concern raised", start: "New plan agreed", other: "Other" };
 const PSID = new URLSearchParams(location.search).get("student");   // ?student=ID opens that student's whole year
-let ui = { tab: PSID ? "student" : location.hash === "#reviews" ? "reviews" : location.hash === "#register" ? "register" : "referrals", cat: "all", grade: "all", q: "" };
+let ui = { tab: PSID ? "student" : location.hash === "#reviews" ? "reports" : location.hash === "#register" ? "students" : location.hash === "#referrals" ? "referrals" : "today", rep: location.hash === "#reviews" ? "reviews" : "reviews", cat: "all", grade: "all", q: "" };
 
 function fail(text){ app.innerHTML = `<div class="card"><div class="msg">${esc(text)}</div><p style="margin-top:14px"><a class="btn ghost" href="./">← Back to ${esc(PLATFORM)}</a></p></div>`; }
 async function fetchAll(q){ const out = []; for (let f = 0; ; f += 1000) { const { data, error } = await q().range(f, f + 999); if (error) throw error; out.push(...data); if (data.length < 1000) break; } return out; }
@@ -215,21 +215,22 @@ function render(){
   const by = k => active.filter(r => (r.categories || []).includes(k)).length;
   const due = active.filter(r => { const d = nextReview(r.student_id); return d && dayDiff(d) <= 14; }).length;
   const noPlan = active.filter(r => (r.categories || []).includes("sod") && !plansOf(r.student_id).some(p => p.status === "active")).length;
+  const openRefs = (typeof refs === "object" ? refs : []).filter(x => !["closed", "declined"].includes(x.status)).length, todo = todayCount();
   app.innerHTML = `<div class="phead"><div><h1 class="ptitle">Inclusion</h1><p class="note">${esc(school.name)} · Students of determination, gifted and talented, EAL and other needs, with their support plans.</p></div>
-      <div class="row"><button class="btn" id="add">+ Add a student to the register</button></div></div>
+      <div class="row"><button class="btn" id="add">+ Add a student to the register</button>${isLead ? '<button class="btn ghost" id="incSet">Settings</button>' : ""}</div></div>
     <div class="metrics">
-      <div class="metric"><span>On the register</span><b>${active.length}</b></div>
-      <div class="metric"><span>Students of determination</span><b>${by("sod")}</b></div>
-      <div class="metric"><span>Gifted and talented</span><b>${by("gt")}</b></div>
-      <div class="metric"><span>EAL</span><b>${by("eal")}</b></div>
-      <div class="metric"><span>Reviews due in 14 days</span><b style="color:${due ? "var(--amber)" : "var(--plum)"}">${due}</b></div>
-      <div class="metric"><span>SoD without an active plan</span><b style="color:${noPlan ? "var(--red)" : "var(--plum)"}">${noPlan}</b></div>
+      <div class="metric" data-go="students" style="cursor:pointer"><span>On the register</span><b>${active.length}</b></div>
+      <div class="metric" data-go="referrals" style="cursor:pointer"><span>Open referrals</span><b>${openRefs}</b></div>
+      <div class="metric" data-go="reports" style="cursor:pointer"><span>Reviews due in 14 days</span><b style="color:${due ? "var(--amber)" : "var(--plum)"}">${due}</b></div>
+      <div class="metric" data-go="students" data-cat="sod" style="cursor:pointer"><span>SoD without an active plan</span><b style="color:${noPlan ? "var(--red)" : "var(--plum)"}">${noPlan}</b></div>
     </div>
-    <div class="tabs" role="tablist">${[...(PSID ? [["student", stud(PSID) ? stud(PSID).full_name.split(" ")[0] + "’s year" : "Student"]] : []), ["referrals", "Referrals" + (typeof myTasks === "function" && myTasks().length ? " (" + myTasks().length + ")" : "")], ["register", "Register"], ["reviews", "Reviews due"], ["calendar", "Calendar"], ["prov", "Provision map"], ["exams", "Exam arrangements"], ["trans", "Transition"], ["groups", "Progress by group"], ...(isLead ? [["team", "Inclusion team"]] : [])].map(([k, l]) => `<button class="tab" role="tab" aria-selected="${ui.tab === k}" data-tab="${k}">${l}</button>`).join("")}</div>
+    <div class="tabs" role="tablist">${[...(PSID ? [["student", stud(PSID) ? stud(PSID).full_name.split(" ")[0] + "’s profile" : "Student"]] : []), ["today", "Today" + (todo ? " (" + todo + ")" : "")], ["referrals", "Referrals"], ["students", "Students"], ["calendar", "Calendar"], ["reports", "Reports"], ...(ui.tab === "team" ? [["team", "Inclusion team"]] : [])].map(([k, l]) => `<button class="tab" role="tab" aria-selected="${ui.tab === k}" data-tab="${k}">${l}</button>`).join("")}</div>
     <div id="pane"></div>`;
   document.getElementById("add").onclick = () => openEntry(null);
+  { const st = document.getElementById("incSet"); if (st) st.onclick = () => { ui.tab = "team"; render(); }; }
   app.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { ui.tab = b.dataset.tab; render(); });
-  ({ referrals: () => refPane(), register: registerPane, reviews: reviewsPane, calendar: () => calPane(), prov: () => provPane(), exams: () => examPane(), trans: () => transPane(), groups: groupsPane, team: teamPane, student: studentPane })[ui.tab]();
+  app.querySelectorAll("[data-go]").forEach(b => b.onclick = () => { ui.tab = b.dataset.go; if (b.dataset.cat) ui.cat = b.dataset.cat; if (b.dataset.go === "reports") ui.rep = "reviews"; render(); });
+  ({ today: todayPane, referrals: () => refPane(), students: registerPane, register: registerPane, calendar: () => calPane(), reports: reportsPane, reviews: () => { ui.tab = "reports"; ui.rep = "reviews"; render(); }, team: teamPane, student: studentPane })[ui.tab]();
 }
 
 function registerPane(){
@@ -242,7 +243,7 @@ function registerPane(){
   if (ui.q) rows = rows.filter(r => (stud(r.student_id).full_name || "").toLowerCase().includes(ui.q.toLowerCase()));
   rows.sort((a, b) => (stud(a.student_id).full_name || "").localeCompare(stud(b.student_id).full_name || ""));
   pane.innerHTML = `<div class="card">
-    <div class="row" style="margin-bottom:12px"><select id="fCat" aria-label="Need"><option value="all">All needs</option>${Object.entries(CATS).map(([k, v]) => `<option value="${k}" ${ui.cat === k ? "selected" : ""}>${v}</option>`).join("")}</select>
+    <div class="row" style="margin-bottom:12px"><select id="fCat" aria-label="Need"><option value="all">All needs</option>${Object.entries(CATS).map(([k, v]) => `<option value="${k}" ${ui.cat === k ? "selected" : ""}>${v} (${reg.filter(r => r.active !== false && stud(r.student_id) && (r.categories || []).includes(k)).length})</option>`).join("")}</select>
       <select id="fGrade" aria-label="Grade"><option value="all">All grades</option>${grades.map(g => `<option value="${esc(g)}" ${ui.grade === g ? "selected" : ""}>${esc(gName(g))}</option>`).join("")}</select>
       <input type="search" id="fQ" placeholder="Search a name" value="${esc(ui.q)}" style="max-width:240px"></div>
     ${rows.length ? `<div class="tablewrap"><table class="reg"><tr><th>Student</th><th class="hide-sm">Class</th><th>Needs</th><th class="hide-sm">Support</th><th class="hide-sm">Key staff</th><th>Plan</th></tr>
@@ -258,7 +259,7 @@ function registerPane(){
   document.getElementById("fCat").onchange = e => { ui.cat = e.target.value; registerPane(); };
   document.getElementById("fGrade").onchange = e => { ui.grade = e.target.value; registerPane(); };
   const q = document.getElementById("fQ"); q.oninput = e => { ui.q = e.target.value; clearTimeout(q.t); q.t = setTimeout(() => { registerPane(); const n = document.getElementById("fQ"); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 250); };
-  pane.querySelectorAll("[data-open]").forEach(b => b.onclick = () => openStudent(b.dataset.open));
+  pane.querySelectorAll("[data-open]").forEach(b => b.onclick = () => openProfile(b.dataset.open));
   const sm = document.getElementById("sample"); if (sm) sm.onclick = addSamples;
 }
 
@@ -267,7 +268,44 @@ function reviewsPane(){
   const list = plans.filter(p => p.status === "active" && stud(p.student_id)).sort((a, b) => (a.review_date || "9999").localeCompare(b.review_date || "9999"));
   pane.innerHTML = `<div class="card"><h2>Plan reviews</h2><p class="note">Every active plan, the soonest review first. Plans past their review date are shown in red.</p>
     ${list.length ? `<div class="tablewrap"><table class="reg"><tr><th>Student</th><th>Plan</th><th>Review</th></tr>${list.map(p => `<tr><td><button class="nm" data-open="${esc(p.student_id)}">${esc(stud(p.student_id).full_name)}</button></td><td>${esc(p.title || PLAN_KINDS[p.kind])}</td><td>${dueTag(p.review_date)}</td></tr>`).join("")}</table></div>` : '<p class="note">No active plans yet.</p>'}</div>`;
-  pane.querySelectorAll("[data-open]").forEach(b => b.onclick = () => openStudent(b.dataset.open));
+  pane.querySelectorAll("[data-open]").forEach(b => b.onclick = () => openProfile(b.dataset.open));
+}
+
+/* one place for each child: the full profile page */
+function openProfile(sid){ location.href = "inclusion.html?student=" + encodeURIComponent(sid); }
+
+/* ---------- Today: everything waiting, in one list ---------- */
+function todayItems(){
+  const it = [];
+  (typeof myTasks === "function" ? myTasks() : []).forEach(([r, what]) => it.push({ when: r.updated_at || r.created_at, kind: "Referral", who: stud(r.student_id) ? stud(r.student_id).full_name : "Student", what, open: () => openRefCase(r.id) }));
+  plans.filter(p => p.status === "active" && p.review_date && stud(p.student_id) && dayDiff(p.review_date) <= 14).forEach(p => it.push({ when: p.review_date, kind: "Plan review", who: stud(p.student_id).full_name, what: (dayDiff(p.review_date) < 0 ? "Overdue since " : "Review due ") + fmt(p.review_date) + " · " + (p.title || PLAN_KINDS[p.kind] || "Plan"), open: () => openProfile(p.student_id), late: dayDiff(p.review_date) < 0 }));
+  (window.TODAY_CARDS || []).forEach(c => it.push({ when: today(), kind: "Daily card", who: stud(c.student_id) ? stud(c.student_id).full_name : "Student", what: "Score today’s daily card", href: "behaviour.html?tab=cards" }));
+  return it.sort((a, b) => (b.late === true) - (a.late === true) || String(a.when || "").localeCompare(String(b.when || "")));
+}
+const todayCount = () => { try { return todayItems().length; } catch (_) { return 0; } };
+async function todayPane(){
+  const pane = document.getElementById("pane");
+  const draw = () => { const it = todayItems(), soon = (typeof events === "object" ? events : []).filter(e => e.status !== "cancelled" && e.starts_at && new Date(e.starts_at) >= new Date(today()) && new Date(e.starts_at) - new Date() < 7 * 864e5).sort((a, b) => a.starts_at.localeCompare(b.starts_at));
+    pane.innerHTML = `<div class="card"><h2>Waiting for you <span class="note">(${it.length})</span></h2><p class="note" style="margin-top:0">Everything that needs you, overdue first.</p>
+      ${it.length ? `<div class="tablewrap"><table class="reg">${it.map((x, i) => `<tr><td style="width:130px"><span class="tag ${x.late ? "sod" : "other"}">${esc(x.kind)}</span></td><td><b>${esc(x.who)}</b><br><span class="note" style="${x.late ? "color:var(--red)" : ""}">${esc(x.what)}</span></td><td style="text-align:right">${x.href ? `<a class="btn small" href="${x.href}">Open</a>` : `<button class="btn small" data-ti="${i}">Open</button>`}</td></tr>`).join("")}</table></div>` : '<p class="note" style="margin:0">Nothing is waiting for you. Well done.</p>'}</div>
+      <div class="card"><h2>Coming up this week</h2>${soon.length ? soon.map(e => `<p style="margin:6px 0"><b>${new Date(e.starts_at).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}</b> · ${e.kind === "parent_meeting" ? "Parent meeting" : "Observation"} · ${esc(stud(e.student_id) ? stud(e.student_id).full_name : "")}${e.location ? ` <span class="note">· ${esc(e.location)}</span>` : ""}</p>`).join("") : '<p class="note" style="margin:0">No observations or parent meetings in the next 7 days.</p>'}</div>`;
+    pane.querySelectorAll("[data-ti]").forEach(b => b.onclick = () => it[+b.dataset.ti].open()); };
+  draw();
+  /* daily cards that still need today’s scores (inclusion team only) */
+  if (!window.TODAY_CARDS && (me.inclusion_lead || me.inclusion_head || me.role === "admin" || (window.NestAccess && NestAccess.jobOf(me) === "inclusion"))) {
+    try { const d = today(), c = await sb.from("bh_cards").select("id,student_id,targets,sessions,start_on,end_on,status").eq("school_id", String(school.id)).eq("status", "active").lte("start_on", d).gte("end_on", d);
+      const ids = (c.data || []).map(x => x.id), sc = ids.length ? await sb.from("bh_card_scores").select("card_id").in("card_id", ids).eq("day", d) : { data: [] };
+      window.TODAY_CARDS = (c.data || []).filter(x => (sc.data || []).filter(y => y.card_id === x.id).length < (x.sessions || []).length * (x.targets || []).length && new Date().getDay() !== 0 && new Date().getDay() !== 6);
+      if (ui.tab === "today") render(); } catch (_) { window.TODAY_CARDS = []; } }
+}
+
+/* ---------- Reports: for leaders and inspections ---------- */
+function reportsPane(){
+  const pane = document.getElementById("pane"), R = [["reviews", "Reviews due"], ["prov", "Provision map"], ["exams", "Exam arrangements"], ["trans", "Transition"], ["groups", "Progress by group"]];
+  let nav = document.getElementById("repnav"); if (!nav) { nav = document.createElement("div"); nav.id = "repnav"; nav.className = "row"; nav.style.cssText = "gap:6px;flex-wrap:wrap;margin-bottom:12px"; pane.parentNode.insertBefore(nav, pane); }
+  nav.innerHTML = R.map(([k, l]) => `<button class="btn small ${ui.rep === k ? "" : "ghost"}" data-rep="${k}">${l}</button>`).join("");
+  nav.querySelectorAll("[data-rep]").forEach(b => b.onclick = () => { ui.rep = b.dataset.rep; reportsPane(); });
+  ({ reviews: reviewsPane, prov: () => provPane(), exams: () => examPane(), trans: () => transPane(), groups: groupsPane })[ui.rep]();
 }
 
 function teamPane(){
@@ -372,6 +410,7 @@ function studentPane(){
       : `<p class="note" style="margin:0">Not on the inclusion register.${rf.length ? "" : " If you’re worried about this student, you can send a referral to the inclusion team."}</p>`}</div>
     <div class="card"><h2>Support plans <span class="note">(${ps.length})</span></h2>${ps.length ? ps.map(planHtml).join("") : '<p class="note" style="margin:0">No plans.</p>'}</div>
     <div id="provBox"></div>
+    <div id="bhBox"></div>
     ${rf.length ? `<div class="card"><h2>Referrals <span class="note">(${rf.length})</span></h2><div class="tablewrap"><table class="reg"><tr><th>Sent</th><th>About</th><th>Status</th><th></th></tr>${rf.map(x => `<tr><td style="white-space:nowrap">${fmt(d10(x.created_at))}</td><td>${esc([].concat(x.concerns || []).join(", "))}${x.urgency && URGENCY[x.urgency] ? ` <span class="note">· ${esc(URGENCY[x.urgency])}</span>` : ""}</td><td>${refTag(x)}</td><td>${typeof openRefCase === "function" ? `<button class="btn ghost small" data-ref="${esc(x.id)}">Open</button>` : ""}</td></tr>`).join("")}</table></div></div>` : ""}
     ${isMgr ? `<div class="card"><div class="row" style="justify-content:space-between"><h2>Parent meetings <span class="note">(${ms.length})</span></h2>${on ? '<button class="btn small" id="newmeet">+ Log a meeting</button>' : ""}</div>${ms.length ? ms.map(meetHtml).join("") : '<p class="note" style="margin:0">No parent meetings logged.</p>'}</div>` : ""}
     <div class="card"><h2>Notes from teachers <span class="note">(${ns.length})</span></h2>${on ? `<form id="nf" style="display:grid;gap:8px;margin-bottom:10px"><textarea name="n" rows="2" maxlength="1500" placeholder="How is it going? Add a quick note for the inclusion team"></textarea><div><button class="btn small">Add note</button></div></form>` : ""}
@@ -390,6 +429,20 @@ function studentPane(){
   const nf = document.getElementById("nf"); if (nf) nf.onsubmit = async e => { e.preventDefault(); const body = nf.n.value.trim(); if (!body) return;
     const { error } = await sb.from("inclusion_notes").insert({ school_id: school.id, student_id: sid, author_id: me.id, body }); if (error) return toast(error.message); await load(); studentPane(); toast("Note added"); };
   if (typeof provStudentHtml === "function") provStudentHtml(sid).then(x => { const b = document.getElementById("provBox"); if (b && x && x.trim()) b.innerHTML = `<div class="card"><h2>Interventions and transition</h2>${x}</div>`; });
+  behaviourBox(sid, y0);
+}
+/* the child’s behaviour, from the Behaviour page, so everything about them is in one place */
+async function behaviourBox(sid, y0){
+  const box = document.getElementById("bhBox"); if (!box) return;
+  try {
+    const [e, f, c] = await Promise.all([sb.from("behaviour_events").select("kind,level,points,status,happened_on").eq("school_id", school.id).eq("student_id", sid).gte("happened_on", y0),
+      sb.from("bh_files").select("step").eq("student_id", sid).maybeSingle(), sb.from("bh_cards").select("id,start_on,end_on,goal,status").eq("student_id", sid).eq("status", "active")]);
+    if (e.error) return; const E = e.data || [], M = E.filter(x => x.kind === "merit"), I = E.filter(x => x.kind === "incident");
+    const pts = M.reduce((a, x) => a + (x.points || 1), 0), open = I.filter(x => x.level === "high" && x.status === "open").length, step = f.data && f.data.step, card = (c.data || [])[0];
+    box.innerHTML = `<div class="card"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Behaviour this year</h2><a class="btn ghost small" href="behaviour.html?student=${encodeURIComponent(sid)}">Open the behaviour file</a></div>
+      <div class="metrics" style="margin-top:10px"><div class="metric"><span>Merit points</span><b>${pts}</b></div><div class="metric"><span>Incidents</span><b>${I.length}</b></div><div class="metric"><span>Open cases</span><b style="color:${open ? "var(--red)" : "var(--plum)"}">${open}</b></div><div class="metric"><span>Behaviour step</span><b style="font-size:20px">${step ? "Step " + step : "None"}</b></div></div>
+      ${card ? `<p style="margin:8px 0 0"><b>Daily card</b> running until ${fmt(card.end_on)} (goal ${card.goal}%). <a href="behaviour.html?tab=cards">See the daily cards</a></p>` : ""}</div>`;
+  } catch (_) {}
 }
 function studentPage(){   // teachers: just this student's page, with a link to the rest of Inclusion
   app.innerHTML = `<div class="phead"><div><h1 class="ptitle">Inclusion</h1><p class="note">${esc(school.name)}</p></div><button class="btn ghost" id="allInc">My students with additional needs</button></div><div id="pane"></div>`;
