@@ -10,6 +10,10 @@ const fmtD = d => d ? new Date(String(d).length === 10 ? d + "T12:00:00" : d).to
 const ST = { new: ["New", "part"], reviewing: ["Being reviewed", "part"], assessment: ["Assessment booked", "part"], offered: ["Offer sent", "ok"], accepted: ["Accepted: ready to enrol", "ok"], enrolled: ["Enrolled", "ok"], waitlist: ["Waiting list", "none"], declined: ["Declined", "warn"], withdrawn: ["Withdrawn", "none"] };
 const OPEN = ["new", "reviewing", "assessment", "offered", "accepted"];
 
+/* the inclusion team sees only children who have been offered a place and have support needs or need an inclusion assessment */
+let INCONLY = false;
+const INC_ST = ["offered", "accepted", "enrolled"];
+const incCase = a => INC_ST.includes(a.status) && (!!String((a.child || {}).support || "").trim() || (a.extra || {}).inclusion === "assess");
 let FEES = "N", me, school, C = {}, setupId, year, canEdit = false, apps = [], classes = [], ui = { st: "open", grade: "" };
 const feeItems = g => (((C.fees || {}).items) || []).map(f => ({ id: f.id, label: f.label, amount: Number((f.amounts || {})[g] || 0) })).filter(f => f.amount > 0);
 const gName = id => ((C.grades || []).find(g => String(g.id) === String(id)) || {}).name || "";
@@ -26,6 +30,7 @@ async function start(){
   if (!school || school.status !== "active" || !p.active) return fail("Your school or account isn’t active yet.");
   if (window.hubInit) hubInit("admissions");
   const MY = await NestAccess.mine(sb), lv = MY.admissions || "N"; if (lv === "N") return; canEdit = lv === "E"; FEES = MY.fees || "N";
+  { const job = NestAccess.jobOf(p); INCONLY = !canEdit && !["principal", "vice_principal", "head_section"].includes(job) && (job === "inclusion" || !!p.inclusion_lead || !!p.inclusion_head); if (INCONLY) FEES = "N"; }
   const set = await sb.from("school_setups").select("id,year,config").eq("school_id", school.id).order("updated_at", { ascending: false }).limit(1);
   if (set.data && set.data[0]) { setupId = set.data[0].id; C = set.data[0].config || {}; year = set.data[0].year; }
   let cq = sb.from("classes").select("id,name,grade_id").eq("school_id", school.id); if (year) cq = cq.eq("year", year);
@@ -55,6 +60,7 @@ function classesView(){
 }
 
 function list(){
+  if (INCONLY) return incList();
   const cnt = k => apps.filter(a => k === "open" ? OPEN.includes(a.status) : a.status === k).length;
   const shown = apps.filter(a => (ui.st === "open" ? OPEN.includes(a.status) : a.status === ui.st) && (!ui.grade || a.grade_id === ui.grade));
   const link = location.origin + "/apply.html?s=" + school.id, A = C.admissions || {};
@@ -74,8 +80,15 @@ function list(){
   document.getElementById("cp").onclick = async () => { try { await navigator.clipboard.writeText(link); toast("Link copied. Put it on your website or send it to families."); } catch (_) { prompt("Copy this link:", link); } };
 }
 
+function incList(){
+  const L = apps.filter(incCase), tag = a => (a.extra || {}).inclusion === "assess" ? '<span class="cnt warn">Inclusion assessment needed</span>' : "";
+  app.innerHTML = `<div class="phead"><div><h1 class="ptitle">Admissions for inclusion</h1><p class="note" style="margin:0">New children who have been offered a place and have support needs, or need an inclusion assessment before they start.</p></div></div>
+    ${L.length ? L.map(a => `<button class="lrow" data-a="${a.id}"><span style="flex:1"><b>${esc(a.child.name || "")}</b> · ${esc(gName(a.grade_id))}${a.start_date ? ` <span class="note">· starts ${fmtD(a.start_date)}</span>` : ""}<br><span class="note">${esc(String(a.child.support || "").slice(0, 140) || "No support needs written on the form")}</span></span>
+      ${tag(a)} <span class="cnt ${ST[a.status][1]}">${ST[a.status][0]}</span></button>`).join("") : '<div class="card empty"><p class="note">No new children need the inclusion team at the moment.</p></div>'}`;
+  app.querySelectorAll("[data-a]").forEach(b => b.onclick = () => location.hash = "a=" + b.dataset.a);
+}
 async function detail(id){
-  const a = apps.find(x => x.id === id); if (!a) { location.hash = ""; return; }
+  const a = apps.find(x => x.id === id); if (!a || (INCONLY && !incCase(a))) { location.hash = ""; return; }
   const c = a.child || {}, p = a.parent || {}, x = a.extra || {};
   const row = (l, v) => v ? `<b>${l}</b><span>${esc(v)}</span>` : "";
   const acts = [];
@@ -94,7 +107,9 @@ async function detail(id){
       <p class="note" style="margin:0">${esc([gName(a.grade_id), c.dob ? age(c.dob) : "", a.start_date ? "start " + fmtD(a.start_date) : ""].filter(Boolean).join(" · "))}</p>
       ${a.status === "assessment" && a.assessment_at ? `<p style="margin:8px 0 0">Assessment: <b>${esc(new Date(a.assessment_at).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }))}</b></p>` : ""}
       ${a.status === "enrolled" && a.student_id ? `<p class="okmsg" style="margin-top:8px">Enrolled. <a href="students.html">Open Students</a> · <a href="parents.html">Parent portal invitations</a></p>` : ""}
-      <div class="row" style="margin-top:12px">${acts.join("")}</div></div>
+      <div class="row" style="margin-top:12px">${acts.join("")}</div>
+      ${canEdit ? `<div class="checks" style="margin-top:10px"><label><input type="checkbox" id="incf" ${x.inclusion === "assess" ? "checked" : ""}> Needs an inclusion assessment (the inclusion team will see this child once a place is offered)</label></div>` : ""}
+      ${INCONLY ? `<p style="margin:10px 0 0">${x.inclusion === "assess" ? '<span class="cnt warn">Inclusion assessment needed</span> ' : ""}${a.status === "enrolled" && a.student_id ? `<a class="btn small" href="inclusion.html?student=${encodeURIComponent(a.student_id)}">Open in Inclusion</a>` : '<span class="note">Once enrolled, you can add them to the inclusion register.</span>'}</p>` : ""}</div>
     <div class="two"><div class="card"><h2>Child</h2><div class="kv">${row("Date of birth", c.dob ? fmtD(c.dob) + " (" + age(c.dob) + ")" : "")}${row("Gender", c.gender)}${row("Nationality", c.nationality)}${row("Emirati", c.emirati)}${row("Current school", c.current_school)}${row("Brothers or sisters here", x.siblings)}${row("Staff child", x.staff === "yes" ? "Yes" + (x.staff_name ? ": " + x.staff_name : "") : "")}${row("Heard about us", x.heard)}</div></div>
       <div class="card"><h2>Family</h2><div class="kv">${row("Parent", [p.name, p.relation].filter(Boolean).join(", "))}${row("Email", p.email)}${row("Mobile", p.phone)}${row("Second parent", [p.name2, p.relation2].filter(Boolean).join(", "))}${row("Email", p.email2)}${row("Mobile", p.phone2)}${row("Address", p.address)}</div></div></div>
     <div class="two"><div class="card"><h2>Health and support</h2><div class="kv">${row("Allergies", c.allergies) || ""}${row("Medical", c.conditions)}${row("Medication", c.medication)}${row("Support needs", c.support)}</div>${!(c.allergies || c.conditions || c.medication || c.support) ? '<p class="note">Nothing shared.</p>' : ""}</div>
@@ -103,6 +118,8 @@ async function detail(id){
       ${[...(a.notes || []).map(n => ({ at: n.at, html: `<b>${esc(n.name || "")}</b>: ${esc(n.text)}` })), ...(a.history || []).map(h => ({ at: h.at, html: `→ <b>${esc((ST[h.to] || [h.to])[0])}</b>${h.name ? " by " + esc(h.name) : ""}${h.note ? ": " + esc(h.note) : ""}` }))]
         .sort((m, n) => String(n.at).localeCompare(String(m.at))).map(e => `<div class="hist">${e.html} <span>· ${fmtD(e.at)}</span></div>`).join("")}</div>`;
   document.getElementById("bk").onclick = e => { e.preventDefault(); location.hash = ""; };
+  { const f = document.getElementById("incf"); if (f) f.onchange = async () => { const extra = Object.assign({}, a.extra || {}, { inclusion: f.checked ? "assess" : null });
+      const { error } = await sb.from("admissions").update({ extra }).eq("id", a.id); if (error) { f.checked = !f.checked; return toast(error.message); } a.extra = extra; toast(f.checked ? "Marked: the inclusion team will see this child once a place is offered" : "Saved"); }; }
   const na = document.getElementById("na"); if (na) na.onclick = async () => { const t = document.getElementById("nt").value.trim(); if (!t) return;
     const { error } = await sb.rpc("admissions_note", { p_id: a.id, p_text: t }); if (error) return alert(error.message); await load(); detail(id); };
   app.querySelectorAll("[data-m]").forEach(b => b.onclick = () => moveDialog(a, b.dataset.m));
