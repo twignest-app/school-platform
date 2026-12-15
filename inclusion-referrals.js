@@ -93,7 +93,7 @@ function refBind(root){
 
 /* ===== Referral extras: next step and waiting time, timeline, child and parent voice, notes and evidence ===== */
 const daysSince = iso => Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 864e5));
-const notesOf = (r, kinds) => (rnotes || []).filter(n => String(n.referral_id) === String(r.id) && kinds.includes(n.kind));
+const refNotesOf = (r, kinds) => (rnotes || []).filter(n => String(n.referral_id) === String(r.id) && kinds.includes(n.kind));
 async function addRefNote(r, kind, text, file){
   const row = { school_id: school.id, referral_id: r.id, student_id: r.student_id, kind, text: text || null, created_by: me.id };
   if (file) { if (file.size > 15 * 1024 * 1024) { toast("Please choose a file smaller than 15 MB."); return false; }
@@ -115,14 +115,14 @@ function timelineHtml(r, evs, o){
   const it = [[r.created_at, `Referred by ${nameOf(r.teacher_id) || "the teacher"}`]];
   evs.forEach(e => { it.push([e.created_at, `${e.kind === "parent_meeting" ? "Parent meeting" : "Observation"} time proposed by ${nameOf(e.proposed_by) || "the team"}: ${dt(e.starts_at)}`]); if (e.responded_at) it.push([e.responded_at, e.status === "reschedule" ? `${nameOf(e.teacher_id) || "The teacher"} suggested another time` : `${nameOf(e.teacher_id) || "The teacher"} confirmed the time`]); });
   if (o && o.created_at) it.push([o.created_at, `Observation feedback written by ${nameOf(o.observer_id)}`]);
-  notesOf(r, ["log", "reminder"]).forEach(n => it.push([n.created_at, (n.kind === "reminder" ? "Reminder sent" : n.text) + (nameOf(n.created_by) ? " · by " + nameOf(n.created_by) : "")]));
+  refNotesOf(r, ["log", "reminder"]).forEach(n => it.push([n.created_at, (n.kind === "reminder" ? "Reminder sent" : n.text) + (nameOf(n.created_by) ? " · by " + nameOf(n.created_by) : "")]));
   if (r.closed_at) it.push([r.closed_at, "Closed"]);
   it.sort((a, b) => (b[0] || "").localeCompare(a[0] || ""));
   return `<div class="box"><h3>Timeline</h3>${it.filter(x => x[0]).map(([d, txt]) => `<p style="margin:4px 0"><span class="note" style="display:inline-block;min-width:150px">${dt(d)}</span> ${esc(txt)}</p>`).join("")}</div>`;
 }
 function voiceHtml(r){
   if (rnotes === null) return "";
-  const V = notesOf(r, ["child_voice", "parent_voice"]), last = k => V.find(n => n.kind === k);
+  const V = refNotesOf(r, ["child_voice", "parent_voice"]), last = k => V.find(n => n.kind === k);
   const show = (k, l) => { const n = last(k); return `<div style="flex:1;min-width:220px"><b>${l}</b>${n ? `<p style="margin:4px 0 0;white-space:pre-line">“${esc(n.text)}”</p><p class="note" style="margin:2px 0 0">${dt(n.created_at)} · ${esc(nameOf(n.created_by))}${V.filter(x => x.kind === k).length > 1 ? ` · ${V.filter(x => x.kind === k).length - 1} earlier` : ""}</p>` : '<p class="note" style="margin:4px 0 0">Not recorded yet.</p>'}</div>`; };
   return `<div class="box"><h3>Child and parent voice</h3><div class="row" style="gap:16px;align-items:flex-start;flex-wrap:wrap">${show("child_voice", "What the child says")}${show("parent_voice", "What the parents say")}</div>
     <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap;align-items:flex-end"><label class="f" style="margin:0;width:auto">Add <select id="vkind"><option value="child_voice">The child’s voice</option><option value="parent_voice">The parents’ voice</option></select></label>
@@ -130,7 +130,7 @@ function voiceHtml(r){
 }
 function notesHtml(r){
   if (rnotes === null) return '<div class="box"><p class="note" style="margin:0">Notes, evidence and voice need the referral notes database step.</p></div>';
-  const N = notesOf(r, ["note", "evidence"]);
+  const N = refNotesOf(r, ["note", "evidence"]);
   return `<div class="box"><h3>Notes and evidence <span class="note">(${N.length})</span></h3>${N.map(n => `<div style="border-top:1px solid var(--line);padding:8px 0"><span class="note">${dt(n.created_at)} · <b>${esc(nameOf(n.created_by))}</b></span>${n.text ? `<p style="margin:4px 0 0;white-space:pre-line">${esc(n.text)}</p>` : ""}${n.file_path ? `<p style="margin:4px 0 0"><a href="#" data-rfile="${esc(n.file_path)}">${esc(n.file_name || "File")}</a></p>` : ""}</div>`).join("") || '<p class="note" style="margin:0 0 6px">No notes yet. The teacher, the inclusion head and the team member can all add notes here.</p>'}
     <label class="f" style="margin-top:8px">Add a note <textarea id="ntext" rows="2" placeholder="What happened, what was agreed, a question for the team"></textarea></label>
     <div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap"><input type="file" id="nfile" accept="image/*,.pdf,.doc,.docx" style="width:auto"><button class="btn small" id="nsave">Add</button></div><p class="note" style="margin:4px 0 0">Evidence: work samples, a reading record or an observation sheet. Kept private for staff.</p></div>`;
