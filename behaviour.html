@@ -266,6 +266,49 @@ function cleanNote(text, child){
     return w; });
   return { text: out.replace(/another child( another child)+/g, "another child").replace(/(^|[.!?]\s+)another child/g, (m, p) => p + "Another child"), removed };
 }
+/* behaviour report: choose students and a period, then print one page per child */
+function printReport(){
+  const L = studs.filter(s => lead || myClassIds.includes(String(s.class_id))).sort((a, b) => (cls(a.class_id).name || "").localeCompare(cls(b.class_id).name || "") || a.full_name.localeCompare(b.full_name));
+  const sel = new Set(ui.pick && ui.pick.size ? [...ui.pick] : []), today = ymd(new Date());
+  const myCls = classes.filter(c => lead || myClassIds.includes(String(c.id)));
+  dlg.innerHTML = `<div class="dlg" style="max-width:720px"><h2>Print a behaviour report</h2>
+    <div class="two"><label class="f">Period <select id="rpp"><option value="week">This week</option><option value="month">Last 30 days</option><option value="year" selected>This school year</option><option value="custom">Choose dates</option></select></label>
+      <label class="f">Include <select id="rpi"><option value="both">Incidents and merits</option><option value="incident">Incidents only</option><option value="merit">Merits only</option></select></label></div>
+    <div class="two" id="rpd" style="display:none"><label class="f">From <input type="date" id="rpf" value="${yearStart()}"></label><label class="f">To <input type="date" id="rpt" value="${today}" max="${today}"></label></div>
+    <div class="row" style="gap:6px;flex-wrap:wrap;margin:4px 0 6px"><select id="rpc" style="width:auto"><option value="">All my classes</option>${myCls.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("")}</select><input type="search" id="rpq" placeholder="Search a name" style="width:auto;min-width:160px"><button class="btn ghost small" id="rpall">Select all shown</button><button class="btn ghost small" id="rpnone">Clear</button></div>
+    <div id="rpl" style="max-height:40vh;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:4px"></div>
+    <div class="row" style="justify-content:flex-end;gap:6px;margin-top:10px"><button class="btn ghost" data-x>Cancel</button><button class="btn" id="rpgo">Print</button></div></div>`;
+  const $ = id => dlg.querySelector("#" + id);
+  const shown = () => { const q = $("rpq").value.toLowerCase(), c = $("rpc").value; return L.filter(s => (!c || String(s.class_id) === c) && (!q || s.full_name.toLowerCase().includes(q))); };
+  const drawL = () => { const R = shown(); $("rpl").innerHTML = R.length ? R.map(s => `<label style="display:flex;align-items:center;gap:10px;padding:5px 8px;cursor:pointer"><input type="checkbox" data-rs="${esc(s.id)}" ${sel.has(String(s.id)) ? "checked" : ""}> ${esc(s.full_name)} <span class="note">${esc(cls(s.class_id).name || "")}</span></label>`).join("") : '<p class="note" style="margin:6px">No students found.</p>';
+    $("rpl").querySelectorAll("[data-rs]").forEach(b => b.onchange = () => { b.checked ? sel.add(b.dataset.rs) : sel.delete(b.dataset.rs); upd(); }); upd(); };
+  const upd = () => { $("rpgo").textContent = sel.size ? `Print (${sel.size})` : "Print"; };
+  $("rpp").onchange = () => { $("rpd").style.display = $("rpp").value === "custom" ? "" : "none"; };
+  $("rpq").oninput = drawL; $("rpc").onchange = drawL;
+  $("rpall").onclick = () => { shown().forEach(s => sel.add(String(s.id))); drawL(); }; $("rpnone").onclick = () => { sel.clear(); drawL(); };
+  dlg.querySelector("[data-x]").onclick = () => dlg.close();
+  $("rpgo").onclick = async () => {
+    if (!sel.size) return toast("Choose at least one student.");
+    const per = $("rpp").value, inc = $("rpi").value, w = window.open("", "_blank"); if (!w) return toast("Please allow pop-ups to print.");
+    w.document.write("<p style='font-family:sans-serif'>Preparing the report…</p>");
+    const from = per === "week" ? ymd(new Date(Date.now() - 6 * 864e5)) : per === "month" ? ymd(new Date(Date.now() - 29 * 864e5)) : per === "year" ? yearStart() : $("rpf").value, to = per === "custom" ? $("rpt").value : today;
+    const ids = [...sel]; let rows = [];
+    for (let i = 0; i < ids.length; i += 100) { const r = await sb.from("behaviour_events").select("*").eq("school_id", school.id).in("student_id", ids.slice(i, i + 100)).gte("happened_on", from).lte("happened_on", to).order("happened_on", { ascending: false }); if (r.error) { w.close(); return toast(r.error.message); } rows.push(...(r.data || [])); }
+    const stepName = id => { const f = typeof files !== "undefined" ? files[String(id)] : null; return f && f.step && typeof stp === "function" ? stp(f.step)[1] : "No step (positive first)"; };
+    const who = id => typeof STAFF !== "undefined" && STAFF[id] ? STAFF[id].full_name || "" : "";
+    const range = `${fmt(from)} to ${fmt(to)}`, kids = ids.map(id => studs.find(s => String(s.id) === id)).filter(Boolean).sort((a, b) => a.full_name.localeCompare(b.full_name));
+    const page = s => { const E = rows.filter(e => String(e.student_id) === String(s.id)), M = E.filter(e => e.kind === "merit"), I = E.filter(e => e.kind === "incident");
+      const pts = M.reduce((a, e) => a + (e.points || 1), 0), lv = k => I.filter(e => e.level === k).length;
+      const byCat = Object.entries(M.reduce((a, e) => (a[e.category] = (a[e.category] || 0) + (e.points || 1), a), {})).sort((a, b) => b[1] - a[1]);
+      return `<section><h1>${esc(s.full_name)}</h1><p class="sub">${esc(cls(s.class_id).name || "")} · ${esc(school.name || "")} · Behaviour report · ${range}</p>
+        <div class="tiles">${inc !== "incident" ? `<div><b>${pts}</b>merit points</div>` : ""}${inc !== "merit" ? `<div><b>${I.length}</b>incidents</div><div><b>${lv("low")} / ${lv("medium")} / ${lv("high")}</b>low / medium / high</div>` : ""}<div><b style="font-size:15px">${esc(stepName(s.id))}</b>current step</div></div>
+        ${inc !== "incident" ? `<h2>Merits</h2>${M.length ? `<p>${byCat.map(([k, n]) => `${esc(k)} ${n}`).join(" · ")}</p><table><tr><th>Date</th><th>Merit</th><th>Points</th><th>Given by</th></tr>${M.map(e => `<tr><td>${fmt(e.happened_on)}</td><td>${esc(e.category || "")}</td><td>${e.points || 1}</td><td>${esc(who(e.logged_by))}</td></tr>`).join("")}</table>` : "<p class='none'>No merits in this period.</p>"}` : ""}
+        ${inc !== "merit" ? `<h2>Incidents</h2>${I.length ? `<table><tr><th>Date</th><th>Level</th><th>Type</th><th>What happened</th><th>Action</th><th>Status</th></tr>${I.map(e => `<tr><td>${fmt(e.happened_on)}</td><td>${esc(LV[e.level] || "")}</td><td>${esc(e.category || "")}</td><td>${esc(e.details || "")}${e.location ? `<br><i>${esc(e.location)}</i>` : ""}</td><td>${esc(e.action || "")}</td><td>${e.level === "high" ? (e.status === "open" ? "Open" : "Case closed") : ""}${e.share_status === "shared" ? "<br>Shared with parents" : ""}</td></tr>`).join("")}</table>` : "<p class='none'>No incidents in this period.</p>"}` : ""}
+        <p class="foot">Printed ${fmt(today)} by ${esc(me.full_name || "")}. Confidential: for school use.</p></section>`; };
+    w.document.open(); w.document.write(`<html><head><title>Behaviour report</title><style>body{font-family:system-ui,-apple-system,sans-serif;color:#222;margin:0}section{padding:28px 36px;page-break-after:always}section:last-child{page-break-after:auto}h1{margin:0;color:#3D2A5C;font-size:24px}h2{color:#3D2A5C;font-size:17px;margin:18px 0 6px}.sub{color:#666;margin:4px 0 12px}.tiles{display:flex;gap:10px;flex-wrap:wrap}.tiles div{background:#F4F1F8;border-radius:10px;padding:8px 14px;font-size:12px;color:#555}.tiles b{display:block;font-size:20px;color:#222}table{width:100%;border-collapse:collapse;font-size:12.5px}th,td{text-align:left;border-bottom:1px solid #ddd;padding:5px 6px;vertical-align:top}th{background:#F4F1F8}.none{color:#888}.foot{color:#888;font-size:11px;margin-top:18px}</style></head><body>${kids.map(page).join("")}</body></html>`);
+    w.document.close(); w.focus(); setTimeout(() => w.print(), 300); dlg.close(); };
+  drawL(); dlg.open || dlg.showModal();
+}
 /* no student selected: choose one, then log the incident */
 function pickStudent(){
   const L = studs.filter(s => lead || myClassIds.includes(String(s.class_id))).sort((a, b) => a.full_name.localeCompare(b.full_name));
@@ -399,7 +442,7 @@ async function recentPane(){
       <div class="tablewrap"><table class="reg"><tr><th>Child</th><th>What</th><th>Open for</th><th class="hide-sm">Logged by</th><th></th></tr>${open.map(e => `<tr><td>${nm(e)}<br><span class="note">${fmt(e.happened_on)}</span></td><td><span class="lv high">High</span> ${esc(e.category)}${e.action ? `<br><span class="note">${esc(e.action)}</span>` : ""}</td><td>${ageTag(days(e.happened_on))}</td><td class="hide-sm note">${esc(byWho(e.logged_by))}</td><td style="text-align:right;white-space:nowrap"><button class="btn ghost small" data-ev="${esc(e.id)}">Open</button>${canClose(e) ? ` <button class="btn small" data-closeev="${esc(e.id)}" data-mine="1">Close</button>` : ""}</td></tr>`).join("")}</table></div></div>` : ""}
     ${approvalHtml(mine, nm)}
     ${closedLogHtml(mine, days, nm)}
-    <div class="card" id="rlist"><h2>Incidents and merits</h2>
+    <div class="card" id="rlist"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Incidents and merits</h2><button class="btn small" id="rprint" data-mine="1">Print a report</button></div>
       <div class="row" style="flex-wrap:wrap;gap:6px;margin-bottom:8px">${[["all", "All"], ["incident", "Incidents"], ["merit", "Merits"], ["closed", "Closed cases"]].map(([k, l]) => `<button class="btn small ${ui.rk === k || (!ui.rk && k === "all") ? "" : "ghost"}" data-rk="${k}">${l}</button>`).join("")}
         <select id="rcls" style="width:auto"><option value="">All classes</option>${myCls.map(c => `<option value="${esc(c.id)}" ${String(ui.rcls || "") === String(c.id) ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select>
         ${ui.rweek ? '<button class="btn small" data-rweek>This week only ✕</button>' : ""}<input id="rq" type="search" placeholder="Search a child" value="${esc(ui.rq || "")}" style="width:auto;min-width:180px"></div>
@@ -423,6 +466,7 @@ async function recentPane(){
   pane.querySelectorAll("[data-aprno]").forEach(b => b.onclick = () => { const e = evs.find(x => String(x.id) === b.dataset.aprno); if (!e) return; const r = prompt("Why is it not being shared? (The teacher will see this.)"); if (r === null) return; decideShare(e, false, "", r.trim()); });
   pane.querySelectorAll("[data-reopenev]").forEach(b => b.onclick = () => { const e = evs.find(x => String(x.id) === b.dataset.reopenev); if (!e) return; const s = studs.find(x => String(x.id) === String(e.student_id)) || { id: e.student_id, full_name: sName(e.student_id), class_id: e.class_id }; closeCase(s, e, true, () => draw()); });
   { const ra = pane.querySelector("[data-rcall]"); if (ra) ra.onclick = () => { ui.rcAll = !ui.rcAll; recentPane(); }; }
+  { const rp = document.getElementById("rprint"); if (rp) rp.onclick = () => printReport(); }
   pane.querySelectorAll("[data-closeev]").forEach(b => b.onclick = () => { const e = evs.find(x => String(x.id) === b.dataset.closeev); if (!e) return; const s = studs.find(x => String(x.id) === String(e.student_id)) || { id: e.student_id, full_name: sName(e.student_id), class_id: e.class_id }; closeCase(s, e, false, () => draw()); });
   pane.querySelectorAll("[data-rk]").forEach(b => b.onclick = () => { ui.rk = b.dataset.rk; pane.querySelectorAll("[data-rk]").forEach(x => x.classList.toggle("ghost", x !== b)); feed(); });
   document.getElementById("rcls").onchange = e => { ui.rcls = e.target.value; feed(); };
