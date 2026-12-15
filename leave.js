@@ -36,7 +36,7 @@ async function start(){
   const set = await sb.from("school_setups").select("year,config").eq("school_id", school.id).order("updated_at", { ascending: false }).limit(1);
   if (set.data && set.data[0]) C = set.data[0].config || {};
   classes = ((await sb.from("classes").select("id,name,grade_id").eq("school_id", school.id)).data || []).sort((a, b) => String(a.name).localeCompare(String(b.name), undefined, { numeric: true }));
-  staff = ((await sb.from("profiles").select("id,full_name,role,active").eq("school_id", school.id)).data || []).filter(x => x.active !== false).sort((a, b) => String(a.full_name).localeCompare(String(b.full_name)));
+  staff = ((await sb.from("profiles").select("id,full_name,role,active,job").eq("school_id", school.id)).data || []).filter(x => x.active !== false).sort((a, b) => String(a.full_name).localeCompare(String(b.full_name)));
   ui.day = today();
   const h = location.hash.slice(1); if (["mine", "requests", "cover", "away", "record"].includes(h)) ui.tab = h;
   draw();
@@ -134,7 +134,8 @@ async function cover(){
   const dow = (new Date(d + "T12:00:00").getDay() || 7);
   const [cv, aw, wk, tt] = await Promise.all([sb.from("staff_cover").select("*").eq("school_id", String(school.id)).eq("day", d),
     sb.rpc("staff_away", { p_from: d, p_to: d }), sb.from("staff_cover").select("cover_id").eq("school_id", String(school.id)).gte("day", addD(d, -6)).lte("day", d).not("cover_id", "is", null),
-    sb.from("timetable_slots").select("teacher_id,period_id,class_id").eq("school_id", String(school.id)).eq("day", dow)]);
+    sb.from("timetable_slots").select("teacher_id,period_id,class_id,subject_id,day").eq("school_id", String(school.id))]);
+  const allTT = tt.data || []; tt.data = allTT.filter(x => +x.day === dow);
   const PO = ((C.timetable || {}).periods || []).map(p => p.id), pord = c => { const i = PO.indexOf(c.period_id); return i < 0 ? 99 : i; };
   const teaching = (tid, pid) => pid ? (tt.data || []).filter(x => x.teacher_id === tid && x.period_id === pid).map(x => clsName(x.class_id)) : [];
   if (cv.error) throw cv.error;
@@ -143,17 +144,28 @@ async function cover(){
   rows.forEach(c => { if (c.cover_id) load[c.cover_id] = (load[c.cover_id] || 0) + 1; });
   (wk.data || []).forEach(c => week[c.cover_id] = (week[c.cover_id] || 0) + 1);
   const open = rows.filter(c => !c.cover_id).length;
+  /* who is free for each lesson: not away, not teaching then, not already covering then. Best first: knows the class, teaches the subject, fewest covers today and this week. */
+  const NOTEACH = ["office", "it", "nurse"], P = ((C.timetable || {}).periods || []);
+  const pInfo = pid => P.find(x => x.id === pid);
+  const busy = (tid, pid, extra) => (tt.data || []).some(x => x.teacher_id === tid && x.period_id === pid) || rows.some(r => r.cover_id === tid && r.period_id === pid) || (extra || []).some(a => a[0] === tid && a[1] === pid);
+  const knows = (tid, cid) => allTT.some(x => x.teacher_id === tid && String(x.class_id) === String(cid));
+  const teachesSubj = (tid, sid) => !!sid && allTT.some(x => x.teacher_id === tid && x.subject_id === sid);
+  const score = (s, c, extraLoad) => (knows(s.id, c.class_id) ? 6 : 0) + (teachesSubj(s.id, c.subject_id) ? 2 : 0) - 3 * ((load[s.id] || 0) + (extraLoad[s.id] || 0)) - (week[s.id] || 0) - (["principal", "vice_principal", "head_section"].includes(s.job) ? 4 : 0);
+  const suggest = (c, extra, extraLoad) => !c.period_id ? [] : staff.filter(s => s.id !== c.absent_id && !awayIds.has(s.id) && !NOTEACH.includes(s.job) && s.role !== "checker" && !busy(s.id, c.period_id, extra))
+    .map(s => [s, score(s, c, extraLoad || {})]).sort((a, b) => b[1] - a[1]).slice(0, 3).map(x => x[0]);
+  const why = (s, c) => [knows(s.id, c.class_id) ? "knows the class" : "", teachesSubj(s.id, c.subject_id) ? "teaches " + subjName(c.subject_id) : "", (load[s.id] || 0) ? `${load[s.id]} cover today` : "no cover today", week[s.id] ? `${week[s.id]} this week` : ""].filter(Boolean).join(" · ");
   const opts = c => `<option value="">Choose who covers…</option>${staff.filter(s => s.id !== c.absent_id).map(s => `<option value="${s.id}" ${c.cover_id === s.id ? "selected" : ""} ${awayIds.has(s.id) ? "disabled" : ""}>${esc(s.full_name)}${awayIds.has(s.id) ? " (away)" : teaching(s.id, c.period_id).length ? ` (teaching ${teaching(s.id, c.period_id).join(", ")})` : load[s.id] ? ` (${load[s.id]} today` + (week[s.id] ? `, ${week[s.id]} this week)` : ")") : week[s.id] ? ` (${week[s.id]} this week)` : ""}</option>`).join("")}`;
   const groups = {}; rows.forEach(c => (groups[c.absent_id || "x"] = groups[c.absent_id || "x"] || []).push(c));
   p.innerHTML = `<div class="row" style="margin-bottom:12px"><button class="btn ghost small" id="dp">←</button><input type="date" id="dd" value="${d}" style="width:auto"><button class="btn ghost small" id="dn">→</button>
       <b>${esc(new Date(d + "T12:00:00").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }))}</b><span style="flex:1"></span>
-      <button class="btn ghost small" id="addc">+ Add a cover lesson</button><button class="btn ghost small" id="prc">Print the cover sheet</button></div>
+      ${open ? `<button class="btn small" id="autoc">Suggest cover for all (${open})</button>` : ""}<button class="btn ghost small" id="addc">+ Add a cover lesson</button><button class="btn ghost small" id="prc">Print the cover sheet</button></div>
     <div class="metrics"><div class="metric"><span>Staff away</span><b>${awayIds.size}</b></div><div class="metric"><span>Lessons to cover</span><b>${rows.length}</b></div><div class="metric"><span>Not arranged yet</span><b style="color:${open ? "var(--red)" : "var(--sage)"}">${open}</b></div></div>
     ${rows.length ? Object.entries(groups).map(([aid, list]) => `<div class="card"><h2>${aid === "x" ? "Other cover" : "For " + esc(nameOf(aid))}</h2>
-      ${list.map(c => `<div class="cv"><div><b>${esc(clsName(c.class_id) || "—")}</b><br><span class="note">${esc(c.period)}</span></div>
+      ${list.sort((a, b) => pord(a) - pord(b)).map(c => `<div class="cv" style="${c.cover_id ? "" : "background:#FFF8EC;border-radius:12px;padding:10px"}"><div><b>${esc(clsName(c.class_id) || "—")}</b><br><span class="note">${esc(c.period)}${pInfo(c.period_id) && pInfo(c.period_id).start ? " · " + esc(pInfo(c.period_id).start) + "–" + esc(pInfo(c.period_id).end || "") : ""}</span></div>
         <div>${c.subject_id ? `<b>${esc(subjName(c.subject_id))}</b>` : '<b>Class teacher</b>'}${c.work ? `<p style="margin:4px 0 0;white-space:pre-line;font-size:14px">${esc(c.work)}</p>` : '<p class="note" style="margin:4px 0 0">No cover work yet.</p>'}
           <p style="margin:4px 0 0"><button class="mini" data-work="${c.id}">${c.work ? "Edit" : "Add"} work</button> <button class="mini" data-del="${c.id}">Remove</button></p></div>
-        <div><select data-cov="${c.id}">${opts(c)}</select></div></div>`).join("")}</div>`).join("")
+        <div><select data-cov="${c.id}">${opts(c)}</select>
+          ${c.cover_id ? `<p class="note" style="margin:6px 0 0;color:var(--sage)">Covered by <b>${esc(nameOf(c.cover_id))}</b></p>` : !c.period_id ? '<p class="note" style="margin:6px 0 0">All day: choose someone above.</p>' : (() => { const S = suggest(c); return S.length ? `<p class="note" style="margin:8px 0 4px"><b>Suggested (free then):</b></p>${S.map((s, i) => `<button class="btn ${i ? "ghost" : ""} small" data-pick="${c.id}|${s.id}" title="${esc(why(s, c))}" style="margin:0 4px 4px 0">${esc(s.full_name)}</button>`).join("")}<p class="note" style="margin:2px 0 0;font-size:12.5px">${esc(why(S[0], c))}</p>` : '<p class="note" style="margin:6px 0 0;color:var(--red)">No one is free this period.</p>'; })()}</div></div>`).join("")}</div>`).join("")
       : '<div class="card empty"><p class="note">No cover needed on this day.</p></div>'}`;
   const go = n => { ui.day = n; cover(); };
   document.getElementById("dp").onclick = () => go(addD(d, -1)); document.getElementById("dn").onclick = () => go(addD(d, 1));
@@ -164,6 +176,21 @@ async function cover(){
   p.querySelectorAll("[data-work]").forEach(b => b.onclick = () => workDialog(rows.find(c => c.id === b.dataset.work)));
   p.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => { if (!confirm("Remove this cover lesson?")) return; const { error } = await sb.from("staff_cover").delete().eq("id", b.dataset.del); if (error) return alert(error.message); cover(); });
   document.getElementById("addc").onclick = () => addCover(d);
+  const assign = async (id, tid) => { const { error } = await sb.from("staff_cover").update({ cover_id: tid }).eq("id", id); if (error) { alert("This wasn’t saved: " + error.message); return false; } mail({ id, kind: "cover" }); return true; };
+  p.querySelectorAll("[data-pick]").forEach(b => b.onclick = async () => { const [id, tid] = b.dataset.pick.split("|"); if (await assign(id, tid)) { toast(`${nameOf(tid)} will cover. They’ll get an email.`); cover(); } });
+  /* fill every open lesson with the best free teacher, sharing the cover fairly and never double-booking anyone */
+  const au = document.getElementById("autoc"); if (au) au.onclick = () => {
+    const extra = [], extraLoad = {}, plan = [];
+    rows.filter(c => !c.cover_id && c.period_id).sort((a, b) => pord(a) - pord(b)).forEach(c => { const s = suggest(c, extra, extraLoad)[0]; if (s) { plan.push([c, s]); extra.push([s.id, c.period_id]); extraLoad[s.id] = (extraLoad[s.id] || 0) + 1; } });
+    const left = rows.filter(c => !c.cover_id).length - plan.length;
+    dlg.innerHTML = `<form class="dlg" method="dialog" id="af"><h2>Suggested cover</h2><p class="note" style="margin-top:0">Check the plan, then confirm. Each teacher gets an email. You can still change any lesson afterwards.</p>
+      ${plan.length ? `<div class="tablewrap"><table class="reg"><tr><th>When</th><th>Class</th><th>For</th><th>Covered by</th></tr>${plan.map(([c, s]) => `<tr><td>${esc(c.period)}</td><td>${esc(clsName(c.class_id))}${c.subject_id ? " · " + esc(subjName(c.subject_id)) : ""}</td><td>${esc(nameOf(c.absent_id))}</td><td><b>${esc(s.full_name)}</b><br><span class="note">${esc(why(s, c))}</span></td></tr>`).join("")}</table></div>` : '<p>No one is free for the open lessons.</p>'}
+      ${left ? `<p class="note" style="color:var(--amber)">${left} lesson${left === 1 ? "" : "s"} still need someone (all day, or no one free). Choose them by hand.</p>` : ""}
+      <div class="row" style="justify-content:flex-end"><button class="btn ghost" value="cancel" formnovalidate>Cancel</button>${plan.length ? `<button class="btn" value="ok">Confirm ${plan.length} cover lesson${plan.length === 1 ? "" : "s"}</button>` : ""}</div></form>`;
+    dlg.showModal(); dlg.onchange = null; dlg.onclick = null;
+    document.getElementById("af").onsubmit = async e => { if (e.submitter && e.submitter.value === "cancel") return; e.preventDefault();
+      let n = 0; for (const [c, s] of plan) if (await assign(c.id, s.id)) n++; dlg.close(); toast(`${n} cover lesson${n === 1 ? "" : "s"} arranged. Everyone has an email.`); cover(); };
+  };
   document.getElementById("prc").onclick = () => printCover(d, rows);
 }
 function addCover(d){
