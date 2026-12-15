@@ -249,26 +249,43 @@ function positiveFirstHtml(s){
 
 /* ---------- Daily behaviour cards (Step 3) ---------- */
 let cards = [], cScores = [], cDays = [];
+/* the child's timetable drives the daily card: one row per lesson, marked by the teacher of that lesson */
+const TTB = { loaded: false, periods: [], days: [], subjects: [], slots: [] };
+const dowOf = d => new Date(d + "T00:00:00").getDay() || 7;
+const subjName = id => ((TTB.subjects || []).find(s => String(s.id) === String(id)) || {}).name || "";
+function rowsForDay(c, d){
+  const s = studs.find(x => String(x.id) === String(c.student_id)); if (!s) return null;
+  const day = dowOf(d), mine = TTB.slots.filter(x => String(x.class_id) === String(s.class_id) && +x.day === day);
+  if (!TTB.periods.length || !TTB.slots.some(x => String(x.class_id) === String(s.class_id))) return null;
+  if (!(TTB.days || []).includes(day)) return [];
+  return TTB.periods.filter(p => !p.brk && (!p.days || p.days.includes(day))).map(p => { const L = mine.filter(x => x.period_id === p.id);
+    return { key: p.name, time: [p.start, p.end].filter(Boolean).join("–"), what: L.map(x => x.subject_id ? subjName(x.subject_id) : x.label || "").filter(Boolean).join(" / "), teachers: L.map(x => x.teacher_id).filter(Boolean) }; });
+}
+const rowsOrSessions = (c, d) => rowsForDay(c, d) || (c.sessions || []).map(x => ({ key: x, time: "", what: "", teachers: [] }));
 const SM = [["😟", "Not yet"], ["😐", "Getting there"], ["😊", "Great"]];
 async function cardsLoad(){
   const sid = String(school.id);
   const [a, b, c] = await Promise.all([sb.from("bh_cards").select("*").eq("school_id", sid).order("start_on", { ascending: false }), sb.from("bh_card_scores").select("*").eq("school_id", sid).gte("day", ymd(new Date(Date.now() - 60 * 864e5))), sb.from("bh_card_days").select("*").eq("school_id", sid).gte("day", ymd(new Date(Date.now() - 60 * 864e5)))]);
-  if (a.error) return false; cards = a.data || []; cScores = b.data || []; cDays = c.data || []; return true;
+  if (a.error) return false; cards = a.data || []; cScores = b.data || []; cDays = c.data || [];
+  if (!TTB.loaded) { TTB.loaded = true; try { const st = await sb.from("school_setups").select("config").eq("school_id", school.id).order("updated_at", { ascending: false }).limit(1); const C = (st.data && st.data[0] && st.data[0].config) || {};
+    TTB.periods = (C.timetable && C.timetable.periods) || []; TTB.days = (C.timetable && C.timetable.days) || [1, 2, 3, 4, 5]; TTB.subjects = C.subjects || [];
+    const sl = await sb.from("timetable_slots").select("class_id,day,period_id,subject_id,label,teacher_id").eq("school_id", String(school.id)); TTB.slots = sl.data || []; } catch (_) {} }
+  return true;
 }
-const dayPct = (c, d) => { const sc = cScores.filter(x => x.card_id === c.id && x.day === d), slots = c.sessions.length * c.targets.length; return { pct: sc.length ? Math.round(sc.reduce((a, x) => a + x.score, 0) / (2 * sc.length) * 100) : null, done: sc.length >= slots }; };
+const dayPct = (c, d) => { const sc = cScores.filter(x => x.card_id === c.id && x.day === d), slots = rowsOrSessions(c, d).length * c.targets.length; return { pct: sc.length ? Math.round(sc.reduce((a, x) => a + x.score, 0) / (2 * sc.length) * 100) : null, done: sc.length >= slots }; };
 const streak = c => { let n = 0; for (let d = new Date(); ymd(d) >= c.start_on; d.setDate(d.getDate() - 1)) { const k = ymd(d), r = cDays.find(x => x.card_id === c.id && x.day === k); if (r && r.star) n++; else if ([0, 6].includes(d.getDay()) || k === ymd(new Date())) continue; else break; } return n; };
 function startCard(s){
   const ag = bhLog.find(x => x.student_id === String(s.id) && x.kind === "agreement"), tg = ag && ag.data && ag.data.targets ? ag.data.targets : [];
   dlg.innerHTML = `<form class="dlg"><h2>Start a daily card · ${esc(s.full_name)}</h2>
     <label class="f">Targets (one per line) <textarea name="t" rows="3" required>${esc(tg.join("\n"))}</textarea></label>
-    <label class="f">Parts of the day (one per line) <textarea name="s" rows="4">${esc((cfg.card_sessions || ["Morning", "Before break", "After break", "After lunch"]).join("\n"))}</textarea></label>
+    ${TTB.slots.some(x => String(x.class_id) === String(s.class_id)) ? `<p class="box" style="margin:0">The card follows ${esc(s.full_name.split(" ")[0])}’s timetable: one row for each lesson, marked by the teacher of that lesson with a tick or a cross.</p><input type="hidden" name="s" value="${esc(TTB.periods.filter(p => !p.brk).map(p => p.name).join("\n"))}">` : `<label class="f">Parts of the day (one per line) <textarea name="s" rows="4">${esc((cfg.card_sessions || ["Morning", "Before break", "After break", "After lunch"]).join("\n"))}</textarea></label><p class="note" style="margin:0">Tip: add ${esc(s.full_name.split(" ")[0])}’s class timetable in Timetable, and the card will follow it lesson by lesson.</p>`}
     <div class="two"><label class="f">Starts <input type="date" name="a" value="${ymd(new Date())}"></label><label class="f">Ends <input type="date" name="b" value="${ymd(new Date(Date.now() + 13 * 864e5))}"></label></div>
-    <div class="two"><label class="f">Goal for a ⭐ star day (%) <input type="number" name="g" min="10" max="100" value="70"></label><div class="checks" style="align-self:end"><label><input type="checkbox" name="m" checked> Give a merit for each star day</label></div></div>
+    <div class="two"><label class="f">Goal for a star day (%) <input type="number" name="g" min="10" max="100" value="70"></label><div class="checks" style="align-self:end"><label><input type="checkbox" name="m" checked> Give a merit for each star day</label></div></div>
     <div class="row" style="justify-content:flex-end"><button type="button" class="btn ghost" data-back>Back</button><button class="btn">Start the card</button></div></form>`;
   const f = dlg.querySelector("form"); dlg.querySelector("[data-back]").onclick = () => openFile(s.id);
   f.onsubmit = async e => { e.preventDefault(); const sp = v => v.split("\n").map(x => x.trim()).filter(Boolean), t = sp(f.t.value), ss = sp(f.s.value);
     if (!t.length || !ss.length) return toast("Add at least one target and one part of the day.");
-    const { error } = await sb.from("bh_cards").insert({ school_id: String(school.id), student_id: String(s.id), targets: t.slice(0, 4), sessions: ss.slice(0, 8), start_on: f.a.value, end_on: f.b.value, goal: +f.g.value || 70, merit_on_star: f.m.checked, created_by: me.id });
+    const { error } = await sb.from("bh_cards").insert({ school_id: String(school.id), student_id: String(s.id), targets: t.slice(0, 4), sessions: ss.slice(0, 12), start_on: f.a.value, end_on: f.b.value, goal: +f.g.value || 70, merit_on_star: f.m.checked, created_by: me.id });
     if (error) return toast(/bh_cards/.test(error.message) ? "Please run the daily card database step first." : error.message);
     await sb.from("bh_log").insert({ school_id: String(school.id), student_id: String(s.id), kind: "note", title: "Daily card started", data: { text: "Targets: " + t.join("; ") + "\nUntil " + f.b.value }, created_by: me.id });
     await cardsLoad(); await stepsLoad(); toast("Daily card started"); openFile(s.id); };
@@ -301,18 +318,28 @@ async function cardsPane(){
   const pane = document.getElementById("pane"); pane.innerHTML = '<div class="card"><p class="note">Loading…</p></div>';
   if (!(await cardsLoad())) { pane.innerHTML = '<div class="card"><div class="msg">Daily cards need their database step first. Please run the daily card update in Supabase.</div></div>'; return; }
   if (!Object.keys(files).length) { try { await stepsLoad(); } catch (_) {} }
-  ui.cday = ui.cday || ymd(new Date()); const d = ui.cday, INC = canCard();
-  const vis = cards.filter(c => c.status === "active" && c.start_on <= d && c.end_on >= d && studs.some(s => String(s.id) === c.student_id && (INC || lead || (typeof myClassIds !== "undefined" && myClassIds.includes(String(s.class_id))))));
-  pane.innerHTML = `<div class="card"><div class="row" style="justify-content:space-between"><h2>Daily cards</h2><input type="date" id="cday" value="${d}" max="${ymd(new Date())}" style="max-width:180px"></div><p class="note" style="margin:0">${INC ? "Tap a face for each target, after each part of the day. A day that reaches the goal is a star day." : "The inclusion team runs daily cards. You can see how each day went and add a comment for them."}</p></div>
-    ${vis.length ? vis.map(c => { const s = studs.find(x => String(x.id) === c.student_id), p = dayPct(c, d), dr = cDays.find(x => x.card_id === c.id && x.day === d) || {};
-      return `<div class="card" data-card="${c.id}"><div class="row" style="justify-content:space-between"><div class="row"><span style="font-size:40px">${avOf(s.id)}</span><div><button class="nm" data-bfile="${esc(s.id)}" style="font-size:18px;font-weight:800">${esc(s.full_name)}</button><br><span class="note">Goal ${c.goal}% · 🔥 ${streak(c)} star day${streak(c) === 1 ? "" : "s"} in a row · until ${fmt(c.end_on)}</span></div></div>
+  ui.cday = ui.cday || ymd(new Date()); const d = ui.cday, INC = canCard(), day = dowOf(d);
+  const stOf = c => studs.find(x => String(x.id) === c.student_id);
+  const teachesToday = c => { const s = stOf(c); return !!s && TTB.slots.some(x => String(x.class_id) === String(s.class_id) && +x.day === day && x.teacher_id === me.id); };
+  const isClassT = c => { const s = stOf(c); return !!s && typeof myClassIds !== "undefined" && myClassIds.includes(String(s.class_id)); };
+  /* who may mark a lesson: the teacher of that lesson; the class teacher for lessons with no teacher set; the inclusion team for any lesson */
+  const canMark = (c, r) => INC || r.teachers.includes(me.id) || (!r.teachers.length && isClassT(c));
+  const vis = cards.filter(c => c.status === "active" && c.start_on <= d && c.end_on >= d && stOf(c) && (INC || lead || isClassT(c) || teachesToday(c)));
+  const mineFirst = vis.sort((a, b) => teachesToday(b) - teachesToday(a));
+  const mark = v => v === 2 ? '<b style="color:#2E7D32;font-size:20px">✓</b>' : v === 0 ? '<b style="color:#B4473A;font-size:20px">✗</b>' : v === 1 ? '<b style="color:#C9A227">~</b>' : '<span class="note">·</span>';
+  pane.innerHTML = `<div class="card"><div class="row" style="justify-content:space-between"><h2>Daily cards</h2><input type="date" id="cday" value="${d}" max="${ymd(new Date())}" style="max-width:180px"></div>
+      <p class="note" style="margin:0">Each card follows the child’s timetable. After your lesson, mark each target with a tick (achieved) or a cross (not yet). A day that reaches the goal is a star day.${INC ? "" : " You can mark only your own lessons."}</p></div>
+    ${mineFirst.length ? mineFirst.map(c => { const s = stOf(c), p = dayPct(c, d), dr = cDays.find(x => x.card_id === c.id && x.day === d) || {}, rows = rowsOrSessions(c, d), tt = !!rowsForDay(c, d);
+      const todo = rows.filter(r => canMark(c, r) && c.targets.some((_, ti) => !cScores.some(x => x.card_id === c.id && x.day === d && x.session === r.key && x.target_idx === ti))).length;
+      return `<div class="card" data-card="${c.id}"><div class="row" style="justify-content:space-between;align-items:flex-start"><div class="row"><span style="font-size:40px">${avOf(s.id)}</span><div><button class="nm" data-bfile="${esc(s.id)}" style="font-size:18px;font-weight:800">${esc(s.full_name)}</button> <span class="note">${esc((classes.find(x => String(x.id) === String(s.class_id)) || {}).name || "")}</span><br><span class="note">Goal ${c.goal}% · ${streak(c)} star day${streak(c) === 1 ? "" : "s"} in a row · until ${fmt(c.end_on)}</span>${todo ? `<br><b style="color:var(--amber)">${todo} lesson${todo === 1 ? "" : "s"} for you to mark</b>` : ""}</div></div>
           <div style="text-align:right"><b style="font-size:26px;color:${p.pct == null ? "var(--muted)" : p.pct >= c.goal ? "var(--sage)" : "var(--amber)"}">${p.pct == null ? "–" : p.pct + "%"}</b>${dr.star ? '<br><b style="color:#B07A1E">Star day!</b>' : ""}${dr.parent_seen_at ? '<br><span class="note">Parents have seen it</span>' : ""}</div></div>
-        <div class="tablewrap" style="margin-top:8px"><table class="reg"><tr><th></th>${c.targets.map(t => `<th style="font-size:13px">${esc(t)}</th>`).join("")}</tr>
-          ${c.sessions.map(se => `<tr><td><b>${esc(se)}</b></td>${c.targets.map((t, ti) => { const v = (cScores.find(x => x.card_id === c.id && x.day === d && x.session === se && x.target_idx === ti) || {}).score;
-            return INC ? `<td style="white-space:nowrap">${SM.map((m, k) => `<button class="btn ${v === k ? "" : "ghost"} small" data-sc="${c.id}|${se}|${ti}|${k}" data-mine="1" title="${m[1]}" style="font-size:18px;padding:4px 8px">${m[0]}</button>`).join(" ")}</td>` : `<td style="font-size:22px;text-align:center" title="${v == null ? "Not scored" : SM[v][1]}">${v == null ? '<span class="note">·</span>' : SM[v][0]}</td>`; }).join("")}</tr>`).join("")}</table></div>
-        ${INC ? `<div class="row" style="margin-top:8px"><input type="text" data-cm="${c.id}" value="${esc(dr.comment || "")}" placeholder="A comment for today, for home (start with something positive)" style="flex:1;min-width:220px"><button class="btn ghost small" data-cms="${c.id}" data-mine="1">Save comment for home</button><button class="btn ghost small" data-file="${esc(s.id)}">Open the file</button></div>` : `${dr.comment ? `<p style="margin:8px 0 0"><span class="note">Comment for home:</span> ${esc(dr.comment)}</p>` : ""}<p style="margin:8px 0 0"><button class="btn ghost small" data-file="${esc(s.id)}">Open the file</button></p>`}
+        ${!rows.length ? '<p class="note" style="margin:8px 0 0">No lessons on this day.</p>' : `<div class="tablewrap" style="margin-top:8px"><table class="reg"><tr><th>${tt ? "Lesson" : "Part of the day"}</th>${c.targets.map(t => `<th style="font-size:13px">${esc(t)}</th>`).join("")}</tr>
+          ${rows.map(r => { const ok = canMark(c, r); return `<tr style="${ok && !INC ? "background:#FBF8EC" : ""}"><td><b>${esc(r.key)}</b>${r.time ? ` <span class="note">${esc(r.time)}</span>` : ""}${r.what || r.teachers.length ? `<br><span class="note">${esc(r.what)}${r.teachers.length ? " · " + r.teachers.map(id => esc((STAFF[id] || {}).full_name || "")).filter(Boolean).join(", ") : ""}</span>` : ""}</td>
+            ${c.targets.map((t, ti) => { const v = (cScores.find(x => x.card_id === c.id && x.day === d && x.session === r.key && x.target_idx === ti) || {}).score;
+              return ok ? `<td style="white-space:nowrap"><button class="btn ${v === 2 ? "" : "ghost"} small" data-sc="${c.id}|${r.key}|${ti}|2" data-mine="1" title="Achieved" style="font-size:16px;padding:4px 12px;${v === 2 ? "background:#2E7D32;border-color:#2E7D32" : ""}">✓</button> <button class="btn ${v === 0 ? "" : "ghost"} small" data-sc="${c.id}|${r.key}|${ti}|0" data-mine="1" title="Not yet" style="font-size:16px;padding:4px 12px;${v === 0 ? "background:#B4473A;border-color:#B4473A" : ""}">✗</button></td>` : `<td style="text-align:center">${mark(v)}</td>`; }).join("")}</tr>`; }).join("")}</table></div>`}
+        ${INC ? `<div class="row" style="margin-top:8px"><input type="text" data-cm="${c.id}" value="${esc(dr.comment || "")}" placeholder="A comment for today, for home (start with something positive)" style="flex:1;min-width:220px"><button class="btn ghost small" data-cms="${c.id}" data-mine="1">Save comment for home</button><button class="btn ghost small" data-file="${esc(s.id)}">Open the file</button></div>` : `${dr.comment ? `<p style="margin:8px 0 0"><span class="note">Comment for home:</span> ${esc(dr.comment)}</p>` : ""}`}
         ${cardCommentsHtml(c)}</div>`; }).join("")
-      : '<div class="card"><p class="note" style="margin:0">No daily cards for this day. The inclusion team starts them from a child’s behaviour file.</p></div>'}`;
+      : '<div class="card"><p class="note" style="margin:0">No daily cards for you on this day. The inclusion team starts them from a child’s behaviour file.</p></div>'}`;
   wireCardComments(pane, () => cardsPane());
   document.getElementById("cday").onchange = e => { ui.cday = e.target.value || ymd(new Date()); cardsPane(); };
   pane.querySelectorAll("[data-file]").forEach(b => b.onclick = () => openFile(b.dataset.file));

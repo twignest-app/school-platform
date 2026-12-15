@@ -765,7 +765,7 @@ async function behaviour(){
       return `<div class="card"><h2>Agreements and meetings · الاتفاقات والاجتماعات</h2>${it.map(x => `<div style="border-top:1px solid var(--line);padding:10px 0"><b>${x.kind === "agreement" ? "✍️" : "🤝"} ${esc(x.title)}</b> <span class="muted">· ${dshort(x.date)}</span>${x.data && x.data.targets ? `<ul style="margin:6px 0">${x.data.targets.map(t => `<li>${esc(t)}</li>`).join("")}</ul>` : ""}${x.data && x.data.text ? `<p style="margin:6px 0;white-space:pre-line">${esc(x.data.text)}</p>` : ""}
         ${x.ack ? `<p class="ok" style="margin:6px 0 0;padding:6px 10px">You confirmed this · تم التأكيد</p>` : `<button class="btn small" data-ack="${esc(x.id)}">I have read this and agree · قرأت وأوافق</button>`}</div>`).join("")}</div>`; })())}
     ${(await (async () => { if (PREVIEW) return ""; let cs = []; try { const r = await sb.rpc("parent_bh_cards", { p_student: String(cur) }); cs = r.data || []; } catch (_) {} if (!cs.length) return "";
-      const SMF = ["😟", "😐", "😊"];
+      const SMF = ["✗", "~", "✓"];
       return cs.map(c => { const days = [...new Set((c.scores || []).map(x => x.d))].sort().reverse().slice(0, 5);
         return `<div class="card"><h2>Daily card · البطاقة اليومية</h2><p class="muted" style="margin-top:0">${esc(c.targets.join(" · "))}</p>
           ${days.length ? days.map(d => { const sc = c.scores.filter(x => x.d === d), pct = Math.round(sc.reduce((a, x) => a + x.v, 0) / (2 * sc.length) * 100), dr = (c.days || []).find(x => x.d === d) || {};
