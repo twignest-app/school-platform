@@ -134,7 +134,7 @@ input[type=number]{border:1px solid var(--line);background:var(--card);border-ra
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="hub.js?v=24"></script>
 <script src="access.js?v=5"></script>
-<script src="behaviour-steps.js?v=16"></script>
+<script src="behaviour-steps.js?v=17"></script>
 <script>
 /* Keep this the same as in index.html */
 const PLATFORM = "Nestopia";
@@ -212,7 +212,7 @@ function draw(){
   const ps = PSID && studs.find(x => String(x.id) === String(PSID));
   const tabs0 = [...(PSID ? [["student", ps ? ps.full_name.split(" ")[0] + "’s year" : "Student"]] : []), ["log", "Log"], ["steps", "Steps"], ["cards", "Daily cards"], ["recent", lead ? "Incidents and merits" : "My classes"], ...(lead ? [["overview", "Overview"], ["settings", "Settings"]] : [])];
   const tabs = VIEWONLY ? tabs0.filter(([k]) => k !== "log" && k !== "settings") : tabs0;
-  const open = evs.filter(e => e.kind === "incident" && e.level === "high" && e.status === "open").length;
+  const open = evs.filter(e => e.kind === "incident" && e.level === "high" && e.status === "open").length + (isHead() ? evs.filter(e => e.kind === "incident" && e.share_status === "pending").length : 0);
   app.innerHTML = `<div class="phead"><div><h1 class="ptitle">Behaviour</h1><p class="note">${esc(school.name)} · Celebrate positive behaviour and follow up on incidents.</p></div>${cfg.policy && cfg.policy.path ? '<button class="btn ghost small" id="bpol">📄 Behaviour policy</button>' : ""}</div>
     <div class="tabs" role="tablist">${tabs.map(([k, l]) => `<button class="tab" role="tab" aria-selected="${ui.tab === k}" data-tab="${k}">${l}${k === "recent" && lead && open ? ` <span style="background:var(--red);color:#fff;border-radius:999px;padding:1px 8px;font-size:12px;margin-left:4px" title="Need follow-up">${open}</span>` : ""}</button>`).join("")}</div><div id="pane"></div>`;
   app.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { ui.tab = b.dataset.tab; draw(); });
@@ -259,20 +259,32 @@ function incidentForm(s, e){
     <label class="f">What happened <textarea name="dt" rows="3" required placeholder="Facts: what happened and who was involved">${esc(e ? e.details || "" : "")}</textarea></label>
     <div><b>Action taken</b><div class="checks">${cfg.actions.map(a => `<label><input type="checkbox" name="ac" value="${esc(a)}" ${e && (e.action || "").split("; ").includes(a) ? "checked" : ""}> ${esc(a)}</label>`).join("")}</div></div>
     <div class="checks"><label><input type="checkbox" name="pi" ${e && e.parents_informed ? "checked" : ""}> Parents have been informed</label></div>
+    <div id="shp" class="box" style="background:#F6F3FB">${e && e.share_status ? `<p style="margin:0 0 6px;font-weight:600;color:${e.share_status === "shared" ? "#256B3A" : e.share_status === "pending" ? "#8A5A00" : "var(--red)"}">${{ shared: "Shared with parents", pending: "Waiting for the principal or vice principal to approve", declined: "Not approved for parents" + (e.share_reason ? ": " + esc(e.share_reason) : "") }[e.share_status] || ""}</p>` : ""}
+      <div class="checks"><label><input type="checkbox" name="sp" ${e ? (e.share_status && e.share_status !== "declined" ? "checked" : "") : "checked"}> <span id="spl">Share with parents in the Parent Portal</span></label></div>
+      <label class="f">Note for parents <textarea name="pn" rows="2" placeholder="Today ${esc(s.full_name.split(" ")[0])} found it hard to… We talked about… Please talk about it at home.">${esc(e ? e.parent_note || "" : "")}</textarea></label>
+      <p class="note" style="margin:0" id="spn"></p></div>
     <p class="lock" id="bully" hidden>If this could be bullying, please also log a <a href="wellbeing.html">wellbeing concern</a>, so the wellbeing team can support everyone involved.</p>
     ${e && lead ? `<div class="checks"><label><input type="checkbox" name="rs" ${e.status === "resolved" ? "checked" : ""}> Resolved</label></div>` : ""}
     <div class="row" style="justify-content:space-between"><div>${!VIEWONLY && e && (lead || e.logged_by === me.id) ? '<button type="button" class="btn ghost small" id="del">Delete</button>' : ""}${VIEWONLY ? '<span class="note">View only</span>' : ""}</div><div class="row"><button type="button" class="btn ghost" data-x>${VIEWONLY ? "Close" : "Cancel"}</button>${VIEWONLY ? "" : '<button class="btn">Save</button>'}</div></div></form>`;
   const f = dlg.querySelector("form"), fillTypes = () => { f.ty.innerHTML = (cfg.incidents[f.lv.value] || []).map(t => `<option ${e && e.category === t ? "selected" : ""}>${esc(t)}</option>`).join("") + `<option value="Other">Other</option>`; bully(); };
   const bully = () => document.getElementById("bully").hidden = !/bully|unkind/i.test(f.ty.value);
-  f.lv.onchange = fillTypes; f.ty.onchange = bully; fillTypes();
+  const HEAD = isHead();
+  const shp = () => { const low = f.lv.value === "low";
+    document.getElementById("spl").textContent = low || HEAD ? "Share with parents in the Parent Portal" : "Ask the principal or vice principal to share this with parents";
+    document.getElementById("spn").textContent = "Parents see this note, not “What happened”. Please don’t name other children." + (low || HEAD ? "" : " It is sent to parents only after approval.");
+    if (!e) f.sp.checked = low; f.pn.disabled = !f.sp.checked; };
+  f.lv.onchange = () => { fillTypes(); shp(); }; shp();
+  f.sp.onchange = () => { f.pn.disabled = !f.sp.checked; }; f.pn.disabled = !f.sp.checked;
+  f.ty.onchange = bully; fillTypes();
   if (VIEWONLY) { f.querySelectorAll("input,select,textarea").forEach(x => x.disabled = true); f.addEventListener("submit", ev => { ev.preventDefault(); ev.stopImmediatePropagation(); }, true); }
   dlg.querySelector("[data-x]").onclick = () => dlg.close();
   const dl = document.getElementById("del"); if (dl) dl.onclick = async () => { if (!confirm("Delete this incident?")) return; { const { error: saveErr } = await sb.from("behaviour_events").delete().eq("id", e.id); if (saveErr) return alert("This wasn’t saved: " + saveErr.message); } dlg.close(); await load(); draw(); };
   f.onsubmit = async ev => {
     ev.preventDefault();
-    const row = { school_id: school.id, student_id: s.id, class_id: s.class_id, kind: "incident", ...(f.tp ? { tried_positive: f.tp.checked } : {}), level: f.lv.value, category: f.ty.value, happened_on: f.d.value, location: f.lo.value.trim() || null, details: f.dt.value.trim(), action: [...f.querySelectorAll("input[name=ac]:checked")].map(x => x.value).join("; ") || null, parents_informed: f.pi.checked, status: f.rs ? (f.rs.checked ? "resolved" : "open") : (e ? e.status : (f.lv.value === "high" ? "open" : "resolved")) };
+    const row = { school_id: school.id, student_id: s.id, class_id: s.class_id, kind: "incident", ...(f.tp ? { tried_positive: f.tp.checked } : {}), level: f.lv.value, category: f.ty.value, happened_on: f.d.value, location: f.lo.value.trim() || null, details: f.dt.value.trim(), action: [...f.querySelectorAll("input[name=ac]:checked")].map(x => x.value).join("; ") || null, parents_informed: f.pi.checked, share_status: !f.sp.checked ? null : (f.lv.value === "low" || isHead() || (e && e.share_status === "shared" && e.level === f.lv.value) ? "shared" : "pending"), parent_note: f.sp.checked ? (f.pn.value.trim() || null) : null, status: f.rs ? (f.rs.checked ? "resolved" : "open") : (e ? e.status : (f.lv.value === "high" ? "open" : "resolved")) };
     const { error } = e ? await sb.from("behaviour_events").update(row).eq("id", e.id) : await sb.from("behaviour_events").insert(Object.assign(row, { logged_by: me.id }));
-    if (error) return toast(error.message);
+    if (error) return toast(/share_status|parent_note/.test(error.message) ? "Please run the parent incidents database step first." : error.message);
+    if (row.share_status === "pending" && (!e || e.share_status !== "pending")) setTimeout(() => toast("Sent to the principal and vice principal to approve for parents."), 50);
     dlg.close(); ui.pick.clear(); await load(); draw(); toast(row.level === "high" && !e ? "Logged. School leaders can see it to follow up." : "Saved");
   };
   dlg.showModal();
@@ -298,6 +310,25 @@ function closedLogHtml(mine, days, nm){
         <td style="text-align:right;white-space:nowrap"><button class="btn ghost small" data-ev="${esc(e.id)}">Open</button>${canClose(e) ? ` <button class="btn ghost small" data-reopenev="${esc(e.id)}" data-mine="1">Reopen</button>` : ""}</td></tr>`; }).join("")}</table></div>
       ${C.length > 8 ? `<button class="btn ghost small" data-rcall data-mine="1" style="margin-top:8px">${ui.rcAll ? "Show fewer" : "Show all " + C.length}</button>` : ""}` : '<p class="note" style="margin:0">No closed cases yet.</p>'}</div>`;
 }
+const isHead = () => (me && me.role === "admin") || (typeof myJob === "function" && ["principal", "vice_principal"].includes(myJob()));
+function approvalHtml(mine, nm){
+  const P = mine.filter(e => e.kind === "incident" && e.share_status === "pending");
+  if (!P.length) return "";
+  if (!isHead()) return `<div class="card" style="border-left:5px solid #E0A526;border-radius:0 18px 18px 0"><h2>Waiting for approval to share with parents <span class="note">(${P.length})</span></h2><div class="tablewrap"><table class="reg">${P.map(e => `<tr><td>${nm(e)}</td><td><span class="lv ${e.level}">${LV[e.level]}</span> ${esc(e.category || "")}</td><td class="note">${fmt(e.happened_on)}</td></tr>`).join("")}</table></div></div>`;
+  return `<div class="card" id="rappr" style="border-left:5px solid #E0A526;border-radius:0 18px 18px 0"><h2>Approve before sending to parents <span class="note">(${P.length})</span></h2><p class="note" style="margin-top:0">Teachers asked to share these incidents with parents. Check the note, change it if needed, then approve or decline.</p>
+    ${P.map(e => `<div style="border-top:1px solid var(--line);padding:10px 0" data-apr="${esc(e.id)}"><div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:6px"><span>${nm(e)} · <span class="lv ${e.level}">${LV[e.level]}</span> ${esc(e.category || "")} <span class="note">· ${fmt(e.happened_on)}${typeof STAFF !== "undefined" && STAFF[e.logged_by] ? " · asked by " + esc(STAFF[e.logged_by].full_name || "") : ""}</span></span><button class="btn ghost small" data-ev="${esc(e.id)}">Open</button></div>
+      ${e.details ? `<p class="note" style="margin:6px 0">What happened (staff only): ${esc(e.details)}</p>` : ""}
+      <label class="f">Note for parents <textarea rows="2" data-aprnote>${esc(e.parent_note || "")}</textarea></label>
+      <div class="row" style="justify-content:flex-end;gap:6px"><button class="btn ghost small" data-aprno="${esc(e.id)}" data-mine="1">Decline</button><button class="btn small" data-apryes="${esc(e.id)}" data-mine="1">Approve and send to parents</button></div></div>`).join("")}</div>`;
+}
+async function decideShare(e, ok, note, reason){
+  const upd = ok ? { share_status: "shared", parent_note: note || null, share_decided_by: me.id, share_decided_at: new Date().toISOString() } : { share_status: "declined", share_reason: reason || null, share_decided_by: me.id, share_decided_at: new Date().toISOString() };
+  const { data, error } = await sb.from("behaviour_events").update(upd).eq("id", e.id).select();
+  if (error || !data || !data.length) return toast("This couldn’t be saved" + (error ? ": " + error.message : ". The database may need a permission update."));
+  Object.assign(e, upd);
+  try { await sb.from("bh_log").insert({ school_id: String(school.id), student_id: String(e.student_id), kind: "note", event_date: ymd(new Date()), created_by: me.id, title: (ok ? "Incident shared with parents, approved by " : "Not shared with parents, declined by ") + (typeof myJobName === "function" ? myJobName() : ""), data: { text: ok ? note || "" : reason || "", by: me.full_name || "", by_job: typeof myJobName === "function" ? myJobName() : "", event_id: e.id } }); } catch (_) {}
+  toast(ok ? "Approved. Parents can now see it." : "Declined"); draw();
+}
 const canClose = e => { const s = studs.find(x => String(x.id) === String(e.student_id)); return !!s && typeof canStep === "function" && canStep(s); };
 async function recentPane(){
   const pane = document.getElementById("pane");
@@ -317,6 +348,7 @@ async function recentPane(){
   pane.innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:14px">${tile("Need follow-up", open.length, open.length > 0, "fu")}${tile("Incidents this week", incW, false, "inc")}${tile("Merits this week", merW, false, "mer")}${tile("Children on steps", onSteps, false, "steps")}${tile("Cases closed", mine.filter(e => e.kind === "incident" && e.level === "high" && e.status !== "open").length, false, "closed")}</div>
     ${open.length ? `<div class="card" id="rfu" style="border-left:5px solid var(--red);border-radius:0 18px 18px 0"><h2>Needs follow-up <span class="note">· oldest first</span></h2><p class="note" style="margin-top:0">High-level incidents that are still open. Amber after a week, red after three weeks.</p>
       <div class="tablewrap"><table class="reg"><tr><th>Child</th><th>What</th><th>Open for</th><th class="hide-sm">Logged by</th><th></th></tr>${open.map(e => `<tr><td>${nm(e)}<br><span class="note">${fmt(e.happened_on)}</span></td><td><span class="lv high">High</span> ${esc(e.category)}${e.action ? `<br><span class="note">${esc(e.action)}</span>` : ""}</td><td>${ageTag(days(e.happened_on))}</td><td class="hide-sm note">${esc(byWho(e.logged_by))}</td><td style="text-align:right;white-space:nowrap"><button class="btn ghost small" data-ev="${esc(e.id)}">Open</button>${canClose(e) ? ` <button class="btn small" data-closeev="${esc(e.id)}" data-mine="1">Close</button>` : ""}</td></tr>`).join("")}</table></div></div>` : ""}
+    ${approvalHtml(mine, nm)}
     ${closedLogHtml(mine, days, nm)}
     <div class="card" id="rlist"><h2>Incidents and merits</h2>
       <div class="row" style="flex-wrap:wrap;gap:6px;margin-bottom:8px">${[["all", "All"], ["incident", "Incidents"], ["merit", "Merits"], ["closed", "Closed cases"]].map(([k, l]) => `<button class="btn small ${ui.rk === k || (!ui.rk && k === "all") ? "" : "ghost"}" data-rk="${k}">${l}</button>`).join("")}
@@ -332,12 +364,14 @@ async function recentPane(){
       h += `<div class="row" style="gap:10px;padding:8px 0;border-top:1px solid var(--line);align-items:center;flex-wrap:wrap"><span style="min-width:190px">${nm(e)}</span>
         ${e.kind === "merit" ? `<span class="lv merit">Merit${(e.points || 1) > 1 ? " +" + e.points : ""}</span>` : `<span class="lv ${e.level}">${LV[e.level]}</span>`}
         <span style="flex:1;min-width:160px">${esc(e.category || "")}${e.kind === "incident" && e.details ? ` <span class="note">· ${esc(e.details.slice(0, 70))}${e.details.length > 70 ? "…" : ""}</span>` : ""}${e.kind === "incident" && e.level === "high" ? (e.status === "open" ? ' <b style="color:var(--red);white-space:nowrap">· open</b>' : ' <span style="background:#E6F4EA;color:#256B3A;border-radius:999px;padding:1px 9px;font-size:12.5px;font-weight:600;white-space:nowrap">Case closed</span>') : ""}</span>
-        <span class="note hide-sm">${esc(byWho(e.logged_by))}</span>${e.kind === "incident" ? `<button class="btn ghost small" data-ev="${esc(e.id)}">Open</button>` : ""}</div>`; });
+        ${e.kind === "incident" && e.share_status ? `<span class="note" style="white-space:nowrap;color:${e.share_status === "shared" ? "#256B3A" : e.share_status === "pending" ? "#8A5A00" : "var(--red)"}">${{ shared: "Shared with parents", pending: "Awaiting approval", declined: "Not shared" }[e.share_status] || ""}</span>` : ""}<span class="note hide-sm">${esc(byWho(e.logged_by))}</span>${e.kind === "incident" ? `<button class="btn ghost small" data-ev="${esc(e.id)}">Open</button>` : ""}</div>`; });
     const box = document.getElementById("rfeed"); box.innerHTML = h || '<p class="note" style="margin:0">Nothing matches.</p>';
     box.querySelectorAll("[data-ev]").forEach(wire);
   };
   const wire = b => b.onclick = () => { const e = evs.find(x => x.id === b.dataset.ev); incidentForm(studs.find(s => String(s.id) === String(e.student_id)) || { id: e.student_id, full_name: sName(e.student_id), class_id: e.class_id }, e); };
   pane.querySelectorAll("[data-ev]").forEach(wire);
+  pane.querySelectorAll("[data-apryes]").forEach(b => b.onclick = () => { const e = evs.find(x => String(x.id) === b.dataset.apryes); if (!e) return; const box = b.closest("[data-apr]"); decideShare(e, true, box.querySelector("[data-aprnote]").value.trim()); });
+  pane.querySelectorAll("[data-aprno]").forEach(b => b.onclick = () => { const e = evs.find(x => String(x.id) === b.dataset.aprno); if (!e) return; const r = prompt("Why is it not being shared? (The teacher will see this.)"); if (r === null) return; decideShare(e, false, "", r.trim()); });
   pane.querySelectorAll("[data-reopenev]").forEach(b => b.onclick = () => { const e = evs.find(x => String(x.id) === b.dataset.reopenev); if (!e) return; const s = studs.find(x => String(x.id) === String(e.student_id)) || { id: e.student_id, full_name: sName(e.student_id), class_id: e.class_id }; closeCase(s, e, true, () => draw()); });
   { const ra = pane.querySelector("[data-rcall]"); if (ra) ra.onclick = () => { ui.rcAll = !ui.rcAll; recentPane(); }; }
   pane.querySelectorAll("[data-closeev]").forEach(b => b.onclick = () => { const e = evs.find(x => String(x.id) === b.dataset.closeev); if (!e) return; const s = studs.find(x => String(x.id) === String(e.student_id)) || { id: e.student_id, full_name: sName(e.student_id), class_id: e.class_id }; closeCase(s, e, false, () => draw()); });
