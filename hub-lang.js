@@ -21,7 +21,7 @@
   css.textContent = `[dir="rtl"] th,[dir="rtl"] td{text-align:right}.nest-langsw{font:inherit;font-weight:800;border:2px solid #E6E0EE;background:#fff;color:#462D5B;border-radius:99px;padding:5px 12px;cursor:pointer}`;
   document.head.appendChild(css);
   function apply(){ document.documentElement.dir = LANG === "ar" ? "rtl" : "ltr"; document.documentElement.lang = LANG; translate(document.body); }
-  function loadAr(cb){ if (window.NEST_AR) return cb(); const s = document.createElement("script"); s.src = BASE + "hub-ar.js?v=5"; s.onload = cb; document.head.appendChild(s); }
+  function loadAr(cb){ if (window.NEST_AR) return cb(); const s = document.createElement("script"); s.src = BASE + "hub-ar.js?v=7"; s.onload = cb; document.head.appendChild(s); }
   function addSwitch(){
     if (document.querySelector(".langsw")) { const extra = document.querySelector(".nest-langsw"); if (extra) extra.remove(); return; }
     if (document.querySelector(".nest-langsw")) return;

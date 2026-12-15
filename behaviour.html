@@ -132,7 +132,7 @@ input[type=number]{border:1px solid var(--line);background:var(--card);border-ra
 <dialog id="dlg"></dialog>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="hub.js?v=24"></script>
+<script src="hub.js?v=25"></script>
 <script src="access.js?v=5"></script>
 <script src="behaviour-steps.js?v=21"></script>
 <script>
@@ -337,7 +337,7 @@ function incidentForm(s, e){
       <p class="note" id="spoff" style="margin:4px 0 0"></p><label class="f" id="pnbox">Note for parents <textarea name="pn" rows="2" placeholder="Today ${many.length > 1 ? "[name]" : esc(s.full_name.split(" ")[0])} found it hard to… We talked about… Please talk about it at home.">${esc(e ? e.parent_note || "" : "")}</textarea></label>
       <p class="note" style="margin:0" id="spn"></p>${many.length > 1 ? '<p class="note" style="margin:4px 0 0"><b>Several children:</b> write <b>[name]</b> and each family sees only their own child’s first name. Each family sees only their own child’s record.</p>' : ""}</div>
     <p class="lock" id="bully" hidden>If this could be bullying, please also log a <a href="wellbeing.html">wellbeing concern</a>, so the wellbeing team can support everyone involved.</p>
-    ${e && lead ? `<div class="checks"><label><input type="checkbox" name="rs" ${e.status === "resolved" ? "checked" : ""}> Resolved</label></div>` : ""}
+    ${e && e.level === "high" ? `<p class="note" style="margin:0">${e.status === "open" ? "This case is open. Close it from Needs follow-up or the child’s file, with who closed it and the outcome." : "Case closed. You can reopen it from the child’s file or the Closed cases log."}</p>` : ""}
     <div class="row" style="justify-content:space-between"><div>${!VIEWONLY && e && (lead || e.logged_by === me.id) ? '<button type="button" class="btn ghost small" id="del">Delete</button>' : ""}${VIEWONLY ? '<span class="note">View only</span>' : ""}${e && many.length === 1 && typeof canCard === "function" && canCard() ? ' <button type="button" class="btn ghost small" id="incCard" data-mine="1">Start a daily card</button>' : ""}</div><div class="row"><button type="button" class="btn ghost" data-x>${VIEWONLY ? "Close" : "Cancel"}</button>${VIEWONLY ? "" : '<button class="btn">Save</button>'}</div></div></form>`;
   const f = dlg.querySelector("form"), fillTypes = () => { f.ty.innerHTML = (cfg.incidents[f.lv.value] || []).map(t => `<option ${e && e.category === t ? "selected" : ""}>${esc(t)}</option>`).join("") + `<option value="Other">Other</option>`; bully(); };
   const bully = () => document.getElementById("bully").hidden = !/bully|unkind/i.test(f.ty.value);
@@ -362,7 +362,7 @@ function incidentForm(s, e){
     ev.preventDefault();
     if (f._busy) return; f._busy = true; const sv = f.querySelector("button:not([type=button])"); if (sv) { sv.disabled = true; sv.textContent = "Saving…"; }
     const unbusy = () => { f._busy = false; if (sv) { sv.disabled = false; sv.textContent = "Save"; } };
-    const row = { school_id: school.id, student_id: s.id, class_id: s.class_id, kind: "incident", ...(f.tp ? { tried_positive: f.tp.checked } : {}), level: f.lv.value, category: f.ty.value, happened_on: f.d.value, location: f.lo.value.trim() || null, details: f.dt.value.trim(), action: [...f.querySelectorAll("input[name=ac]:checked")].map(x => x.value).join("; ") || null, parents_informed: f.pi.checked, share_status: !f.sp.checked ? null : (f.lv.value === "low" || isHead() || (e && e.share_status === "shared" && e.level === f.lv.value) ? "shared" : "pending"), parent_note: f.sp.checked ? (f.pn.value.trim() || null) : null, status: f.rs ? (f.rs.checked ? "resolved" : "open") : (e ? e.status : (f.lv.value === "high" ? "open" : "resolved")) };
+    const row = { school_id: school.id, student_id: s.id, class_id: s.class_id, kind: "incident", ...(f.tp ? { tried_positive: f.tp.checked } : {}), level: f.lv.value, category: f.ty.value, happened_on: f.d.value, location: f.lo.value.trim() || null, details: f.dt.value.trim(), action: [...f.querySelectorAll("input[name=ac]:checked")].map(x => x.value).join("; ") || null, parents_informed: f.pi.checked, share_status: !f.sp.checked ? null : (f.lv.value === "low" || isHead() || (e && e.share_status === "shared" && e.level === f.lv.value) ? "shared" : "pending"), parent_note: f.sp.checked ? (f.pn.value.trim() || null) : null, status: e && e.level === f.lv.value ? e.status : (f.lv.value === "high" ? "open" : "resolved") };
     /* each family must only ever see their own child: personalise [name], and refuse a note that names another child */
     const first = x => (x.full_name || "").split(" ")[0], noteFor = x => row.parent_note ? row.parent_note.replace(/\[name\]/gi, first(x)) : row.parent_note;
     let removed = []; const noteFor0 = noteFor;
