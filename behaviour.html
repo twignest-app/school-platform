@@ -167,7 +167,9 @@ const DEFAULTS = { merits: ["Kindness", "Effort", "Respect", "Responsibility", "
   incidents: { low: ["Disrupting learning", "Not following instructions", "Uniform", "Homework not done", "Lateness to lesson"], medium: ["Disrespect to staff", "Unkind words", "Repeated low-level disruption", "Misuse of devices"], high: ["Physical aggression", "Bullying", "Unsafe behaviour", "Damage to property", "Leaving class without permission"] },
   actions: ["Verbal reminder", "Moved seat", "Time out", "Restorative conversation", "Lost break or privilege", "Parents contacted", "Referred to a leader"] };
 const LV = { low: "Low", medium: "Medium", high: "High" };
-const PSID = new URLSearchParams(location.search).get("student");   // ?student=ID opens that student's whole year
+const PSID = new URLSearchParams(location.search).get("student");
+/* a child's name on this page opens their behaviour file */
+document.addEventListener("click", e => { const a = e.target.closest && e.target.closest("a[data-bfile]"); if (!a || typeof openFile !== "function") return; e.preventDefault(); openFile(a.dataset.bfile); });   // ?student=ID opens that student's whole year
 let me, school, lead = false, cfg = DEFAULTS, classes = [], myClassIds = [], studs = [], evs = [], ui = { tab: PSID ? "student" : "log", cls: null, pick: new Set(), range: 30 };
 const cls = id => classes.find(c => String(c.id) === String(id)) || {};
 const sName = id => (studs.find(s => String(s.id) === String(id)) || { full_name: "Student" }).full_name;
@@ -268,7 +270,7 @@ function incidentForm(s, e){
 }
 
 /* ---------- Recent ---------- */
-function evRow(e){ return `<tr><td>${fmt(e.happened_on)}</td><td><a class="nm" href="students.html?id=${esc(e.student_id)}">${esc(sName(e.student_id))}</a><br><span class="note">${esc(cls(e.class_id).name || "")}</span></td>
+function evRow(e){ return `<tr><td>${fmt(e.happened_on)}</td><td><a class="nm" href="behaviour.html?student=${encodeURIComponent(e.student_id)}" data-bfile="${esc(e.student_id)}">${esc(sName(e.student_id))}</a><br><span class="note">${esc(cls(e.class_id).name || "")}</span></td>
   <td>${e.kind === "merit" ? `<span class="lv merit">${e.points || 1}</span> ${esc(e.category)}` : `<span class="lv ${e.level}">${LV[e.level]}</span> ${esc(e.category)}${e.status === "open" ? ' <b style="color:var(--red)">· open</b>' : ""}`}</td>
   <td class="hide-sm">${esc(e.kind === "incident" ? (e.details || "").slice(0, 90) : "")}</td><td>${e.kind === "incident" ? `<button class="btn ghost small" data-ev="${esc(e.id)}">Open</button>` : ""}</td></tr>`; }
 function recentPane(){
@@ -324,7 +326,7 @@ function overviewPane(){
     <div class="metrics"><div class="metric"><span>Merit points</span><b style="color:var(--sage)">${pts}</b></div><div class="metric"><span>Incidents</span><b>${I.length}</b></div><div class="metric"><span>High-level</span><b style="color:var(--red)">${I.filter(e => e.level === "high").length}</b></div><div class="metric"><span>Positives for every incident</span><b>${I.length ? (M.length / I.length).toFixed(1) : "–"}</b></div></div>
     <div class="two"><div class="card"><h2>Top merits</h2>${top(M, "category").map(([k, n]) => `<p style="margin:4px 0">${esc(k)} <span class="note">· ${n} points</span></p>`).join("") || '<p class="note">None yet.</p>'}</div>
       <div class="card"><h2>Most common incidents</h2>${top(I, "category").map(([k, n]) => `<p style="margin:4px 0">⚠️ ${esc(k)} <span class="note">· ${n}</span></p>`).join("") || '<p class="note">None.</p>'}</div></div>
-    <div class="card"><h2>3 or more incidents in 30 days <span class="note">(${rep.length})</span></h2>${rep.length ? `<p class="note" style="margin-top:0">These students may need extra support. Consider a wellbeing concern or an inclusion referral.</p><div class="tablewrap"><table class="reg"><tr><th>Student</th><th>Class</th><th>Incidents</th></tr>${rep.map(([id, n]) => `<tr><td><a class="nm" href="students.html?id=${esc(id)}">${esc(sName(id))}</a></td><td>${esc(cls((studs.find(s => String(s.id) === String(id)) || {}).class_id).name || "")}</td><td><b>${n}</b></td></tr>`).join("")}</table></div>` : '<p class="note" style="margin:0">No student has 3 or more incidents.</p>'}</div>
+    <div class="card"><h2>3 or more incidents in 30 days <span class="note">(${rep.length})</span></h2>${rep.length ? `<p class="note" style="margin-top:0">These students may need extra support. Consider a wellbeing concern or an inclusion referral.</p><div class="tablewrap"><table class="reg"><tr><th>Student</th><th>Class</th><th>Incidents</th></tr>${rep.map(([id, n]) => `<tr><td><a class="nm" href="behaviour.html?student=${encodeURIComponent(id)}" data-bfile="${esc(id)}">${esc(sName(id))}</a></td><td>${esc(cls((studs.find(s => String(s.id) === String(id)) || {}).class_id).name || "")}</td><td><b>${n}</b></td></tr>`).join("")}</table></div>` : '<p class="note" style="margin:0">No student has 3 or more incidents.</p>'}</div>
     <div class="card"><h2>By class</h2><div class="tablewrap"><table class="reg"><tr><th>Class</th><th>Merit points</th><th>Incidents</th></tr>${byClass.map(([n, m, i]) => `<tr><td>${esc(n)}</td><td>${m}</td><td>${i}</td></tr>`).join("")}</table></div></div>`;
   document.getElementById("rg").onchange = e => { ui.range = +e.target.value; overviewPane(); };
 }
