@@ -422,13 +422,33 @@ $("gate").addEventListener("submit", async e => {
   finally { $("go").disabled = false; }
 });
 
-let KID = null, FEED = { items: [], events: [] }, MYWORK = [];
+let KID = null, FEED = { items: [], events: [] }, MYWORK = [], CARD = null;
 async function loadFeed(){
   const t = store.get(); if (!t || !sb) return;
   const [f, w, me] = await Promise.all([sb.rpc("nestlings_feed", { p_token: t }), sb.rpc("nestlings_my_work", { p_token: t }), sb.rpc("nestlings_me", { p_token: t })]);
   if (!f.error && f.data) FEED = { items: f.data.items || [], events: f.data.events || [] };
   if (!w.error && Array.isArray(w.data)) MYWORK = w.data;
   if (!me.error && me.data) KID = Object.assign({}, KID || {}, me.data);
+  try { const c = await sb.rpc("nestlings_daily_card", { p_token: t }); CARD = !c.error && c.data && c.data.targets ? c.data : null; } catch (_) { CARD = null; }
+}
+/* ---------- my daily card (from Nestopia → Behaviour) ---------- */
+const cardPct = d => { const S = ((CARD && CARD.scores) || []).filter(x => x.d === d); return S.length ? Math.round(S.reduce((a, x) => a + x.v, 0) / (2 * S.length) * 100) : null; };
+async function kidCard(){
+  if (!CARD) return `<div class="empty">You don’t have a daily card right now. 🌟</div>`;
+  let tt = null; try { const r = await sb.rpc("nestlings_timetable", { p_token: store.get() }); if (!r.error) tt = r.data; } catch (_) {}
+  const d0 = ymd(today()), days = [...new Set((CARD.scores || []).map(x => x.d))].sort().reverse(), show = days.includes(d0) ? days : [d0, ...days];
+  const subj = (se, d) => { if (!tt || !tt.timetable) return ""; const P = (tt.timetable.periods || []).find(x => x.name === se); if (!P) return ""; const dw = asDate(d).getDay() || 7; if (P.days && !P.days.includes(dw)) return null;
+    return (tt.slots || []).filter(s => s.day === dw && s.period === P.id).map(s => s.subject).filter(Boolean).join(" / "); };
+  const mk = v => v === 2 ? '<span style="color:#2E7D32;font-size:24px;font-weight:900">✓</span>' : v === 0 ? '<span style="color:#B4473A;font-size:24px;font-weight:900">✗</span>' : '<span style="color:var(--muted)">·</span>';
+  const stars = (CARD.days || []).filter(x => x.star).length;
+  const one = d => { const p = cardPct(d), dr = (CARD.days || []).find(x => x.d === d) || {}, rows = CARD.sessions.filter(se => subj(se, d) !== null);
+    return `<h3 class="subh">${d === d0 ? "Today" : asDate(d).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "short" })}${p != null ? ` · ${p}%` : ""}${dr.star ? " · ⭐ Star day!" : ""}</h3>
+      <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;background:#fff;border-radius:16px;font-size:16px"><tr><th style="text-align:left;padding:8px">Lesson</th>${CARD.targets.map(x => `<th style="padding:8px;font-size:14px">${esc(x)}</th>`).join("")}</tr>
+      ${rows.map(se => `<tr style="border-top:1px solid var(--line,#E6E0F0)"><td style="padding:8px"><b>${esc(se)}</b>${subj(se, d) ? `<br><span style="color:var(--muted);font-size:14px">${esc(subj(se, d))}</span>` : ""}</td>${CARD.targets.map((_, ti) => `<td style="text-align:center;padding:8px">${mk(((CARD.scores || []).find(x => x.d === d && x.s === se && x.t === ti) || {}).v)}</td>`).join("")}</tr>`).join("")}</table></div>
+      ${dr.c ? `<div class="tcomment">💬 <b>Your teacher:</b> ${esc(dr.c)}</div>` : ""}`; };
+  return `<div class="item" style="text-align:center"><p style="font-size:18px;margin:0">My targets</p>${CARD.targets.map(x => `<p style="font-size:20px;font-weight:800;margin:6px 0">🎯 ${esc(x)}</p>`).join("")}
+      <p style="margin:8px 0 0">Reach <b>${CARD.goal}%</b> in a day for a ⭐ star day. You have <b>${stars}</b> star day${stars === 1 ? "" : "s"} so far!</p><p style="color:var(--muted);margin:4px 0 0">Until ${asDate(CARD.end_on).toLocaleDateString("en-GB", { day: "numeric", month: "long" })}</p></div>
+    ${show.slice(0, 5).map(one).join("")}`;
 }
 const handins = id => MYWORK.filter(p => p.item_id === id);
 const STATUS = { pending: ["⏳", "Waiting for your teacher", "st-wait"], approved: ["✅", "Your teacher saw it", "st-ok"], returned: ["↩️", "Your teacher sent it back. Have another go!", "st-back"] };
@@ -445,6 +465,7 @@ async function nest(me){
     { k: "msg", ic: "💬", t: "Messages", d: me.settings && me.settings.student_messages ? "Class news, and you can write to your teacher" : "News from your teacher", n: its.filter(i => i.kind === "message").length },
     { k: "cal", ic: "📅", t: "Calendar", d: "Trips, events and due dates", n: agendaCount() },
     { k: "tt", ic: "🕘", t: "My timetable", d: "What’s on today and this week", n: 0 },
+    ...(CARD ? [{ k: "card", ic: "⭐", t: "My daily card", d: cardPct(ymd(today())) != null ? `Today so far: ${cardPct(ymd(today()))}%` : "Show your best today!", n: 0 }] : []),
     { k: "work", ic: "🎨", t: "My work", d: back ? `${back} sent back to try again` : "Share your writing, photos, voice and videos", n: MYWORK.length }];
   $("vNest").innerHTML = `
     <div class="hello"><svg width="96" height="90" aria-hidden="true"><use href="#bird"/></svg>
@@ -473,7 +494,7 @@ function workCard(p){
     ${p.teacher_comment ? `<div class="tcomment">💬 <b>Your teacher:</b> ${linkify(p.teacher_comment)}</div>` : ""}</article>`;
 }
 
-const KSEC = { mat: ["📚", "Materials"], hw: ["📝", "Homework"], msg: ["💬", "Messages"], cal: ["📅", "Calendar"], tt: ["🕘", "My timetable"], work: ["🎨", "My work"] };
+const KSEC = { mat: ["📚", "Materials"], hw: ["📝", "Homework"], msg: ["💬", "Messages"], cal: ["📅", "Calendar"], tt: ["🕘", "My timetable"], work: ["🎨", "My work"], card: ["⭐", "My daily card"] };
 async function kidSection(k, itemId){
   await loadFeed();
   const [ic, title] = KSEC[k], its = FEED.items;
@@ -495,6 +516,7 @@ async function kidSection(k, itemId){
     body = composer(hw) + `<h3 class="subh">My work${MYWORK.length ? ` (${MYWORK.length})` : ""}</h3>`
       + (MYWORK.length ? MYWORK.map(workCard).join("") : `<div class="empty">Nothing shared yet. Show your teacher what you can do! 🌟</div>`); }
   if (k === "tt") body = await kidTimetable();
+  if (k === "card") body = await kidCard();
   $("vNest").innerHTML = `<div class="bar"><button class="btn2 light" type="button" id="kback">← My nest</button><b class="grow">${ic} ${title}</b></div>
     <h2 class="sech">${ic} ${title}</h2>${body}
     <p style="text-align:center;margin-top:20px"><button class="btn2 light" type="button" id="kback2">← Back to my nest</button></p>`;
