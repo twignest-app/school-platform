@@ -134,7 +134,7 @@ input[type=number]{border:1px solid var(--line);background:var(--card);border-ra
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="hub.js?v=24"></script>
 <script src="access.js?v=4"></script>
-<script src="behaviour-steps.js?v=4"></script>
+<script src="behaviour-steps.js?v=5"></script>
 <script>
 /* Keep this the same as in index.html */
 const PLATFORM = "Nestopia";
@@ -203,6 +203,7 @@ async function fetchAll(q){ const out = []; for (let f = 0; ; f += 1000) { const
   const bs = await sb.from("behaviour_settings").select("config").eq("school_id", school.id).maybeSingle();
   if (bs.error && /behaviour_/.test(bs.error.message)) return fail("Behaviour needs its database step first. Please run the Behaviour update in Supabase.");
   if (bs.data && bs.data.config) cfg = Object.assign({}, DEFAULTS, bs.data.config);
+  if (typeof rebuildSteps === "function") rebuildSteps();
   await load(); try { await stepsLoad(); } catch (_) {} draw();
 })();
 async function load(){ try { const data = await fetchAll(() => sb.from("bh_avatars").select("student_id,avatar").eq("school_id", String(school.id)).order("student_id")); avatars = {}; (data || []).forEach(a => avatars[a.student_id] = a.avatar); } catch (_) {} const since = ymd(new Date(Date.now() - 365 * 864e5)); evs = await fetchAll(() => sb.from("behaviour_events").select("*").eq("school_id", school.id).gte("happened_on", since).order("created_at", { ascending: false })); }
@@ -212,9 +213,10 @@ function draw(){
   const tabs0 = [...(PSID ? [["student", ps ? ps.full_name.split(" ")[0] + "’s year" : "Student"]] : []), ["log", "Log"], ["steps", "Steps"], ["cards", "Daily cards"], ["recent", lead ? "Recent" : "My classes"], ...(lead ? [["overview", "Overview"], ["settings", "Settings"]] : [])];
   const tabs = VIEWONLY ? tabs0.filter(([k]) => k !== "log" && k !== "settings") : tabs0;
   const open = evs.filter(e => e.kind === "incident" && e.level === "high" && e.status === "open").length;
-  app.innerHTML = `<div class="phead"><div><h1 class="ptitle">Behaviour</h1><p class="note">${esc(school.name)} · Celebrate the positives, and follow up incidents.</p></div></div>
+  app.innerHTML = `<div class="phead"><div><h1 class="ptitle">Behaviour</h1><p class="note">${esc(school.name)} · Celebrate the positives, and follow up incidents.</p></div>${cfg.policy && cfg.policy.path ? '<button class="btn ghost small" id="bpol">📄 Behaviour policy</button>' : ""}</div>
     <div class="tabs" role="tablist">${tabs.map(([k, l]) => `<button class="tab" role="tab" aria-selected="${ui.tab === k}" data-tab="${k}">${l}${k === "recent" && lead && open ? ` (${open})` : ""}</button>`).join("")}</div><div id="pane"></div>`;
   app.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { ui.tab = b.dataset.tab; draw(); });
+  const bp = document.getElementById("bpol"); if (bp) bp.onclick = () => openPolicy();
   ({ log: logPane, steps: () => stepsPane(), cards: () => cardsPane(), recent: recentPane, overview: overviewPane, settings: settingsPane, student: studentPane })[ui.tab]();
 }
 
@@ -296,7 +298,7 @@ async function studentPane(){
   const y0 = yearStart(), now = new Date();
   const E = evs.filter(e => String(e.student_id) === String(s.id) && e.happened_on >= y0).sort((a, b) => (b.happened_on + (b.created_at || "")).localeCompare(a.happened_on + (a.created_at || "")));
   const M = E.filter(e => e.kind === "merit"), I = E.filter(e => e.kind === "incident"), pts = M.reduce((a, e) => a + (e.points || 1), 0);
-  const b = badgeOf(pts), nb = nextBadge(pts), f = (typeof files === "object" && files[String(s.id)]) || { step: 0 }, st = typeof STEPS === "object" ? STEPS[f.step || 0] : null;
+  const b = badgeOf(pts), nb = nextBadge(pts), f = (typeof files === "object" && files[String(s.id)]) || { step: 0 }, st = typeof stp === "function" ? stp(f.step || 0) : null;
   const top = (list, key, w) => Object.entries(list.reduce((a, e) => (a[e[key]] = (a[e[key]] || 0) + (w ? e.points || 1 : 1), a), {})).sort((a, c) => c[1] - a[1]);
   const months = []; for (let d = new Date(y0 + "T00:00:00"); d <= now; d.setMonth(d.getMonth() + 1)) months.push([d.getFullYear(), d.getMonth()]);
   const mrows = months.map(([y, mo]) => { const k = y + "-" + String(mo + 1).padStart(2, "0"), l = E.filter(e => e.happened_on.slice(0, 7) === k);
@@ -368,6 +370,16 @@ function classBoard(classId){
   try { document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); } catch (_) {}
   el.querySelector("#bClose").onclick = () => { el.hidden = true; try { document.fullscreenElement && document.exitFullscreen(); } catch (_) {} };
 }
+async function openPolicy(){ const P = cfg.policy; if (!P || !P.path) return; const { data, error } = await sb.storage.from("school-docs").createSignedUrl(P.path, 3600);
+  if (error || !data) return toast("The policy couldn’t be opened."); window.open(data.signedUrl, "_blank"); }
+/* the policy appears in the Parent Portal's Documents only when the school chooses to share it */
+async function syncPolicyDoc(policy){
+  const { data: row } = await sb.from("school_info").select("data").eq("school_id", String(school.id)).maybeSingle();
+  const d = Object.assign({}, (row && row.data) || {}), docs = (d.docs || []).filter(x => x.tag !== "behaviour-policy");
+  if (policy && policy.share) docs.push({ title: "Behaviour policy", path: policy.path, tag: "behaviour-policy" });
+  if (!row && !(policy && policy.share)) return;
+  d.docs = docs; const { error } = await sb.from("school_info").upsert({ school_id: String(school.id), data: d, updated_at: new Date().toISOString() }); if (error) throw error;
+}
 function settingsPane(){
   const pane = document.getElementById("pane"), L = a => (a || []).join("\n");
   pane.innerHTML = `<form class="card" id="sf"><h2>Your school’s values and incident types</h2><p class="note">One per line. Change these to match your school’s values and behaviour policy.</p>
@@ -378,15 +390,51 @@ function settingsPane(){
     <div class="two"><label class="f">High-level incidents <textarea name="hi" rows="6">${esc(L(cfg.incidents.high))}</textarea></label><label class="f">Actions taken <textarea name="ac" rows="6">${esc(L(cfg.actions))}</textarea></label></div>
     <h3 style="color:var(--plum);margin:18px 0 6px">Positive Steps</h3>
     <div><b>Grades that use the steps</b> <span class="note">(other grades: positive strategies only, and serious incidents go to a leader)</span><div class="checks">${setupGrades.map(g => `<label><input type="checkbox" name="sg" value="${esc(g.id)}" ${stepGrades().includes(g.id) ? "checked" : ""}> ${esc(g.name)}</label>`).join("") || '<span class="note">Set up grades in TwigNest first.</span>'}</div></div>
-    <div class="two"><label class="f">Step 2 after this many incidents <input type="number" name="s2" min="1" max="20" value="${S().s2}"></label><label class="f">Step 3 after this many incidents <input type="number" name="s3" min="2" max="30" value="${S().s3}"></label></div>
-    <div class="two"><label class="f">…within this many days <input type="number" name="sw" min="7" max="90" value="${S().window}"></label><label class="f">Calm days to step down <input type="number" name="sd" min="7" max="90" value="${S().down}"></label></div>
-    <button class="btn">Save</button></form>`;
+    <div class="two"><label class="f">Count incidents within this many days <input type="number" name="sw" min="7" max="90" value="${S().window}"></label><label class="f">Calm days to step down <input type="number" name="sd" min="7" max="90" value="${S().down}"></label></div>
+    <h3 style="color:var(--plum);margin:18px 0 4px">The steps</h3><p class="note" style="margin-top:0">Match these to your behaviour policy. Each step says what happens, who is responsible, and what moves a child up to it. The responsible people see the children waiting for them under <b>To do for you</b> on the Steps tab.</p>
+    <div id="ladder"></div><button type="button" class="btn ghost small" id="addstep">+ Add a step</button>
+    <h3 style="color:var(--plum);margin:22px 0 4px">Behaviour policy</h3><p class="note" style="margin-top:0">Upload your school’s behaviour policy (PDF or Word). Staff see it at the top of the Behaviour page.</p>
+    <div id="polbox"></div>
+    <div class="checks"><label><input type="checkbox" name="pshare" ${cfg.policy && cfg.policy.share ? "checked" : ""}> Share it with parents in the Parent Portal (under Documents)</label></div>
+    <button class="btn" style="margin-top:12px">Save</button></form>`;
+  let LAD = JSON.parse(JSON.stringify(ladder())), polFile = null, polGone = false;
+  const JOBS = window.NestAccess ? NestAccess.JOBS : [["class_teacher", "Class teacher"], ["coordinator", "Coordinator"], ["principal", "Principal"]];
+  const readLad = () => { document.querySelectorAll("#ladder [data-i]").forEach(b => { const i = +b.dataset.i, q = n => b.querySelector(`[name="${n}"]`);
+    LAD[i] = { icon: q("ic").value.trim() || "•", name: q("nm").value.trim() || "Step " + (i + 1), what: q("wh").value.trim(), who: [...b.querySelectorAll("[name=jw]:checked")].map(x => x.value),
+      count: Math.max(0, +q("ct").value || 0), level: q("lv").value, tasks: [...b.querySelectorAll("[name=tk]:checked")].map(x => x.value) }; }); };
+  const drawLad = () => { document.getElementById("ladder").innerHTML = LAD.map((st, i) => `<div data-i="${i}" style="border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:10px 0;background:#fff">
+      <div class="row" style="justify-content:space-between;align-items:center"><b>Step ${i + 1}</b>${LAD.length > 1 ? `<button type="button" class="btn ghost small" data-rm="${i}">Remove</button>` : ""}</div>
+      <div class="row" style="gap:10px;align-items:flex-end;flex-wrap:wrap"><label class="f" style="width:80px">Icon <input name="ic" maxlength="4" value="${esc(st.icon || "")}"></label><label class="f" style="flex:1;min-width:200px">Name <input name="nm" value="${esc(st.name || "")}"></label></div>
+      <label class="f">What happens <textarea name="wh" rows="2">${esc(st.what || "")}</textarea></label>
+      <div><b>Who is responsible</b><div class="checks">${JOBS.map(([k, l]) => `<label><input type="checkbox" name="jw" value="${k}" ${(st.who || []).includes(k) ? "checked" : ""}> ${esc(l)}</label>`).join("")}</div></div>
+      <div class="two"><label class="f">Move up after this many incidents <span class="note">(0 = not used)</span><input type="number" name="ct" min="0" max="50" value="${+st.count || 0}"></label>
+        <label class="f">Or straight away for <select name="lv"><option value="" ${!st.level ? "selected" : ""}>Nothing else</option><option value="medium" ${st.level === "medium" ? "selected" : ""}>Any medium or high-level incident</option><option value="high" ${st.level === "high" ? "selected" : ""}>Any high-level incident (all grades)</option></select></label></div>
+      <div><b>What must happen at this step</b><div class="checks">${STEP_TASKS.map(([k, l]) => `<label><input type="checkbox" name="tk" value="${k}" ${(st.tasks || []).includes(k) ? "checked" : ""}> ${esc(l)}</label>`).join("")}</div></div></div>`).join("");
+    document.querySelectorAll("[data-rm]").forEach(b => b.onclick = () => { readLad(); LAD.splice(+b.dataset.rm, 1); drawLad(); }); };
+  const drawPol = () => { const P = !polGone && cfg.policy && cfg.policy.path ? cfg.policy : null;
+    document.getElementById("polbox").innerHTML = `${P ? `<p style="margin:6px 0">📄 <b>${esc(P.name || "Behaviour policy")}</b> <span class="note">uploaded ${fmt(String(P.at || "").slice(0, 10))}</span> <button type="button" class="btn ghost small" id="polopen">Open</button> <button type="button" class="btn ghost small" id="polrm">Remove</button></p>` : '<p class="note" style="margin:6px 0">No policy uploaded yet.</p>'}
+      <label class="f">${P ? "Replace it with a new version" : "Choose the file"} <input type="file" id="polf" accept=".pdf,.doc,.docx"></label>`;
+    const o = document.getElementById("polopen"); if (o) o.onclick = () => openPolicy();
+    const r = document.getElementById("polrm"); if (r) r.onclick = () => { polGone = true; drawPol(); };
+    document.getElementById("polf").onchange = e => { polFile = e.target.files[0] || null; }; };
+  drawLad(); drawPol();
+  document.getElementById("addstep").onclick = () => { readLad(); if (LAD.length >= 8) return toast("Up to 8 steps."); LAD.push({ icon: "•", name: "", what: "", who: [], count: 0, level: "", tasks: [] }); drawLad(); };
   document.getElementById("sf").onsubmit = async e => { e.preventDefault(); const f = e.target, sp = v => v.split("\n").map(x => x.trim()).filter(Boolean);
     const ems = {}, merits = sp(f.m.value).map(l => { const m = l.match(/^(.*?)\s+(\S+)$/); if (m && !/[A-Za-z0-9]/.test(m[2])) { ems[m[1].trim()] = m[2]; return m[1].trim(); } return l; });
     const badges = sp(f.bd.value).map(l => { const m = l.match(/^(\d+)\s+(\S+)\s+(.+)$/); return m ? [+m[1], m[2], m[3].trim()] : null; }).filter(Boolean).sort((a, b) => a[0] - b[0]);
-    const steps = { grades: [...f.querySelectorAll("input[name=sg]:checked")].map(x => x.value), s2: +f.s2.value || 3, s3: +f.s3.value || 5, window: +f.sw.value || 28, down: +f.sd.value || 28 };
-    const config = { steps, merits, emojis: ems, badges, class_goal: { points: +f.gp.value || 200, reward: f.gr.value.trim() || "a class party" }, incidents: { low: sp(f.lo.value), medium: sp(f.me.value), high: sp(f.hi.value) }, actions: sp(f.ac.value) };
-    const { error } = await sb.from("behaviour_settings").upsert({ school_id: school.id, config, updated_at: new Date().toISOString() }); if (error) return toast(error.message); cfg = Object.assign({}, DEFAULTS, config); toast("Saved"); };
+    readLad(); if (!LAD.length) return toast("Keep at least one step.");
+    const steps = { grades: [...f.querySelectorAll("input[name=sg]:checked")].map(x => x.value), window: +f.sw.value || 28, down: +f.sd.value || 28, list: LAD };
+    let policy = polGone ? null : (cfg.policy || null);
+    if (polFile) { if (polFile.size > 20 * 1024 * 1024) return toast("Please choose a file smaller than 20 MB.");
+      const path = `${school.id}/behaviour-policy-${Date.now()}-${polFile.name.replace(/[^\w.\-]+/g, "_")}`; const up = await sb.storage.from("school-docs").upload(path, polFile);
+      if (up.error) return toast("The policy didn’t upload: " + up.error.message); policy = { path, name: polFile.name, at: new Date().toISOString() }; }
+    if (policy) policy.share = f.pshare.checked;
+    const oldPath = cfg.policy && cfg.policy.path;
+    const config = { steps, policy, merits, emojis: ems, badges, class_goal: { points: +f.gp.value || 200, reward: f.gr.value.trim() || "a class party" }, incidents: { low: sp(f.lo.value), medium: sp(f.me.value), high: sp(f.hi.value) }, actions: sp(f.ac.value) };
+    const { error } = await sb.from("behaviour_settings").upsert({ school_id: school.id, config, updated_at: new Date().toISOString() }); if (error) return toast(error.message); cfg = Object.assign({}, DEFAULTS, config); if (typeof rebuildSteps === "function") rebuildSteps();
+    if (oldPath && (!policy || policy.path !== oldPath)) { try { await sb.storage.from("school-docs").remove([oldPath]); } catch (_) {} }
+    try { await syncPolicyDoc(policy); } catch (_) { toast("Saved, but the Parent Portal documents could not be updated."); }
+    polFile = null; polGone = false; settingsPane(); toast("Saved"); };
 }
 </script>
 </body>
