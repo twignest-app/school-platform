@@ -338,7 +338,7 @@ function incidentForm(s, e){
       <p class="note" style="margin:0" id="spn"></p>${many.length > 1 ? '<p class="note" style="margin:4px 0 0"><b>Several children:</b> write <b>[name]</b> and each family sees only their own child’s first name. Each family sees only their own child’s record.</p>' : ""}</div>
     <p class="lock" id="bully" hidden>If this could be bullying, please also log a <a href="wellbeing.html">wellbeing concern</a>, so the wellbeing team can support everyone involved.</p>
     ${e && lead ? `<div class="checks"><label><input type="checkbox" name="rs" ${e.status === "resolved" ? "checked" : ""}> Resolved</label></div>` : ""}
-    <div class="row" style="justify-content:space-between"><div>${!VIEWONLY && e && (lead || e.logged_by === me.id) ? '<button type="button" class="btn ghost small" id="del">Delete</button>' : ""}${VIEWONLY ? '<span class="note">View only</span>' : ""}</div><div class="row"><button type="button" class="btn ghost" data-x>${VIEWONLY ? "Close" : "Cancel"}</button>${VIEWONLY ? "" : '<button class="btn">Save</button>'}</div></div></form>`;
+    <div class="row" style="justify-content:space-between"><div>${!VIEWONLY && e && (lead || e.logged_by === me.id) ? '<button type="button" class="btn ghost small" id="del">Delete</button>' : ""}${VIEWONLY ? '<span class="note">View only</span>' : ""}${e && many.length === 1 && typeof canCard === "function" && canCard() ? ' <button type="button" class="btn ghost small" id="incCard" data-mine="1">Start a daily card</button>' : ""}</div><div class="row"><button type="button" class="btn ghost" data-x>${VIEWONLY ? "Close" : "Cancel"}</button>${VIEWONLY ? "" : '<button class="btn">Save</button>'}</div></div></form>`;
   const f = dlg.querySelector("form"), fillTypes = () => { f.ty.innerHTML = (cfg.incidents[f.lv.value] || []).map(t => `<option ${e && e.category === t ? "selected" : ""}>${esc(t)}</option>`).join("") + `<option value="Other">Other</option>`; bully(); };
   const bully = () => document.getElementById("bully").hidden = !/bully|unkind/i.test(f.ty.value);
   const HEAD = isHead();
@@ -356,6 +356,7 @@ function incidentForm(s, e){
   f.ty.onchange = bully; fillTypes();
   if (VIEWONLY) { f.querySelectorAll("input,select,textarea").forEach(x => x.disabled = true); f.addEventListener("submit", ev => { ev.preventDefault(); ev.stopImmediatePropagation(); }, true); }
   dlg.querySelector("[data-x]").onclick = () => dlg.close();
+  { const ic = document.getElementById("incCard"); if (ic) ic.onclick = async () => { await cardsLoad(); if (cards.some(c => c.student_id === String(s.id) && c.status === "active")) return toast(s.full_name.split(" ")[0] + " already has a daily card running."); startCard(s); }; }
   const dl = document.getElementById("del"); if (dl) dl.onclick = async () => { if (!confirm("Delete this incident?")) return; { const { error: saveErr } = await sb.from("behaviour_events").delete().eq("id", e.id); if (saveErr) return alert("This wasn’t saved: " + saveErr.message); } dlg.close(); await load(); draw(); };
   f.onsubmit = async ev => {
     ev.preventDefault();
