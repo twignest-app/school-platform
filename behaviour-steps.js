@@ -8,7 +8,7 @@ const LADDER0 = [
   { icon: "🌱", name: "Reset", what: "Restorative chat and a fresh start.", who: ["class_teacher"], count: 1, level: "", tasks: [] },
   { icon: "💬", name: "Parent check-in", what: "A friendly message to parents that starts with a positive, and a goal of 3 merits this week.", who: ["class_teacher"], count: 3, level: "", tasks: ["parent"] },
   { icon: "🤝", name: "Support meeting", what: "Meeting with the student, parents, class teacher and coordinator, and a “My agreement” with 2 or 3 positive targets.", who: ["coordinator", "class_teacher"], count: 5, level: "medium", tasks: ["meeting", "agreement", "review"] },
-  { icon: "🧭", name: "Extra support", what: "A school leader meets the family. Support plan, and an Inclusion referral or wellbeing concern if needed.", who: ["principal", "vice_principal", "head_section"], count: 0, level: "high", tasks: ["meeting", "card", "review"] }];
+  { icon: "🧭", name: "Extra support", what: "A school leader meets the family. Support plan, and an Inclusion referral or wellbeing concern if needed.", who: ["principal", "vice_principal", "head_section", "inclusion"], count: 0, level: "high", tasks: ["meeting", "card", "review"] }];
 let STEPS = {};
 const ladder = () => { const c = (typeof cfg === "object" && cfg && cfg.steps) || {}; if (Array.isArray(c.list) && c.list.length) return c.list;
   return LADDER0.map((x, i) => i === 1 ? Object.assign({}, x, { count: c.s2 || 3 }) : i === 2 ? Object.assign({}, x, { count: c.s3 || 5 }) : x); };
@@ -90,6 +90,10 @@ const myJob = () => window.NestAccess ? NestAccess.jobOf(me) : "";
 const myJobName = () => window.NestAccess ? NestAccess.jobName(myJob()) : "";
 /* the principal (and vice principal) can always move a child's step, even with View-only access; so can the person responsible for the current step */
 const canStep = s => lead || ["principal", "vice_principal"].includes(myJob()) || isResp(s);
+/* who may start a daily card: the jobs your policy makes responsible for the step that has "Start a daily card", plus the principal and vice principal */
+const canCard = s => { const job = myJob(); if (["principal", "vice_principal"].includes(job) || (me && me.role === "admin")) return true;
+  const f = files[String(s.id)]; if (!f || !f.step) return false;
+  return ladder().some(x => (x.tasks || []).includes("card") && (x.who || []).includes(job)); };
 const isResp = s => { const f = files[String(s.id)]; if (!f || !f.step) return false; const job = myJob();
   if (!(stepOf(f.step).who || []).includes(job)) return false;
   if (["class_teacher", "specialist"].includes(job)) return typeof myClassIds !== "undefined" && myClassIds.includes(String(s.class_id));
@@ -135,7 +139,7 @@ async function openFile(sid){
       if (op.length) return `<p style="margin:8px 0 0;color:var(--red);font-weight:600">${op.length} open case${op.length === 1 ? "" : "s"}</p>`;
       return hi.length ? '<p style="margin:8px 0 0;color:#256B3A;font-weight:600">No open cases</p>' : ""; })()}
     ${typeof cardSummaryHtml === "function" ? cardSummaryHtml(sid) : ""}
-    <div class="row" style="flex-wrap:wrap;gap:6px;margin:8px 0">${(T.includes("card") || lead || isResp(s)) && !cards.some(c => c.student_id === String(sid) && c.status === "active") ? '<button class="btn small" data-act="card">Start a daily card</button>' : ""}${T.includes("parent") || lead ? '<button class="btn small" data-act="parent">Contact parents</button>' : ""}${T.includes("meeting") || lead ? '<button class="btn small" data-act="meeting">Record a meeting</button>' : ""}${T.includes("agreement") || lead ? '<button class="btn small" data-act="agreement">My agreement</button>' : ""}<button class="btn ghost small" data-act="evidence">Add evidence</button><button class="btn ghost small" data-act="note">Note</button>${f.step && (T.includes("review") || lead) ? '<button class="btn ghost small" data-act="review">Review</button>' : ""}${canStep(s) ? '<button class="btn small" data-act="step" data-mine="1">Change the step</button>' : ""}</div>
+    <div class="row" style="flex-wrap:wrap;gap:6px;margin:8px 0">${canCard(s) && !cards.some(c => c.student_id === String(sid) && c.status === "active") ? '<button class="btn small" data-act="card">Start a daily card</button>' : ""}${T.includes("parent") || lead ? '<button class="btn small" data-act="parent">Contact parents</button>' : ""}${T.includes("meeting") || lead ? '<button class="btn small" data-act="meeting">Record a meeting</button>' : ""}${T.includes("agreement") || lead ? '<button class="btn small" data-act="agreement">My agreement</button>' : ""}<button class="btn ghost small" data-act="evidence">Add evidence</button><button class="btn ghost small" data-act="note">Note</button>${f.step && (T.includes("review") || lead) ? '<button class="btn ghost small" data-act="review">Review</button>' : ""}${canStep(s) ? '<button class="btn small" data-act="step" data-mine="1">Change the step</button>' : ""}</div>
     <div class="row" style="justify-content:space-between;align-items:center;margin:14px 0 6px"><h3 style="color:var(--plum);margin:0">Full behaviour history <span class="note">(${items.length})</span></h3><button class="btn ghost small" data-print data-mine="1">Print</button></div>
     <p class="note" style="margin:0 0 6px">Everything recorded for ${esc(s.full_name.split(" ")[0])}, by every member of staff, newest first. This history is read only.</p>
     <div class="row" style="flex-wrap:wrap;gap:6px;margin:0 0 6px">${[["all", "All"], ["incidents", " Incidents"], ["merits", " Merits"], ["parents", " Parents and meetings"], ["agree", " Agreements and reviews"], ["cards", " Daily cards"], ["notes", " Notes and evidence"], ["steps", " Steps"]].map(([k, n]) => { const c = k === "all" ? items.length : items.filter(x => x[2] === k).length; return c ? `<button class="btn ${k === "all" ? "" : "ghost "}small" data-tl="${k}" data-mine="1">${n} <span class="note">${c}</span></button>` : ""; }).join("")}</div>
@@ -144,6 +148,7 @@ async function openFile(sid){
   dlg.querySelectorAll("[data-ev]").forEach(a => a.onclick = async e => { e.preventDefault(); const { data } = await sb.storage.from("behaviour-evidence").createSignedUrl(a.dataset.ev, 3600); if (data) window.open(data.signedUrl, "_blank"); });
   /* the principal and vice principal keep every action in a child's file, even with View-only access; others keep the actions of the step they are responsible for */
   const head = ["principal", "vice_principal"].includes(myJob());
+  if (canCard(s)) { const cb = dlg.querySelector('[data-act="card"]'); if (cb) cb.setAttribute("data-mine", "1"); }
   if (head || isResp(s)) { const mineActs = new Set([...T, "note", "evidence", "step"]); dlg.querySelectorAll("[data-act]").forEach(b => { if (head || mineActs.has(b.dataset.act)) b.setAttribute("data-mine", "1"); }); }
   dlg.querySelectorAll("[data-act]").forEach(b => b.onclick = () => b.dataset.act === "card" ? startCard(s) : fileAction(s, b.dataset.act));
   dlg.querySelectorAll("[data-editlog]").forEach(b => b.onclick = () => editLog(s, bhLog.find(x => String(x.id) === b.dataset.editlog)));
