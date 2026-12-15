@@ -5,7 +5,7 @@
 (function () {
   const JOBS = [["principal", "Principal"], ["vice_principal", "Vice principal"], ["head_section", "Head of section"], ["coordinator", "Coordinator"],
     ["grade_leader", "Grade leader"], ["class_teacher", "Class teacher"], ["specialist", "Specialist teacher"], ["inclusion", "Inclusion"],
-    ["counsellor", "Counsellor"], ["nurse", "Nurse"], ["office", "Office / front desk"], ["it", "IT"]];
+    ["counsellor", "Counsellor"], ["behaviour_officer", "Behaviour officer"], ["nurse", "Nurse"], ["office", "Office / front desk"], ["it", "IT"]];
   // [id, label, what Edit allows, menu items it shows]
   const AREAS = [
     ["attendance", "Attendance registers", "Take and change registers", ["attendance"]],
@@ -39,6 +39,7 @@
     specialist:     g("VVVEVEEEVVVEEENNNNN"),
     inclusion:      g("VVVVVVVVEVNENVNEVNN"),
     counsellor:     g("VVVNVNNEVENENNNVNNN"),
+    behaviour_officer: g("VNVNVNNEVVNENNNVNNN"),
     nurse:          g("VVVNVNNNNVNVNNNNNNN"),
     office:         g("EEVNVNNNNVNENVVNEEN"),
     it:             g("NNVNVNNNNNNNNNNNNNV")
