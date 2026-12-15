@@ -90,10 +90,19 @@ const myJob = () => window.NestAccess ? NestAccess.jobOf(me) : "";
 const myJobName = () => window.NestAccess ? NestAccess.jobName(myJob()) : "";
 /* the principal (and vice principal) can always move a child's step, even with View-only access; so can the person responsible for the current step */
 const canStep = s => lead || ["principal", "vice_principal"].includes(myJob()) || isResp(s);
-/* who may start a daily card: the jobs your policy makes responsible for the step that has "Start a daily card", plus the principal and vice principal */
-const canCard = s => { const job = myJob(); if (["principal", "vice_principal"].includes(job) || (me && me.role === "admin")) return true;
-  const f = files[String(s.id)]; if (!f || !f.step) return false;
-  return ladder().some(x => (x.tasks || []).includes("card") && (x.who || []).includes(job)); };
+/* daily cards belong to the inclusion team: they start, score and review them. Everyone else sees them and can add a staff comment. */
+const isIncl = () => !!me && (me.role === "admin" || myJob() === "inclusion" || !!me.inclusion_lead || !!me.inclusion_head);
+const canCard = () => isIncl();
+const cardComments = cid => bhLog.filter(x => x.data && String(x.data.card_id) === String(cid)).sort((a, b) => (a.created_at || "").localeCompare(b.created_at || ""));
+const cardCommentsHtml = c => { const L = cardComments(c.id);
+  return `<div style="margin-top:10px;border-top:1px solid var(--line);padding-top:8px"><b style="font-size:14px">Staff comments</b> <span class="note">(${L.length}) · for staff only, not shown to parents</span>
+    ${L.map(x => `<p style="margin:6px 0 0"><span class="note">${fmt(x.event_date || (x.created_at || "").slice(0, 10))} · ${esc((x.data && (x.data.by_job ? x.data.by_job + " (" + (x.data.by || "") + ")" : x.data.by)) || "")}:</span> ${esc((x.data && x.data.text) || "")}</p>`).join("")}
+    <div class="row" style="margin-top:6px;gap:6px"><input type="text" data-ccm="${c.id}" placeholder="Add a comment for the inclusion team" style="flex:1;min-width:200px"><button class="btn ghost small" data-ccms="${c.id}" data-mine="1">Add comment</button></div></div>`; };
+async function addCardComment(c, txt){
+  const { error } = await sb.from("bh_log").insert({ school_id: String(school.id), student_id: String(c.student_id), kind: "note", title: "Comment on the daily card", event_date: ymd(new Date()), created_by: me.id, data: { text: txt, card_id: c.id, by: me.full_name || "", by_job: myJobName() } });
+  if (error) { toast(error.message); return false; } await stepsLoad(); toast("Comment added"); return true;
+}
+const wireCardComments = (root, after) => root.querySelectorAll("[data-ccms]").forEach(b => b.onclick = async () => { const c = cards.find(x => x.id === b.dataset.ccms), inp = root.querySelector(`[data-ccm="${b.dataset.ccms}"]`), txt = inp.value.trim(); if (!c || !txt) return toast("Write a comment first."); if (await addCardComment(c, txt)) after(); });
 const isResp = s => { const f = files[String(s.id)]; if (!f || !f.step) return false; const job = myJob();
   if (!(stepOf(f.step).who || []).includes(job)) return false;
   if (["class_teacher", "specialist"].includes(job)) return typeof myClassIds !== "undefined" && myClassIds.includes(String(s.class_id));
@@ -139,7 +148,7 @@ async function openFile(sid){
       if (op.length) return `<p style="margin:8px 0 0;color:var(--red);font-weight:600">${op.length} open case${op.length === 1 ? "" : "s"}</p>`;
       return hi.length ? '<p style="margin:8px 0 0;color:#256B3A;font-weight:600">No open cases</p>' : ""; })()}
     ${typeof cardSummaryHtml === "function" ? cardSummaryHtml(sid) : ""}
-    <div class="row" style="flex-wrap:wrap;gap:6px;margin:8px 0">${canCard(s) && !cards.some(c => c.student_id === String(sid) && c.status === "active") ? '<button class="btn small" data-act="card">Start a daily card</button>' : ""}${T.includes("parent") || lead ? '<button class="btn small" data-act="parent">Contact parents</button>' : ""}${T.includes("meeting") || lead ? '<button class="btn small" data-act="meeting">Record a meeting</button>' : ""}${T.includes("agreement") || lead ? '<button class="btn small" data-act="agreement">My agreement</button>' : ""}<button class="btn ghost small" data-act="evidence">Add evidence</button><button class="btn ghost small" data-act="note">Note</button>${f.step && (T.includes("review") || lead) ? '<button class="btn ghost small" data-act="review">Review</button>' : ""}${canStep(s) ? '<button class="btn small" data-act="step" data-mine="1">Change the step</button>' : ""}</div>
+    <div class="row" style="flex-wrap:wrap;gap:6px;margin:8px 0">${canCard() && !cards.some(c => c.student_id === String(sid) && c.status === "active") ? '<button class="btn small" data-act="card">Start a daily card</button>' : ""}${T.includes("parent") || lead ? '<button class="btn small" data-act="parent">Contact parents</button>' : ""}${T.includes("meeting") || lead ? '<button class="btn small" data-act="meeting">Record a meeting</button>' : ""}${T.includes("agreement") || lead ? '<button class="btn small" data-act="agreement">My agreement</button>' : ""}<button class="btn ghost small" data-act="evidence">Add evidence</button><button class="btn ghost small" data-act="note">Note</button>${f.step && (T.includes("review") || lead) ? '<button class="btn ghost small" data-act="review">Review</button>' : ""}${canStep(s) ? '<button class="btn small" data-act="step" data-mine="1">Change the step</button>' : ""}</div>
     <div class="row" style="justify-content:space-between;align-items:center;margin:14px 0 6px"><h3 style="color:var(--plum);margin:0">Full behaviour history <span class="note">(${items.length})</span></h3><button class="btn ghost small" data-print data-mine="1">Print</button></div>
     <p class="note" style="margin:0 0 6px">Everything recorded for ${esc(s.full_name.split(" ")[0])}, by every member of staff, newest first. This history is read only.</p>
     <div class="row" style="flex-wrap:wrap;gap:6px;margin:0 0 6px">${[["all", "All"], ["incidents", " Incidents"], ["merits", " Merits"], ["parents", " Parents and meetings"], ["agree", " Agreements and reviews"], ["cards", " Daily cards"], ["notes", " Notes and evidence"], ["steps", " Steps"]].map(([k, n]) => { const c = k === "all" ? items.length : items.filter(x => x[2] === k).length; return c ? `<button class="btn ${k === "all" ? "" : "ghost "}small" data-tl="${k}" data-mine="1">${n} <span class="note">${c}</span></button>` : ""; }).join("")}</div>
@@ -148,7 +157,7 @@ async function openFile(sid){
   dlg.querySelectorAll("[data-ev]").forEach(a => a.onclick = async e => { e.preventDefault(); const { data } = await sb.storage.from("behaviour-evidence").createSignedUrl(a.dataset.ev, 3600); if (data) window.open(data.signedUrl, "_blank"); });
   /* the principal and vice principal keep every action in a child's file, even with View-only access; others keep the actions of the step they are responsible for */
   const head = ["principal", "vice_principal"].includes(myJob());
-  if (canCard(s)) { const cb = dlg.querySelector('[data-act="card"]'); if (cb) cb.setAttribute("data-mine", "1"); }
+  if (canCard()) { const cb = dlg.querySelector('[data-act="card"]'); if (cb) cb.setAttribute("data-mine", "1"); }
   if (head || isResp(s)) { const mineActs = new Set([...T, "note", "evidence", "step"]); dlg.querySelectorAll("[data-act]").forEach(b => { if (head || mineActs.has(b.dataset.act)) b.setAttribute("data-mine", "1"); }); }
   dlg.querySelectorAll("[data-act]").forEach(b => b.onclick = () => b.dataset.act === "card" ? startCard(s) : fileAction(s, b.dataset.act));
   dlg.querySelectorAll("[data-editlog]").forEach(b => b.onclick = () => editLog(s, bhLog.find(x => String(x.id) === b.dataset.editlog)));
@@ -158,6 +167,7 @@ async function openFile(sid){
   dlg.querySelectorAll("[data-close]").forEach(b => b.onclick = () => closeCase(s, allEv.find(x => String(x.id) === b.dataset.close), false));
   dlg.querySelectorAll("[data-reopen]").forEach(b => b.onclick = () => closeCase(s, allEv.find(x => String(x.id) === b.dataset.reopen), true));
   dlg.querySelectorAll("[data-incopen]").forEach(b => b.onclick = () => { const e = evs.find(x => String(x.id) === b.dataset.incopen); if (!e) return; dlg.close(); incidentForm(s, e); });
+  wireCardComments(dlg, () => openFile(s.id));
   dlg.querySelectorAll("[data-endcard]").forEach(b => b.onclick = () => endCard(s, cards.find(c => c.id === b.dataset.endcard)));
   dlg.open || dlg.showModal();
 }
@@ -270,7 +280,8 @@ function cardSummaryHtml(sid){
   const over = c.end_on < ymd(new Date());
   return `<div class="box"><b>Daily card</b> <span class="note">${fmt(c.start_on)} to ${fmt(c.end_on)} · goal ${c.goal}% · ${streak(c)} star day${streak(c) === 1 ? "" : "s"} in a row</span>
     ${days.length ? `<div style="display:flex;align-items:flex-end;gap:4px;height:70px;margin-top:8px">${days.map(([d, p]) => `<div title="${fmt(d)}: ${p}%" style="flex:1;max-width:28px;height:${Math.max(6, p)}%;background:${p >= c.goal ? "#3F8A4B" : p >= 50 ? "#C9A227" : "#B4473A"};border-radius:5px 5px 0 0"></div>`).join("")}</div>` : '<p class="note" style="margin:6px 0 0">No scores yet.</p>'}
-    <p style="margin:8px 0 0" class="row"><button class="btn ghost small" data-endcard="${c.id}">${over ? "The card has finished: review it" : "End the card early"}</button></p></div>`;
+    ${canCard() ? `<p style="margin:8px 0 0" class="row"><button class="btn ghost small" data-endcard="${c.id}" data-mine="1">${over ? "The card has finished: review it" : "End the card early"}</button></p>` : '<p class="note" style="margin:8px 0 0">The inclusion team runs this card.</p>'}
+    ${cardCommentsHtml(c)}</div>`;
 }
 function endCard(s, c){
   dlg.innerHTML = `<form class="dlg"><h2>Review the daily card · ${esc(s.full_name)}</h2>
@@ -289,17 +300,20 @@ function endCard(s, c){
 async function cardsPane(){
   const pane = document.getElementById("pane"); pane.innerHTML = '<div class="card"><p class="note">Loading…</p></div>';
   if (!(await cardsLoad())) { pane.innerHTML = '<div class="card"><div class="msg">Daily cards need their database step first. Please run the daily card update in Supabase.</div></div>'; return; }
-  ui.cday = ui.cday || ymd(new Date()); const d = ui.cday;
-  const vis = cards.filter(c => c.status === "active" && c.start_on <= d && c.end_on >= d && studs.some(s => String(s.id) === c.student_id && (lead || (typeof myClassIds !== "undefined" && myClassIds.includes(String(s.class_id))))));
-  pane.innerHTML = `<div class="card"><div class="row" style="justify-content:space-between"><h2>Daily cards</h2><input type="date" id="cday" value="${d}" max="${ymd(new Date())}" style="max-width:180px"></div><p class="note" style="margin:0">Tap a face for each target, after each part of the day. A day that reaches the goal is a ⭐ star day.</p></div>
+  if (!Object.keys(files).length) { try { await stepsLoad(); } catch (_) {} }
+  ui.cday = ui.cday || ymd(new Date()); const d = ui.cday, INC = canCard();
+  const vis = cards.filter(c => c.status === "active" && c.start_on <= d && c.end_on >= d && studs.some(s => String(s.id) === c.student_id && (INC || lead || (typeof myClassIds !== "undefined" && myClassIds.includes(String(s.class_id))))));
+  pane.innerHTML = `<div class="card"><div class="row" style="justify-content:space-between"><h2>Daily cards</h2><input type="date" id="cday" value="${d}" max="${ymd(new Date())}" style="max-width:180px"></div><p class="note" style="margin:0">${INC ? "Tap a face for each target, after each part of the day. A day that reaches the goal is a star day." : "The inclusion team runs daily cards. You can see how each day went and add a comment for them."}</p></div>
     ${vis.length ? vis.map(c => { const s = studs.find(x => String(x.id) === c.student_id), p = dayPct(c, d), dr = cDays.find(x => x.card_id === c.id && x.day === d) || {};
       return `<div class="card" data-card="${c.id}"><div class="row" style="justify-content:space-between"><div class="row"><span style="font-size:40px">${avOf(s.id)}</span><div><button class="nm" data-bfile="${esc(s.id)}" style="font-size:18px;font-weight:800">${esc(s.full_name)}</button><br><span class="note">Goal ${c.goal}% · 🔥 ${streak(c)} star day${streak(c) === 1 ? "" : "s"} in a row · until ${fmt(c.end_on)}</span></div></div>
           <div style="text-align:right"><b style="font-size:26px;color:${p.pct == null ? "var(--muted)" : p.pct >= c.goal ? "var(--sage)" : "var(--amber)"}">${p.pct == null ? "–" : p.pct + "%"}</b>${dr.star ? '<br><b style="color:#B07A1E">Star day!</b>' : ""}${dr.parent_seen_at ? '<br><span class="note">Parents have seen it</span>' : ""}</div></div>
         <div class="tablewrap" style="margin-top:8px"><table class="reg"><tr><th></th>${c.targets.map(t => `<th style="font-size:13px">${esc(t)}</th>`).join("")}</tr>
           ${c.sessions.map(se => `<tr><td><b>${esc(se)}</b></td>${c.targets.map((t, ti) => { const v = (cScores.find(x => x.card_id === c.id && x.day === d && x.session === se && x.target_idx === ti) || {}).score;
-            return `<td style="white-space:nowrap">${SM.map((m, k) => `<button class="btn ${v === k ? "" : "ghost"} small" data-sc="${c.id}|${se}|${ti}|${k}" title="${m[1]}" style="font-size:18px;padding:4px 8px">${m[0]}</button>`).join(" ")}</td>`; }).join("")}</tr>`).join("")}</table></div>
-        <div class="row" style="margin-top:8px"><input type="text" data-cm="${c.id}" value="${esc(dr.comment || "")}" placeholder="A comment for today, for home (start with something positive)" style="flex:1;min-width:220px"><button class="btn ghost small" data-cms="${c.id}">Save comment</button><button class="btn ghost small" data-file="${esc(s.id)}">Open the file</button></div></div>`; }).join("")
-      : '<div class="card"><p class="note" style="margin:0">No daily cards for this day. Start one from a child’s behaviour file (Step 3).</p></div>'}`;
+            return INC ? `<td style="white-space:nowrap">${SM.map((m, k) => `<button class="btn ${v === k ? "" : "ghost"} small" data-sc="${c.id}|${se}|${ti}|${k}" data-mine="1" title="${m[1]}" style="font-size:18px;padding:4px 8px">${m[0]}</button>`).join(" ")}</td>` : `<td style="font-size:22px;text-align:center" title="${v == null ? "Not scored" : SM[v][1]}">${v == null ? '<span class="note">·</span>' : SM[v][0]}</td>`; }).join("")}</tr>`).join("")}</table></div>
+        ${INC ? `<div class="row" style="margin-top:8px"><input type="text" data-cm="${c.id}" value="${esc(dr.comment || "")}" placeholder="A comment for today, for home (start with something positive)" style="flex:1;min-width:220px"><button class="btn ghost small" data-cms="${c.id}" data-mine="1">Save comment for home</button><button class="btn ghost small" data-file="${esc(s.id)}">Open the file</button></div>` : `${dr.comment ? `<p style="margin:8px 0 0"><span class="note">Comment for home:</span> ${esc(dr.comment)}</p>` : ""}<p style="margin:8px 0 0"><button class="btn ghost small" data-file="${esc(s.id)}">Open the file</button></p>`}
+        ${cardCommentsHtml(c)}</div>`; }).join("")
+      : '<div class="card"><p class="note" style="margin:0">No daily cards for this day. The inclusion team starts them from a child’s behaviour file.</p></div>'}`;
+  wireCardComments(pane, () => cardsPane());
   document.getElementById("cday").onchange = e => { ui.cday = e.target.value || ymd(new Date()); cardsPane(); };
   pane.querySelectorAll("[data-file]").forEach(b => b.onclick = () => openFile(b.dataset.file));
   pane.querySelectorAll("[data-sc]").forEach(b => b.onclick = async () => { const [cid, se, ti, v] = b.dataset.sc.split("|"), c = cards.find(x => x.id === cid);
