@@ -263,13 +263,17 @@ async function bookedPane(c){
 }
 async function codesPane(c){
   const pane = document.getElementById("pane");
-  const codes = (await sb.from("pc_codes").select("student_id,code").eq("conference_id", c.id)).data || [];
+  let cr = await sb.from("pc_codes").select("student_id,code,sent_at").eq("conference_id", c.id), SENT = !cr.error; if (cr.error) cr = await sb.from("pc_codes").select("student_id,code").eq("conference_id", c.id);
+  const codes = cr.data || [], sel = new Set();
   const st = await getStudents(codes.map(x => x.student_id));
-  const rows0 = () => codes.map(x => { const s = st.find(y => String(y.id) === String(x.student_id)) || {}; return [s.full_name || "", cls(s.class_id).name || "", x.code, BOOK_URL + "?c=" + x.code]; }).sort((a, b) => a[1].localeCompare(b[1], undefined, { numeric: true }) || a[0].localeCompare(b[0]));
-  pane.innerHTML = `<div class="card"><h2>Booking codes</h2><p class="note">Each student gets a 6-letter code. Parents type it at <b>${esc(BOOK_URL)}</b>, or open their personal link, to book. Families with more than one child add each child’s code on the same page.</p>
+  const rows0 = () => codes.map(x => { const s = st.find(y => String(y.id) === String(x.student_id)) || {}; return [s.full_name || "", cls(s.class_id).name || "", x.code, BOOK_URL + "?c=" + x.code, String(x.student_id), x.sent_at || null, String(s.class_id || "")]; }).sort((a, b) => a[1].localeCompare(b[1], undefined, { numeric: true }) || a[0].localeCompare(b[0]));
+  pane.innerHTML = `<div class="card"><h2>Booking codes</h2><p class="note">Each student gets a booking code. Parents type it at <b>${esc(BOOK_URL)}</b>, or open their personal link, to book. Families with more than one child add each child’s code on the same page.</p>
     <div class="row"><button class="btn" id="mk">${codes.length ? "Make codes for new students" : "Make the booking codes"}</button>${codes.length ? '<button class="btn ghost" id="slips">Word: printable slips</button><button class="btn ghost" id="csv">CSV: list with links</button>' : ""}</div>
     <p class="note" style="margin:10px 0 0">${codes.length} code${codes.length === 1 ? "" : "s"} made.${c.open ? "" : " Remember to <b>Open booking</b> when you’re ready."}</p></div>
-    ${codes.length ? `<div class="card"><h2>The codes</h2><div class="tablewrap"><table class="reg"><tr><th>Student</th><th>Class</th><th>Code</th><th></th></tr>${rows0().map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td><b style="letter-spacing:.12em">${esc(r[2])}</b></td><td style="text-align:right"><button class="btn ghost small" data-copy="${esc(r[3])}">Copy link</button></td></tr>`).join("")}</table></div></div>` : ""}`;
+    ${codes.length ? `<div class="card"><h2>The codes</h2>
+      ${SENT ? `<div class="box" style="margin-bottom:10px"><b>Send to the Parent Portal</b><p class="note" style="margin:4px 0 8px">Choose the families, for example one class or a small group. Their parents see a <b>Book a parent–teacher conference</b> card in the portal, with the code already filled in. Others don’t see it.</p>
+        <div class="row" style="gap:6px;flex-wrap:wrap"><select id="selc" style="width:auto"><option value="">Select a class…</option>${[...new Set(rows0().map(r => r[6]))].map(id => `<option value="${esc(id)}">${esc(cls(id).name || "")}</option>`).join("")}</select><button class="btn ghost small" id="selall">Select everyone</button><button class="btn ghost small" id="selnone">Clear</button><span style="flex:1"></span><button class="btn small" id="send" disabled>Send to the portal</button><button class="btn ghost small" id="unsend" disabled>Remove from the portal</button></div></div>` : '<p class="note">To send codes to the Parent Portal, run the conference sending database step first.</p>'}
+      <div class="tablewrap"><table class="reg"><tr>${SENT ? "<th></th>" : ""}<th>Student</th><th>Class</th><th>Code</th>${SENT ? "<th>Parent Portal</th>" : ""}<th></th></tr>${rows0().map(r => `<tr>${SENT ? `<td><input type="checkbox" data-sel="${esc(r[4])}" aria-label="Choose ${esc(r[0])}"></td>` : ""}<td>${esc(r[0])}</td><td>${esc(r[1])}</td><td><b style="letter-spacing:.12em">${esc(r[2])}</b></td>${SENT ? `<td>${r[5] ? `<span style="color:var(--sage);font-weight:700">Sent</span> <span class="note">${new Date(r[5]).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</span>` : '<span class="note">Not sent</span>'}</td>` : ""}<td style="text-align:right"><button class="btn ghost small" data-copy="${esc(r[3])}">Copy link</button></td></tr>`).join("")}</table></div></div>` : ""}`;
   pane.querySelectorAll("[data-copy]").forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.copy); toast("Link copied. Paste it into WhatsApp or an email to the parent."); } catch (_) { prompt("Copy this link:", b.dataset.copy); } });
   document.getElementById("mk").onclick = async () => { const { data, error } = await sb.rpc("pc_make_codes", { cid: c.id }); if (error) return toast(error.message); toast(data ? data + " new code" + (data === 1 ? "" : "s") + " made" : "Every student already has a code. Nothing new to make."); codesPane(c); };
   const row = x => { const s = st.find(y => String(y.id) === String(x.student_id)) || {}; return [s.full_name || "", cls(s.class_id).name || "", x.code, BOOK_URL + "?c=" + x.code]; };
@@ -280,6 +284,17 @@ async function codesPane(c){
   const cv = document.getElementById("csv"); if (cv) cv.onclick = () => { const q = v => '"' + String(v).replace(/"/g, '""') + '"';
     const t = "\ufeff" + [["Student", "Class", "Code", "Booking link"], ...rows].map(r => r.map(q).join(",")).join("\n");
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([t], { type: "text/csv" })); a.download = c.title + " - booking codes.csv"; document.body.appendChild(a); a.click(); a.remove(); };
+  /* choose families and send the code to their Parent Portal */
+  const upd = () => { const n = sel.size, s = document.getElementById("send"), u = document.getElementById("unsend"); if (!s) return; s.disabled = u.disabled = !n; s.textContent = n ? `Send to the portal (${n})` : "Send to the portal"; pane.querySelectorAll("[data-sel]").forEach(b => b.checked = sel.has(b.dataset.sel)); };
+  pane.querySelectorAll("[data-sel]").forEach(b => b.onchange = () => { b.checked ? sel.add(b.dataset.sel) : sel.delete(b.dataset.sel); upd(); });
+  const sc = document.getElementById("selc"); if (sc) sc.onchange = () => { rows0().filter(r => r[6] === sc.value).forEach(r => sel.add(r[4])); sc.value = ""; upd(); };
+  const sa = document.getElementById("selall"); if (sa) sa.onclick = () => { rows0().forEach(r => sel.add(r[4])); upd(); };
+  const sn = document.getElementById("selnone"); if (sn) sn.onclick = () => { sel.clear(); upd(); };
+  const go = async on => { if (on && !c.open && !confirm("Booking is closed. Parents will see the card, but can’t book until you open booking. Send anyway?")) return;
+    const { data, error } = await sb.rpc("pc_send_codes", { p_conf: c.id, p_students: [...sel], p_send: on }); if (error) return toast(error.message);
+    toast(on ? `Sent to ${data || sel.size} famil${(data || sel.size) === 1 ? "y" : "ies"} in the Parent Portal.` : "Removed from the Parent Portal."); codesPane(c); };
+  const sd = document.getElementById("send"); if (sd) sd.onclick = () => go(true);
+  const us = document.getElementById("unsend"); if (us) us.onclick = () => go(false);
 }
 async function afterPane(c){
   const pane = document.getElementById("pane"), bk = (await getBookings(c)).filter(b => new Date(b.starts_at) < new Date());

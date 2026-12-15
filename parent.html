@@ -216,7 +216,9 @@ async function todos(){
   items.filter(x => !x.ack).forEach(x => out.push(["✍️", "Read and confirm · اقرأ وأكّد", x.title, "stars", "t-butter"]));
   cs.forEach(c => (c.days || []).filter(d => !d.seen).concat([...new Set((c.scores || []).map(x => x.d))].filter(d => !(c.days || []).some(y => y.d === d)).map(d => ({ d }))).slice(0, 1).forEach(d => out.push(["📅", "See today’s daily card · شاهد البطاقة اليومية", dshort(d.d), "stars", "t-butter"])));
   ((th.threads) || []).filter(t => t.unread).forEach(t => out.push(["💬", "New reply · رد جديد", t.subject, "messages", "t-rose"]));
-  (view.conferences || []).forEach(c => out.push(["📅", "Book a parent–teacher conference · احجز موعد اللقاء", c.title, "book:" + c.code, "t-sky"]));
+  { /* only conferences the school sent to this family; older setups fall back to every open conference */
+    let inv = null; try { const r = await sb.rpc("parent_conf_invites", { p_student: String(cur) }); if (!r.error) inv = r.data || []; } catch (_) {}
+    (inv || view.conferences || []).forEach(c => out.push(["📅", "Book a parent–teacher conference · احجز موعد اللقاء", c.title, "book:" + c.code, "t-sky"])); }
   const mt = await safe(async () => (await sb.rpc("parent_meetings", { p_student: String(cur) })).data || [], []);
   mt.filter(m => m.status === "offered").forEach(m => out.push(["🗓️", "Choose a meeting time · اختر موعد الاجتماع", m.with, "meet", "t-lav"]));
   window.MEETS = mt;
