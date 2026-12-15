@@ -134,7 +134,7 @@ input[type=number]{border:1px solid var(--line);background:var(--card);border-ra
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="hub.js?v=24"></script>
 <script src="access.js?v=5"></script>
-<script src="behaviour-steps.js?v=14"></script>
+<script src="behaviour-steps.js?v=15"></script>
 <script>
 /* Keep this the same as in index.html */
 const PLATFORM = "Nestopia";
@@ -282,6 +282,7 @@ function incidentForm(s, e){
 function evRow(e){ return `<tr><td>${fmt(e.happened_on)}</td><td><a class="nm" href="behaviour.html?student=${encodeURIComponent(e.student_id)}" data-bfile="${esc(e.student_id)}">${esc(sName(e.student_id))}</a><br><span class="note">${esc(cls(e.class_id).name || "")}</span></td>
   <td>${e.kind === "merit" ? `<span class="lv merit">${e.points || 1}</span> ${esc(e.category)}` : `<span class="lv ${e.level}">${LV[e.level]}</span> ${esc(e.category)}${e.status === "open" ? ' <b style="color:var(--red)">· open</b>' : ""}`}</td>
   <td class="hide-sm">${esc(e.kind === "incident" ? (e.details || "").slice(0, 90) : "")}</td><td>${e.kind === "incident" ? `<button class="btn ghost small" data-ev="${esc(e.id)}">Open</button>` : ""}</td></tr>`; }
+const canClose = e => { const s = studs.find(x => String(x.id) === String(e.student_id)); return !!s && typeof canStep === "function" && canStep(s); };
 async function recentPane(){
   const pane = document.getElementById("pane");
   const mine = lead ? evs : evs.filter(e => myClassIds.includes(String(e.class_id)) || e.logged_by === me.id);
@@ -299,27 +300,28 @@ async function recentPane(){
   const myCls = classes.filter(c => lead || myClassIds.includes(String(c.id)));
   pane.innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px">${tile("Need follow-up", open.length, open.length > 0, "fu")}${tile("Incidents this week", incW, false, "inc")}${tile("Merits this week", merW, false, "mer")}${tile("Children on steps", onSteps, false, "steps")}</div>
     ${open.length ? `<div class="card" id="rfu" style="border-left:5px solid var(--red);border-radius:0 18px 18px 0"><h2>Needs follow-up <span class="note">· oldest first</span></h2><p class="note" style="margin-top:0">High-level incidents that are still open. Amber after a week, red after three weeks.</p>
-      <div class="tablewrap"><table class="reg"><tr><th>Child</th><th>What</th><th>Open for</th><th class="hide-sm">Logged by</th><th></th></tr>${open.map(e => `<tr><td>${nm(e)}<br><span class="note">${fmt(e.happened_on)}</span></td><td><span class="lv high">High</span> ${esc(e.category)}${e.action ? `<br><span class="note">${esc(e.action)}</span>` : ""}</td><td>${ageTag(days(e.happened_on))}</td><td class="hide-sm note">${esc(byWho(e.logged_by))}</td><td style="text-align:right"><button class="btn ghost small" data-ev="${esc(e.id)}">Open</button></td></tr>`).join("")}</table></div></div>` : ""}
+      <div class="tablewrap"><table class="reg"><tr><th>Child</th><th>What</th><th>Open for</th><th class="hide-sm">Logged by</th><th></th></tr>${open.map(e => `<tr><td>${nm(e)}<br><span class="note">${fmt(e.happened_on)}</span></td><td><span class="lv high">High</span> ${esc(e.category)}${e.action ? `<br><span class="note">${esc(e.action)}</span>` : ""}</td><td>${ageTag(days(e.happened_on))}</td><td class="hide-sm note">${esc(byWho(e.logged_by))}</td><td style="text-align:right;white-space:nowrap"><button class="btn ghost small" data-ev="${esc(e.id)}">Open</button>${canClose(e) ? ` <button class="btn small" data-closeev="${esc(e.id)}" data-mine="1">Close</button>` : ""}</td></tr>`).join("")}</table></div></div>` : ""}
     <div class="card" id="rlist"><h2>Incidents and merits</h2>
-      <div class="row" style="flex-wrap:wrap;gap:6px;margin-bottom:8px">${[["all", "All"], ["incident", "Incidents"], ["merit", "Merits"]].map(([k, l]) => `<button class="btn small ${ui.rk === k || (!ui.rk && k === "all") ? "" : "ghost"}" data-rk="${k}">${l}</button>`).join("")}
+      <div class="row" style="flex-wrap:wrap;gap:6px;margin-bottom:8px">${[["all", "All"], ["incident", "Incidents"], ["merit", "Merits"], ["closed", "Closed cases"]].map(([k, l]) => `<button class="btn small ${ui.rk === k || (!ui.rk && k === "all") ? "" : "ghost"}" data-rk="${k}">${l}</button>`).join("")}
         <select id="rcls" style="width:auto"><option value="">All classes</option>${myCls.map(c => `<option value="${esc(c.id)}" ${String(ui.rcls || "") === String(c.id) ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select>
         ${ui.rweek ? '<button class="btn small" data-rweek>This week only ✕</button>' : ""}<input id="rq" type="search" placeholder="Search a child" value="${esc(ui.rq || "")}" style="width:auto;min-width:180px"></div>
       <div id="rfeed"></div></div>`;
   const feed = () => {
     const q = (ui.rq || "").toLowerCase();
-    const L = mine.filter(e => (!ui.rweek || e.happened_on >= wk) && (!ui.rk || ui.rk === "all" || e.kind === ui.rk) && (!ui.rcls || String(e.class_id) === String(ui.rcls)) && (!q || sName(e.student_id).toLowerCase().includes(q)))
+    const L = mine.filter(e => (!ui.rweek || e.happened_on >= wk) && (!ui.rk || ui.rk === "all" || (ui.rk === "closed" ? e.kind === "incident" && e.level === "high" && e.status !== "open" : e.kind === ui.rk)) && (!ui.rcls || String(e.class_id) === String(ui.rcls)) && (!q || sName(e.student_id).toLowerCase().includes(q)))
       .sort((a, b) => (b.happened_on + (b.created_at || "")).localeCompare(a.happened_on + (a.created_at || ""))).slice(0, 150);
     let last = "", h = "";
     L.forEach(e => { if (e.happened_on !== last) { last = e.happened_on; const n = days(last); h += `<div class="note" style="margin:14px 0 2px;font-weight:600">${n === 0 ? "Today" : n === 1 ? "Yesterday" : new Date(last + "T00:00:00").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}</div>`; }
       h += `<div class="row" style="gap:10px;padding:8px 0;border-top:1px solid var(--line);align-items:center;flex-wrap:wrap"><span style="min-width:190px">${nm(e)}</span>
         ${e.kind === "merit" ? `<span class="lv merit">Merit${(e.points || 1) > 1 ? " +" + e.points : ""}</span>` : `<span class="lv ${e.level}">${LV[e.level]}</span>`}
-        <span style="flex:1;min-width:160px">${esc(e.category || "")}${e.kind === "incident" && e.details ? ` <span class="note">· ${esc(e.details.slice(0, 70))}${e.details.length > 70 ? "…" : ""}</span>` : ""}${e.kind === "incident" && e.status === "open" && e.level === "high" ? ' <b style="color:var(--red);white-space:nowrap">· open</b>' : ""}</span>
+        <span style="flex:1;min-width:160px">${esc(e.category || "")}${e.kind === "incident" && e.details ? ` <span class="note">· ${esc(e.details.slice(0, 70))}${e.details.length > 70 ? "…" : ""}</span>` : ""}${e.kind === "incident" && e.level === "high" ? (e.status === "open" ? ' <b style="color:var(--red);white-space:nowrap">· open</b>' : ' <span style="background:#E6F4EA;color:#256B3A;border-radius:999px;padding:1px 9px;font-size:12.5px;font-weight:600;white-space:nowrap">Closed</span>') : ""}</span>
         <span class="note hide-sm">${esc(byWho(e.logged_by))}</span>${e.kind === "incident" ? `<button class="btn ghost small" data-ev="${esc(e.id)}">Open</button>` : ""}</div>`; });
     const box = document.getElementById("rfeed"); box.innerHTML = h || '<p class="note" style="margin:0">Nothing matches.</p>';
     box.querySelectorAll("[data-ev]").forEach(wire);
   };
   const wire = b => b.onclick = () => { const e = evs.find(x => x.id === b.dataset.ev); incidentForm(studs.find(s => String(s.id) === String(e.student_id)) || { id: e.student_id, full_name: sName(e.student_id), class_id: e.class_id }, e); };
   pane.querySelectorAll("[data-ev]").forEach(wire);
+  pane.querySelectorAll("[data-closeev]").forEach(b => b.onclick = () => { const e = evs.find(x => String(x.id) === b.dataset.closeev); if (!e) return; const s = studs.find(x => String(x.id) === String(e.student_id)) || { id: e.student_id, full_name: sName(e.student_id), class_id: e.class_id }; closeCase(s, e, false, () => draw()); });
   pane.querySelectorAll("[data-rk]").forEach(b => b.onclick = () => { ui.rk = b.dataset.rk; pane.querySelectorAll("[data-rk]").forEach(x => x.classList.toggle("ghost", x !== b)); feed(); });
   document.getElementById("rcls").onchange = e => { ui.rcls = e.target.value; feed(); };
   document.getElementById("rq").oninput = e => { ui.rq = e.target.value; feed(); };
