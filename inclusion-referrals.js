@@ -4,7 +4,7 @@
    → (if needed) parent meeting on the calendar → next steps recorded → added to the register with an IEP.
    Uses the globals of inclusion.html: sb, me, school, isMgr, staff, studs, esc, toast, dlg, fmt, stud, cls, regOf, load, render, openEntry, openPlan */
 
-let refs = [], events = [], obsv = [];
+let refs = [], events = [], obsv = [], rnotes = null;
 const CONCERNS = ["Reading and writing", "Maths", "Speech, language and communication", "Attention and focus", "Behaviour", "Social and emotional", "Physical or sensory", "English language (EAL)", "Very able: needs more challenge", "Attendance or wellbeing", "Other"];
 const URGENCY = { routine: "Routine", soon: "Soon (within 2 weeks)", urgent: "Urgent" };
 const OUTCOMES = { strategies: "Strategies for the class teacher", monitor: "Monitor and review later", external: "Refer to an outside specialist", register: "Add to the inclusion register" };
@@ -25,6 +25,7 @@ async function refLoad(){
   const sid = school.id;
   const get = async (t, order) => { const out = []; for (let f = 0; ; f += 1000) { const { data, error } = await sb.from(t).select("*").eq("school_id", sid).order(order, { ascending: false }).range(f, f + 999); if (error) return out; out.push(...data); if (data.length < 1000) break; } return out; };
   [refs, events, obsv] = await Promise.all([get("inclusion_referrals", "created_at"), get("inclusion_events", "starts_at"), get("inclusion_observations", "created_at")]);
+  try { const n = await sb.from("inclusion_ref_notes").select("*").eq("school_id", sid).order("created_at", { ascending: false }).limit(5000); rnotes = n.error ? null : n.data || []; } catch (_) { rnotes = null; }
 }
 
 /* ===== Teacher: refer a student ===== */
@@ -90,6 +91,58 @@ function refBind(root){
   root.querySelectorAll("[data-ref]").forEach(b => b.onclick = () => openRefCase(b.dataset.ref));
 }
 
+/* ===== Referral extras: next step and waiting time, timeline, child and parent voice, notes and evidence ===== */
+const daysSince = iso => Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 864e5));
+const notesOf = (r, kinds) => (rnotes || []).filter(n => String(n.referral_id) === String(r.id) && kinds.includes(n.kind));
+async function addRefNote(r, kind, text, file){
+  const row = { school_id: school.id, referral_id: r.id, student_id: r.student_id, kind, text: text || null, created_by: me.id };
+  if (file) { if (file.size > 15 * 1024 * 1024) { toast("Please choose a file smaller than 15 MB."); return false; }
+    const path = `${school.id}/${r.student_id}/inclusion-${Date.now()}-${file.name.replace(/[^\w.\-]+/g, "_")}`; const up = await sb.storage.from("behaviour-evidence").upload(path, file);
+    if (up.error) { toast(up.error.message); return false; } row.file_path = path; row.file_name = file.name; }
+  const { error } = await sb.from("inclusion_ref_notes").insert(row); if (error) { toast(/inclusion_ref_notes/.test(error.message) ? "Please run the referral notes database step first." : error.message); return false; } return true;
+}
+function nextStepHtml(r, ev, head){
+  if (["closed", "declined"].includes(r.status)) return "";
+  const T = nameOf(r.teacher_id) || "the teacher", A = nameOf(r.assigned_to) || "the inclusion team";
+  const what = { submitted: "Waiting for the inclusion head to review and assign it", more_info: `Waiting for ${T} to add more information`, assigned: `Waiting for ${A} to propose an observation time`,
+    scheduling: `Waiting for ${T} to confirm the observation time`, scheduled: ev ? `Observation on ${dt(ev.starts_at)}, then ${A} writes the feedback` : `Waiting for ${A} to write the observation feedback`,
+    observed: "Waiting for the inclusion head to decide the next steps", meeting: `Waiting for ${A} to arrange and hold the parent meeting`, next_steps: `Waiting for ${A} to add the child to the register and write the plan` }[r.status] || "";
+  const d = daysSince(r.updated_at || r.created_at), col = d >= 14 ? "var(--red)" : d >= 7 ? "#8A5A00" : "#256B3A", bg = d >= 14 ? "#FDECEC" : d >= 7 ? "#FFF4DC" : "#E6F4EA";
+  return `<div class="box" style="background:${bg};border-color:transparent"><div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px"><div><b>Next step:</b> ${esc(what)}<br><span style="color:${col};font-weight:600">${d === 0 ? "Since today" : `Waiting ${d} day${d === 1 ? "" : "s"}`}</span> <span class="note">· total ${daysSince(r.created_at)} days since the referral</span></div>
+    ${head ? '<button class="btn small" id="refRemind">Send a reminder</button>' : ""}</div></div>`;
+}
+function timelineHtml(r, evs, o){
+  const it = [[r.created_at, `Referred by ${nameOf(r.teacher_id) || "the teacher"}`]];
+  evs.forEach(e => { it.push([e.created_at, `${e.kind === "parent_meeting" ? "Parent meeting" : "Observation"} time proposed by ${nameOf(e.proposed_by) || "the team"}: ${dt(e.starts_at)}`]); if (e.responded_at) it.push([e.responded_at, e.status === "reschedule" ? `${nameOf(e.teacher_id) || "The teacher"} suggested another time` : `${nameOf(e.teacher_id) || "The teacher"} confirmed the time`]); });
+  if (o && o.created_at) it.push([o.created_at, `Observation feedback written by ${nameOf(o.observer_id)}`]);
+  notesOf(r, ["log", "reminder"]).forEach(n => it.push([n.created_at, (n.kind === "reminder" ? "Reminder sent" : n.text) + (nameOf(n.created_by) ? " · by " + nameOf(n.created_by) : "")]));
+  if (r.closed_at) it.push([r.closed_at, "Closed"]);
+  it.sort((a, b) => (b[0] || "").localeCompare(a[0] || ""));
+  return `<div class="box"><h3>Timeline</h3>${it.filter(x => x[0]).map(([d, txt]) => `<p style="margin:4px 0"><span class="note" style="display:inline-block;min-width:150px">${dt(d)}</span> ${esc(txt)}</p>`).join("")}</div>`;
+}
+function voiceHtml(r){
+  if (rnotes === null) return "";
+  const V = notesOf(r, ["child_voice", "parent_voice"]), last = k => V.find(n => n.kind === k);
+  const show = (k, l) => { const n = last(k); return `<div style="flex:1;min-width:220px"><b>${l}</b>${n ? `<p style="margin:4px 0 0;white-space:pre-line">“${esc(n.text)}”</p><p class="note" style="margin:2px 0 0">${dt(n.created_at)} · ${esc(nameOf(n.created_by))}${V.filter(x => x.kind === k).length > 1 ? ` · ${V.filter(x => x.kind === k).length - 1} earlier` : ""}</p>` : '<p class="note" style="margin:4px 0 0">Not recorded yet.</p>'}</div>`; };
+  return `<div class="box"><h3>Child and parent voice</h3><div class="row" style="gap:16px;align-items:flex-start;flex-wrap:wrap">${show("child_voice", "What the child says")}${show("parent_voice", "What the parents say")}</div>
+    <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap;align-items:flex-end"><label class="f" style="margin:0;width:auto">Add <select id="vkind"><option value="child_voice">The child’s voice</option><option value="parent_voice">The parents’ voice</option></select></label>
+    <label class="f" style="margin:0;flex:1;min-width:220px">In their words <textarea id="vtext" rows="2" placeholder="I find it hard when… / At home we notice…"></textarea></label><button class="btn small" id="vsave">Save</button></div></div>`;
+}
+function notesHtml(r){
+  if (rnotes === null) return '<div class="box"><p class="note" style="margin:0">Notes, evidence and voice need the referral notes database step.</p></div>';
+  const N = notesOf(r, ["note", "evidence"]);
+  return `<div class="box"><h3>Notes and evidence <span class="note">(${N.length})</span></h3>${N.map(n => `<div style="border-top:1px solid var(--line);padding:8px 0"><span class="note">${dt(n.created_at)} · <b>${esc(nameOf(n.created_by))}</b></span>${n.text ? `<p style="margin:4px 0 0;white-space:pre-line">${esc(n.text)}</p>` : ""}${n.file_path ? `<p style="margin:4px 0 0"><a href="#" data-rfile="${esc(n.file_path)}">${esc(n.file_name || "File")}</a></p>` : ""}</div>`).join("") || '<p class="note" style="margin:0 0 6px">No notes yet. The teacher, the inclusion head and the team member can all add notes here.</p>'}
+    <label class="f" style="margin-top:8px">Add a note <textarea id="ntext" rows="2" placeholder="What happened, what was agreed, a question for the team"></textarea></label>
+    <div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap"><input type="file" id="nfile" accept="image/*,.pdf,.doc,.docx" style="width:auto"><button class="btn small" id="nsave">Add</button></div><p class="note" style="margin:4px 0 0">Evidence: work samples, a reading record or an observation sheet. Kept private for staff.</p></div>`;
+}
+function wireRefExtras(r){
+  const $ = id => document.getElementById(id), again = async msg => { await refLoad(); render(); openRefCase(r.id); toast(msg); };
+  if ($("refRemind")) $("refRemind").onclick = async () => { if (window.nestMail) nestMail("referral", r.id); if (rnotes) await addRefNote(r, "reminder", "Reminder sent"); again("Reminder sent"); };
+  if ($("vsave")) $("vsave").onclick = async () => { const txt = $("vtext").value.trim(); if (!txt) return toast("Write what they said."); if (await addRefNote(r, $("vkind").value, txt)) again("Saved"); };
+  if ($("nsave")) $("nsave").onclick = async () => { const txt = $("ntext").value.trim(), f = $("nfile").files[0]; if (!txt && !f) return toast("Write a note or choose a file."); if (await addRefNote(r, f ? "evidence" : "note", txt, f)) again("Added"); };
+  dlg.querySelectorAll("[data-rfile]").forEach(a => a.onclick = async e => { e.preventDefault(); const { data } = await sb.storage.from("behaviour-evidence").createSignedUrl(a.dataset.rfile, 3600); if (data) window.open(data.signedUrl, "_blank"); else toast("This file couldn’t be opened."); });
+}
+
 /* ===== One referral: the whole story, with the right buttons for each person ===== */
 function openRefCase(rid){
   const r = refs.find(x => String(x.id) === String(rid)); if (!r) return;
@@ -117,17 +170,22 @@ function openRefCase(rid){
   dlg.innerHTML = `<div class="dlg"><div class="row" style="justify-content:space-between;align-items:flex-start;position:sticky;top:-24px;background:#fff;z-index:3;padding:8px 0;margin-top:-8px"><div><h2>Referral: ${esc(s.full_name)}</h2><p class="note" style="margin:2px 0 0">${esc((cls(s.class_id) || {}).name || "")} · from ${esc(nameOf(r.teacher_id) || "a teacher")} · ${fmt((r.created_at || "").slice(0, 10))} · ${esc(URGENCY[r.urgency] || "")}</p></div><button class="btn ghost small" data-x>Close</button></div>
     <p style="margin:0">${refTag(r)}${r.assigned_to ? ` <span class="note">Assigned to ${esc(nameOf(r.assigned_to))}</span>` : ""}</p>
     <ul style="list-style:none;padding:0;margin:0;display:grid;gap:3px;font-size:14px">${step(true, "Referred by the teacher")}${step(at >= 1, "Reviewed and assigned by the inclusion head")}${step(at >= 3, "Observation booked")}${step(at >= 4 || !!o, "Observation feedback written")}${step(at >= 5 || r.status === "closed", "Next steps decided")}${r.outcome === "register" || at >= 5 ? step(at >= 6, "Parent meeting held") + step(r.status === "closed" && r.outcome === "register", "On the register with a plan") : ""}</ul>
+    ${nextStepHtml(r, ev, head)}
     ${act}
     <div class="box"><h3>The concern</h3><p style="margin:0">${(r.concerns || []).map(c => `<span class="tag other">${esc(c)}</span>`).join("")}</p><p style="margin:8px 0 0">${esc(r.details || "")}</p>${r.tried ? `<p class="note" style="margin:6px 0 0"><b>Already tried:</b> ${esc(r.tried)}</p>` : ""}${r.impact ? `<p class="note" style="margin:6px 0 0"><b>Impact:</b> ${esc(r.impact)}</p>` : ""}<p class="note" style="margin:6px 0 0">${r.parent_aware ? "Parents are aware." : "Parents are not aware yet."}</p></div>
     ${r.head_note && r.status !== "more_info" ? `<div class="box"><b>Inclusion head’s note:</b> ${esc(r.head_note)}</div>` : ""}
     ${r.decline_reason ? `<div class="box"><b>Why it wasn’t taken forward:</b> ${esc(r.decline_reason)}</div>` : ""}
     ${o && (isMgr) ? `<div class="box"><h3>Observation feedback · ${esc(nameOf(o.observer_id))} · ${fmt((o.observed_on || "").slice(0, 10))}</h3>${o.lesson ? `<p class="note" style="margin:0">${esc(o.lesson)}</p>` : ""}<p style="margin:6px 0 0"><b>Strengths:</b> ${esc(o.strengths || "–")}</p><p style="margin:6px 0 0"><b>Difficulties seen:</b> ${esc(o.difficulties || "–")}</p><p style="margin:6px 0 0"><b>Strategies tried or suggested:</b> ${esc(o.strategies || "–")}</p><p style="margin:6px 0 0"><b>Recommendation:</b> ${esc(OUTCOMES[o.recommendation] || "")}${o.notes ? " · " + esc(o.notes) : ""}</p></div>` : ""}
     ${r.outcome_note ? `<div class="box"><b>Next steps from the inclusion team:</b> ${esc(r.outcome_note)}</div>` : ""}
+    ${voiceHtml(r)}
+    ${notesHtml(r)}
+    ${timelineHtml(r, evs, o)}
     ${evs.length ? `<div class="box"><h3>Calendar</h3>${evs.map(e => `<p style="margin:4px 0" class="note">${e.kind === "parent_meeting" ? "Parent meeting" : "Observation"} · ${dt(e.starts_at)} · ${esc({ proposed: "waiting for confirmation", confirmed: "confirmed", reschedule: "new time suggested", done: "done", cancelled: "cancelled" }[e.status] || e.status)}</p>`).join("")}</div>` : ""}</div>`;
-  const $ = id => document.getElementById(id), upd = async (row) => { const { error } = await sb.from("inclusion_referrals").update(Object.assign(row, { updated_at: new Date().toISOString() })).eq("id", r.id); if (error) { toast(error.message); return false; } if (window.nestMail) nestMail("referral", r.id); return true; };
+  const $ = id => document.getElementById(id), upd = async (row) => { const { error } = await sb.from("inclusion_referrals").update(Object.assign(row, { updated_at: new Date().toISOString() })).eq("id", r.id); if (error) { toast(error.message); return false; } if (window.nestMail) nestMail("referral", r.id); if (row.status && rnotes) addRefNote(r, "log", (REF_STATUS[row.status] || [row.status])[0] + (row.assigned_to ? " · " + nameOf(row.assigned_to) : "")); return true; };
   const done = async (msg) => { await refLoad(); render(); openRefCase(r.id); toast(msg); };
   { const d = dlg.querySelector(".dlg"), b = document.createElement("div"); b.className = "row"; b.style.cssText = "justify-content:flex-end;margin-top:12px"; b.innerHTML = '<button class="btn ghost" data-x2>Close</button>'; d.appendChild(b); b.querySelector("[data-x2]").onclick = () => dlg.close(); }
   dlg.querySelector("[data-x]").onclick = () => dlg.close();
+  wireRefExtras(r);
   if ($("doAssign")) $("doAssign").onclick = async () => { if (await upd({ status: "assigned", assigned_to: $("asg").value, head_note: $("hnote").value.trim() || null, reviewed_by: me.id })) done("Assigned"); };
   if ($("doInfo")) $("doInfo").onclick = async () => { if (!$("hnote").value.trim()) return toast("Write what you’d like to know in the note."); if (await upd({ status: "more_info", head_note: $("hnote").value.trim(), reviewed_by: me.id })) done("Sent back to the teacher"); };
   if ($("doDecline")) $("doDecline").onclick = async () => { const why = prompt("Why isn’t it being taken forward? The teacher will see this, so suggest what they can do in class.", ""); if (!why) return; if (await upd({ status: "declined", decline_reason: why.trim(), reviewed_by: me.id })) done("Saved"); };
