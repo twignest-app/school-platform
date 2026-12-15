@@ -65,27 +65,69 @@ async function mine(){
     sb.from("staff_cover").select("*").eq("absent_id", me.id).gte("day", t).order("day")]);
   if (lv.error) throw lv.error;
   const L = lv.data || [], taken = L.filter(x => x.status === "approved").reduce((a, x) => a + days(x), 0);
-  p.innerHTML = `${(duty.data || []).length ? `<div class="card"><h2>Cover you are doing</h2>${(duty.data || []).map(c => `<div class="cv"><b>${esc(fmtD(c.day))}</b><div><b>${esc(clsName(c.class_id))}</b>${c.subject_id ? " · " + esc(subjName(c.subject_id)) : ""} · ${esc(c.period)}<br><span class="note">For ${esc(nameOf(c.absent_id))}</span>${c.work ? `<p style="margin:6px 0 0;white-space:pre-line">${esc(c.work)}</p>` : '<p class="note" style="margin:6px 0 0">No cover work added yet.</p>'}</div><div></div></div>`).join("")}</div>` : ""}
-    ${(mineAway.data || []).length ? `<div class="card"><h2>Cover work for your classes while you’re away</h2><p class="note" style="margin-top:0">Add what the class should do, so whoever covers knows the plan.</p>${(mineAway.data || []).map(c => `<div class="cv"><b>${esc(fmtD(c.day))}</b><div><b>${esc(clsName(c.class_id))}</b>${c.subject_id ? " · " + esc(subjName(c.subject_id)) : ""} · ${esc(c.period)}<br><span class="note">${c.cover_id ? "Covered by " + esc(nameOf(c.cover_id)) : "Cover not arranged yet"}</span>${c.work ? `<p style="margin:6px 0 0;white-space:pre-line">${esc(c.work)}</p>` : ""}</div><div><button class="btn ghost small" data-work="${c.id}">${c.work ? "Edit" : "Add"} cover work</button></div></div>`).join("")}</div>` : ""}
+  p.innerHTML = `${(duty.data || []).length ? `<div class="card"><h2>Cover you are doing</h2>${(duty.data || []).map(c => `<div class="cv"><b>${esc(fmtD(c.day))}</b><div><b>${esc(clsName(c.class_id))}</b>${c.subject_id ? " · " + esc(subjName(c.subject_id)) : ""} · ${esc(c.period)}<br><span class="note">For ${esc(nameOf(c.absent_id))}</span>${c.work ? `<p style="margin:6px 0 0;white-space:pre-line">${esc(c.work)}</p>` : (c.files || []).length ? "" : '<p class="note" style="margin:6px 0 0">No cover work added yet.</p>'}${attHtml(c)}</div><div></div></div>`).join("")}</div>` : ""}
+    ${(mineAway.data || []).length ? `<div class="card"><h2>Cover work for your classes while you’re away</h2><p class="note" style="margin-top:0">Add what the class should do, so whoever covers knows the plan.</p>${(mineAway.data || []).map(c => `<div class="cv"><b>${esc(fmtD(c.day))}</b><div><b>${esc(clsName(c.class_id))}</b>${c.subject_id ? " · " + esc(subjName(c.subject_id)) : ""} · ${esc(c.period)}<br><span class="note">${c.cover_id ? "Covered by " + esc(nameOf(c.cover_id)) : "Cover not arranged yet"}</span>${c.work ? `<p style="margin:6px 0 0;white-space:pre-line">${esc(c.work)}</p>` : ""}${attHtml(c)}</div><div><button class="btn ghost small" data-work="${c.id}">${c.work || (c.files || []).length ? "Edit" : "Add"} cover work</button></div></div>`).join("")}</div>` : ""}
     <div class="card"><h2>My leave this school year</h2><p class="note" style="margin-top:0">${taken} school day${taken === 1 ? "" : "s"} of approved leave since August.</p>
       ${L.length ? L.map(l => `<div class="lv"><div class="grow"><b>${esc(KINDS[l.kind])}</b> · ${esc(when(l))}<small>${l.reason ? esc(l.reason) : ""}${l.note ? ` · Note from ${esc(nameOf(l.decided_by))}: ${esc(l.note)}` : ""}</small></div>${pill(l.status)}
         ${["pending", "approved"].includes(l.status) && l.to_date >= t ? `<button class="btn ghost small" data-cancel="${l.id}">Cancel</button>` : ""}</div>`).join("") : '<p class="note">No leave yet.</p>'}</div>`;
   const all = [...(mineAway.data || [])];
   p.querySelectorAll("[data-work]").forEach(b => b.onclick = () => workDialog(all.find(c => c.id === b.dataset.work)));
+  wireAtt(p);
   p.querySelectorAll("[data-cancel]").forEach(b => b.onclick = async () => { if (!confirm("Cancel this leave?")) return;
     const { error } = await sb.rpc("leave_decide", { p_leave: b.dataset.cancel, p_action: "cancel" }); if (error) return alert(error.message); toast("Cancelled."); draw(); });
 }
+/* ---------- cover work: text, files, a voice note, a video and links ---------- */
+const ATT = { file: ["📎", "file"], voice: ["🎙️", "voice note"], video: ["🎬", "video"], link: ["🔗", "link"] };
+const attHtml = c => (c.files || []).length ? `<div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px">${c.files.map(f => f.kind === "link" ? `<a class="mini" href="${esc(f.url)}" target="_blank" rel="noopener">${ATT.link[0]} ${esc(f.name || f.url)}</a>` : `<button type="button" class="mini" data-att="${esc(f.path)}">${ATT[f.kind][0]} ${esc(f.name)}</button>`).join("")}</div>` : "";
+const wireAtt = root => root.querySelectorAll("[data-att]").forEach(b => b.onclick = async () => { const { data, error } = await sb.storage.from("cover-work").createSignedUrl(b.dataset.att, 3600); if (error || !data) return alert("This file couldn’t be opened."); window.open(data.signedUrl, "_blank"); });
 function workDialog(c){
+  let files = (c.files || []).slice(), rec = null, chunks = [], voiceBlob = null;
+  const listHtml = () => files.length ? files.map((f, i) => `<span class="mini" style="display:inline-flex;gap:6px;align-items:center">${ATT[f.kind][0]} ${esc(f.name || f.url)}${f.blob ? ' <i class="note">(new)</i>' : ""}<button type="button" data-rmf="${i}" aria-label="Remove" style="border:0;background:none;cursor:pointer">✕</button></span>`).join(" ") : '<span class="note">Nothing attached yet.</span>';
   dlg.innerHTML = `<form class="dlg" method="dialog" id="wf"><h2>Cover work</h2><p class="note" style="margin:0">${esc(clsName(c.class_id))}${c.subject_id ? " · " + esc(subjName(c.subject_id)) : ""} · ${esc(fmtD(c.day))} · ${esc(c.period)}</p>
-    <label class="f">What should the class do? Where are the resources?<textarea id="wt" rows="7" placeholder="e.g. Maths: page 34 in the workbook, questions 1–10. Reading books are in the blue box. Ahmed needs to sit at the front.">${esc(c.work || "")}</textarea></label>
+    <label class="f">What should the class do? Where are the resources?<textarea id="wt" rows="5" placeholder="e.g. Maths: page 34 in the workbook, questions 1–10. Reading books are in the blue box. Ahmed needs to sit at the front.">${esc(c.work || "")}</textarea></label>
+    <div class="box"><b>Attachments</b><div id="wlist" style="margin:6px 0 10px">${listHtml()}</div>
+      <div class="row" style="gap:8px;flex-wrap:wrap">
+        <label class="btn ghost small" style="cursor:pointer">📎 Add files<input type="file" id="wfile" multiple accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,image/*" hidden></label>
+        <label class="btn ghost small" style="cursor:pointer">🎬 Add a video<input type="file" id="wvid" accept="video/*" hidden></label>
+        <button type="button" class="btn ghost small" id="wrec">🎙️ Record a voice note</button>
+      </div>
+      <div class="row" style="gap:8px;margin-top:8px"><input type="url" id="wurl" placeholder="Add a link: a video, website or online worksheet (https://…)" style="flex:1;min-width:220px"><button type="button" class="btn ghost small" id="wadd">Add link</button></div>
+      <p class="note" style="margin:6px 0 0">Worksheets, slides, photos of the page to use, a short voice note for the cover teacher, or a video for the class. Up to 50 MB each.</p></div>
     <div class="checks"><label><input type="checkbox" id="wall"> Use the same work for all ${esc(c.absent_id === me.id ? "my" : "their")} cover on ${esc(fmtD(c.day))}</label></div>
-    <div class="row" style="justify-content:flex-end"><button class="btn ghost" value="cancel">Cancel</button><button class="btn" value="ok">Save</button></div></form>`;
+    <div class="msg" id="werr" hidden></div>
+    <div class="row" style="justify-content:flex-end"><button class="btn ghost" value="cancel">Cancel</button><button class="btn" value="ok" id="wsave">Save</button></div></form>`;
   dlg.showModal(); dlg.onchange = null; dlg.onclick = null;
-  document.getElementById("wf").onsubmit = async e => { if (e.submitter && e.submitter.value === "cancel") return; e.preventDefault();
-    const txt = document.getElementById("wt").value; let ids = [c.id];
-    if (document.getElementById("wall").checked) { const r = await sb.from("staff_cover").select("id").eq("absent_id", c.absent_id).eq("day", c.day); ids = (r.data || []).map(x => x.id); }
-    for (const id of ids) { const { error } = await sb.rpc("cover_work", { p_cover: id, p_work: txt }); if (error) return alert("This wasn’t saved: " + error.message); }
-    dlg.close(); toast("Cover work saved."); draw(); };
+  const $ = id => document.getElementById(id), redraw = () => { $("wlist").innerHTML = listHtml(); $("wlist").querySelectorAll("[data-rmf]").forEach(b => b.onclick = () => { files.splice(+b.dataset.rmf, 1); redraw(); }); };
+  redraw();
+  const addBlobs = (list, kind) => { for (const f of list) { if (f.size > 50 * 1024 * 1024) { alert(`“${f.name}” is larger than 50 MB.`); continue; } files.push({ kind, name: f.name, blob: f }); } redraw(); };
+  $("wfile").onchange = e => { addBlobs(e.target.files, "file"); e.target.value = ""; };
+  $("wvid").onchange = e => { addBlobs(e.target.files, "video"); e.target.value = ""; };
+  $("wadd").onclick = () => { const u = $("wurl").value.trim(); if (!/^https?:\/\//i.test(u)) return alert("Please paste a full link that starts with https://"); files.push({ kind: "link", url: u, name: u.replace(/^https?:\/\/(www\.)?/i, "").slice(0, 50) }); $("wurl").value = ""; redraw(); };
+  $("wrec").onclick = async () => {
+    if (rec && rec.state === "recording") { rec.stop(); return; }
+    if (!navigator.mediaDevices || !window.MediaRecorder) return alert("Voice recording isn’t available in this browser. You can attach an audio file instead.");
+    try { const stream = await navigator.mediaDevices.getUserMedia({ audio: true }); chunks = [];
+      rec = new MediaRecorder(stream); rec.ondataavailable = e => e.data.size && chunks.push(e.data);
+      rec.onstop = () => { stream.getTracks().forEach(x => x.stop()); const type = rec.mimeType || "audio/webm", ext = /mp4/.test(type) ? "m4a" : "webm";
+        voiceBlob = new File(chunks, `Voice note ${new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}.${ext}`, { type });
+        files.push({ kind: "voice", name: voiceBlob.name, blob: voiceBlob }); $("wrec").textContent = "🎙️ Record another voice note"; redraw(); };
+      rec.start(); $("wrec").textContent = "⏹ Stop recording"; } catch (_) { alert("Please allow the microphone to record a voice note."); } };
+  document.getElementById("wf").onsubmit = async e => { if (e.submitter && e.submitter.value === "cancel") { if (rec && rec.state === "recording") rec.stop(); return; } e.preventDefault();
+    if (rec && rec.state === "recording") return alert("Please stop the recording first.");
+    const sv = $("wsave"); sv.disabled = true; sv.textContent = "Saving…";
+    try {
+      const out = [];
+      for (const f of files) { if (!f.blob) { out.push(f); continue; }
+        const path = `${school.id}/${c.absent_id || "x"}/${c.day}/${Date.now()}-${f.name.replace(/[^\w.\-]+/g, "_")}`;
+        const up = await sb.storage.from("cover-work").upload(path, f.blob, { contentType: f.blob.type || undefined });
+        if (up.error) throw new Error(/bucket/i.test(up.error.message) ? "Please run the cover attachments database step first." : up.error.message);
+        out.push({ kind: f.kind, name: f.name, path, at: new Date().toISOString() }); }
+      const txt = $("wt").value; let ids = [c.id];
+      if ($("wall").checked) { const r = await sb.from("staff_cover").select("id").eq("absent_id", c.absent_id).eq("day", c.day); ids = (r.data || []).map(x => x.id); }
+      for (const id of ids) { const { error } = await sb.rpc("cover_work", { p_cover: id, p_work: txt }); if (error) throw error;
+        const r2 = await sb.rpc("cover_files", { p_cover: id, p_files: out }); if (r2.error) throw new Error(/cover_files/.test(r2.error.message) ? "Please run the cover attachments database step first." : r2.error.message); }
+      dlg.close(); toast("Cover work saved."); draw();
+    } catch (err) { sv.disabled = false; sv.textContent = "Save"; const m = $("werr"); m.hidden = false; m.textContent = "This wasn’t saved: " + (err.message || err); } };
 }
 
 // ---------- ask for leave / report sick (leaders can add leave for anyone) ----------
@@ -162,7 +204,7 @@ async function cover(){
     <div class="metrics"><div class="metric"><span>Staff away</span><b>${awayIds.size}</b></div><div class="metric"><span>Lessons to cover</span><b>${rows.length}</b></div><div class="metric"><span>Not arranged yet</span><b style="color:${open ? "var(--red)" : "var(--sage)"}">${open}</b></div></div>
     ${rows.length ? Object.entries(groups).map(([aid, list]) => `<div class="card"><h2>${aid === "x" ? "Other cover" : "For " + esc(nameOf(aid))}</h2>
       ${list.sort((a, b) => pord(a) - pord(b)).map(c => `<div class="cv" style="${c.cover_id ? "" : "background:#FFF8EC;border-radius:12px;padding:10px"}"><div><b>${esc(clsName(c.class_id) || "—")}</b><br><span class="note">${esc(c.period)}${pInfo(c.period_id) && pInfo(c.period_id).start ? " · " + esc(pInfo(c.period_id).start) + "–" + esc(pInfo(c.period_id).end || "") : ""}</span></div>
-        <div>${c.subject_id ? `<b>${esc(subjName(c.subject_id))}</b>` : '<b>Class teacher</b>'}${c.work ? `<p style="margin:4px 0 0;white-space:pre-line;font-size:14px">${esc(c.work)}</p>` : '<p class="note" style="margin:4px 0 0">No cover work yet.</p>'}
+        <div>${c.subject_id ? `<b>${esc(subjName(c.subject_id))}</b>` : '<b>Class teacher</b>'}${attHtml(c)}${c.work ? `<p style="margin:4px 0 0;white-space:pre-line;font-size:14px">${esc(c.work)}</p>` : '<p class="note" style="margin:4px 0 0">No cover work yet.</p>'}
           <p style="margin:4px 0 0"><button class="mini" data-work="${c.id}">${c.work ? "Edit" : "Add"} work</button> <button class="mini" data-del="${c.id}">Remove</button></p></div>
         <div><select data-cov="${c.id}">${opts(c)}</select>
           ${c.cover_id ? `<p class="note" style="margin:6px 0 0;color:var(--sage)">Covered by <b>${esc(nameOf(c.cover_id))}</b></p>` : !c.period_id ? '<p class="note" style="margin:6px 0 0">All day: choose someone above.</p>' : (() => { const S = suggest(c); return S.length ? `<p class="note" style="margin:8px 0 4px"><b>Suggested (free then):</b></p>${S.map((s, i) => `<button class="btn ${i ? "ghost" : ""} small" data-pick="${c.id}|${s.id}" title="${esc(why(s, c))}" style="margin:0 4px 4px 0">${esc(s.full_name)}</button>`).join("")}<p class="note" style="margin:2px 0 0;font-size:12.5px">${esc(why(S[0], c))}</p>` : '<p class="note" style="margin:6px 0 0;color:var(--red)">No one is free this period.</p>'; })()}</div></div>`).join("")}</div>`).join("")
@@ -174,6 +216,7 @@ async function cover(){
     const { error } = await sb.from("staff_cover").update({ cover_id: s.value || null }).eq("id", id); if (error) return alert("This wasn’t saved: " + error.message);
     if (s.value) mail({ id, kind: "cover" }); toast(s.value ? `${nameOf(s.value)} will cover. They’ll get an email.` : "Removed."); cover(); });
   p.querySelectorAll("[data-work]").forEach(b => b.onclick = () => workDialog(rows.find(c => c.id === b.dataset.work)));
+  wireAtt(p);
   p.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => { if (!confirm("Remove this cover lesson?")) return; const { error } = await sb.from("staff_cover").delete().eq("id", b.dataset.del); if (error) return alert(error.message); cover(); });
   document.getElementById("addc").onclick = () => addCover(d);
   const assign = async (id, tid) => { const { error } = await sb.from("staff_cover").update({ cover_id: tid }).eq("id", id); if (error) { alert("This wasn’t saved: " + error.message); return false; } mail({ id, kind: "cover" }); return true; };
@@ -210,7 +253,7 @@ function printCover(d, rows){
   w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Cover ${d}</title><style>body{font-family:Arial,sans-serif;font-size:13px;margin:24px}h1{font-size:19px;margin:0 0 4px}table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border:1px solid #bbb;padding:7px;text-align:left;vertical-align:top}th{background:#f0ecf5}</style></head><body>
     <h1>${esc(school.name || "")}: cover for ${esc(new Date(d + "T12:00:00").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" }))}</h1>
     <table><thead><tr><th>Class</th><th>When</th><th>Subject</th><th>Teacher away</th><th>Covered by</th><th>Cover work</th></tr></thead><tbody>
-    ${rows.map(c => `<tr><td>${esc(clsName(c.class_id))}</td><td>${esc(c.period)}</td><td>${esc(subjName(c.subject_id) || "Class teacher")}</td><td>${esc(c.absent_id ? nameOf(c.absent_id) : "")}</td><td><b>${esc(c.cover_id ? nameOf(c.cover_id) : "NOT ARRANGED")}</b></td><td style="white-space:pre-line">${esc(c.work || "")}</td></tr>`).join("")}
+    ${rows.map(c => `<tr><td>${esc(clsName(c.class_id))}</td><td>${esc(c.period)}</td><td>${esc(subjName(c.subject_id) || "Class teacher")}</td><td>${esc(c.absent_id ? nameOf(c.absent_id) : "")}</td><td><b>${esc(c.cover_id ? nameOf(c.cover_id) : "NOT ARRANGED")}</b></td><td style="white-space:pre-line">${esc(c.work || "")}${(c.files || []).length ? `<br><i>+ ${c.files.length} attachment${c.files.length === 1 ? "" : "s"} in Nestopia (${esc([...new Set(c.files.map(f => ATT[f.kind][1]))].join(", "))})</i>` : ""}</td></tr>`).join("")}
     </tbody></table><script>setTimeout(()=>print(),300)<\/script></body></html>`);
   w.document.close();
 }
