@@ -179,7 +179,7 @@ function applyLang(root){
 }
 const L = (en, ar) => LANG === "ar" ? ar : en;
 // ---------- Sections ----------
-const NAV = [["home", "🏠", "Home · الرئيسية", "t-lav"], ["learning", "📚", "Learning · التعلّم", "t-sky"], ["nestlings", "🐣", "Nestlings · بوابة الطالب", "t-butter"], ["attendance", "✅", "Attendance · الحضور", "t-mint"], ["stars", "⭐", "Stars · النجوم", "t-butter"], ["messages", "💬", "Messages · الرسائل", "t-rose"], ["more", "☰", "More · المزيد", "t-peach"]];
+const NAV = [["home", "🏠", "Home · الرئيسية", "t-lav"], ["learning", "📚", "Learning · التعلّم", "t-sky"], ["nestlings", "🐣", "Nestlings · بوابة الطالب", "t-butter"], ["attendance", "✅", "Attendance · الحضور", "t-mint"], ["stars", "⭐", "Stars and goals · النجوم والأهداف", "t-butter"], ["messages", "💬", "Messages · الرسائل", "t-rose"], ["more", "☰", "More · المزيد", "t-peach"]];
 let avs = {}, sub = {};
 async function show(id, note){
   if (!kids.length) return linkView(note);
@@ -239,7 +239,7 @@ async function bell(){
 function tour(){
   const S = [["👋", "Welcome to the parent portal · مرحبًا بك في بوابة أولياء الأمور", "Everything about your child’s school life, in one place. · كل ما يخص حياة طفلك المدرسية في مكان واحد."],
     ["✅", "Start with Home · ابدأ من الرئيسية", "To do shows anything waiting for you, and Today shows how the day is going. · قائمة «المطلوب منك» تعرض ما ينتظرك."],
-    ["🧭", "Find everything easily · كل شيء سهل الوصول", "Learning, Attendance, Stars, Messages and More are always in the same place. 🔔 shows what’s new. · الأقسام دائمًا في نفس المكان."],
+    ["🧭", "Find everything easily · كل شيء سهل الوصول", "Learning, Attendance, Stars and goals, Messages and More are always in the same place. 🔔 shows what’s new. · الأقسام دائمًا في نفس المكان."],
     ["📲", "Keep it on your phone · احفظها على هاتفك", "Add the portal to your home screen to open it like an app. · أضف البوابة إلى شاشتك الرئيسية لتفتحها كتطبيق."]];
   let i = 0; const d = document.createElement("div"); d.className = "drawer"; d.style.justifyContent = "center"; d.style.alignItems = "center"; document.body.appendChild(d);
   const draw = () => { const s = S[i]; d.innerHTML = `<div class="card" style="max-width:420px;margin:16px;text-align:center;padding:26px"><div style="font-size:64px">${s[0]}</div><h2 style="font-size:22px">${s[1]}</h2><p class="muted">${s[2]}</p>
@@ -752,13 +752,13 @@ async function behaviour(){
   let badge = null; BD.forEach(x => { if (pts >= x[0]) badge = x; }); const nx = BD.find(x => pts < x[0]), prev = badge ? badge[0] : 0;
   const av = ex.avatar || "⭐", first = (view.name || "").split(" ")[0];
   p.innerHTML = `<div class="card" style="text-align:center;background:linear-gradient(160deg,#FFF8E7,#F1E9FA)"><div style="font-size:72px;line-height:1">${av}</div>
-      <h2 style="margin:6px 0 0">${esc(first)}’s stars · نجوم ${esc(first)}</h2><p style="font-size:44px;font-weight:800;margin:4px 0;color:#B07A1E">${pts}</p>
+      <h2 style="margin:6px 0 0">${esc(first)}’s stars and goals · نجوم وأهداف ${esc(first)}</h2><p style="font-size:44px;font-weight:800;margin:4px 0;color:#B07A1E">${pts}</p>
       ${badge ? `<p style="margin:0;font-size:20px">${badge[1]} <b>${esc(badge[2])} badge</b></p>` : ""}
       ${nx ? `<p class="muted" style="margin:8px 0 4px">${nx[0] - pts} more star${nx[0] - pts === 1 ? "" : "s"} to the ${nx[1]} ${esc(nx[2])} badge · ${nx[0] - pts} نجمة للشارة التالية</p><div style="height:14px;border-radius:99px;background:#EEE6F6;overflow:hidden;max-width:360px;margin:0 auto"><i style="display:block;height:100%;width:${Math.round((pts - prev) / (nx[0] - prev) * 100)}%;background:linear-gradient(90deg,#F7B733,#FC4A1A)"></i></div>` : '<p style="margin:8px 0 0">Every badge earned! · حصل على جميع الشارات!</p>'}</div>
     <div class="card"><h2>What ${esc(first)} earned stars for · سبب النجوم</h2>${by.length ? `<p style="margin:0">${by.map(([k, n]) => `<span class="chip" style="font-size:15px;padding:6px 12px">${EM[k] || "⭐"} ${esc(k)} · ${n}</span>`).join("")}</p>` : '<p class="muted" style="margin:0">No stars yet this year.</p>'}
       ${m.length ? `<table style="margin-top:12px">${m.slice(0, 10).map(x => `<tr><td style="white-space:nowrap">${dshort(x.day)}</td><td><span style="font-size:20px">${EM[x.category] || "⭐"}</span> ${esc(x.category)} · +${x.points || 1}</td></tr>`).join("")}</table>` : ""}</div>
     ${(await (async () => { if (PREVIEW) return ""; let li = []; try { const r = await sb.rpc("parent_bh_incidents", { p_student: String(cur) }); li = r.data || []; } catch (_) {} if (!li.length) return "";
-      return `<div class="card"><h2>Things to work on · أمور نعمل عليها</h2><p class="muted" style="margin-top:0">Small things the school has noticed, so we can work on them together. · ملاحظات بسيطة لنعمل عليها معًا.</p>${li.map(x => `<div style="border-top:1px solid var(--line);padding:10px 0"><b>${esc(x.category || "")}</b> <span class="muted">· ${dshort(x.day)}</span>
+      return `<div class="card"><h2>Goals · الأهداف</h2><p class="muted" style="margin-top:0">What ${esc(first)} is working on, with the school’s help. · ما يعمل عليه ${esc(first)} بمساعدة المدرسة.</p>${li.map(x => `<div style="border-top:1px solid var(--line);padding:10px 0"><b>${esc(x.category || "")}</b> <span class="muted">· ${dshort(x.day)}</span>
         ${x.note ? `<p style="margin:6px 0 0">${esc(x.note)}</p>` : ""}${x.action ? `<p class="muted" style="margin:4px 0 0">${L("What the school did", "ما قامت به المدرسة")}: ${esc(x.action)}</p>` : ""}
         ${x.ack ? `<p class="ok" style="margin:6px 0 0;padding:6px 10px">You have read this · تمت القراءة</p>` : `<button class="btn small" data-incack="${esc(x.id)}" style="margin-top:6px">I have read this · قرأت هذا</button>`}</div>`).join("")}</div>`; })())}
     ${(await (async () => { if (PREVIEW) return ""; let it = []; try { const r = await sb.rpc("parent_bh_items", { p_student: String(cur) }); it = r.data || []; } catch (_) {} if (!it.length) return "";
