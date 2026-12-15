@@ -64,6 +64,17 @@
       const r = await sb.from("admissions").select("status").in("status", ["new", "accepted"]); if (r.error) return; const d = r.data || [], n = d.filter(x => x.status === "new").length, e = d.filter(x => x.status === "accepted").length;
       if (n) note(place, "🏫", `${n} new application${n === 1 ? "" : "s"} to look at.`, "admissions.html", "Open Admissions");
       if (e) note(place, "🎒", `${e} famil${e === 1 ? "y has" : "ies have"} accepted a place and ${e === 1 ? "is" : "are"} ready to enrol.`, "admissions.html", "Enrol"); })());
+    // behaviour: incidents waiting for the principal / vice principal to approve for parents, and answers to my own requests
+    jobs.push((async () => {
+      const job = window.NestAccess ? NestAccess.jobOf(p) : (p.role === "school_lead" ? "principal" : "");
+      if (p.role === "admin" || ["principal", "vice_principal"].includes(job)) { const r = await sb.from("behaviour_events").select("id", { count: "exact", head: true }).eq("school_id", school.id).eq("share_status", "pending");
+        if (!r.error && r.count) note(place, "", `${r.count} incident${r.count === 1 ? " is" : "s are"} waiting for your approval to share with parents.`, "behaviour.html?tab=recent#rappr", "Approve in Behaviour"); }
+      let seen = ""; try { seen = localStorage.getItem("nest-bh-seen-" + p.id) || ""; } catch (_) {}
+      const m = await sb.from("behaviour_events").select("share_status,share_decided_at").eq("logged_by", p.id).in("share_status", ["shared", "declined"]).not("share_decided_by", "is", null).gt("share_decided_at", seen || "1970-01-01");
+      if (!m.error && (m.data || []).length) { const ok = m.data.filter(x => x.share_status === "shared").length, no = m.data.length - ok;
+        if (ok) note(place, "", `${ok} of your incident${ok === 1 ? " was" : "s were"} approved and shared with parents.`, "behaviour.html?tab=recent#rmine", "See it in Behaviour");
+        if (no) note(place, "", `${no} of your incident${no === 1 ? " was" : "s were"} not approved for parents.`, "behaviour.html?tab=recent#rmine", "See why"); }
+    })());
     // access requests (leaders)
     if (p.role === "school_lead") jobs.push((async () => { const r = await sb.from("access_requests").select("id", { count: "exact", head: true }).eq("status", "pending"); if (!r.error && r.count) note(place, "🔑", `${r.count} request${r.count === 1 ? "" : "s"} for access waiting for you.`, "access.html#requests", "Answer"); })());
     // Nestlings: students' posts waiting for approval in my classes
