@@ -200,7 +200,7 @@ const markOf = (sid, day) => marks.find(m => String(m.student_id) === String(sid
 
 function draw(){
   const ps = PSID && studs.find(x => String(x.id) === String(PSID));
-  const tabs = [...(PSID ? [["student", ps ? ps.full_name.split(" ")[0] + "’s year" : "Student"]] : []), ["register", "Take the register"], ["desk", "Front desk"], ...(lead ? [["today", "Today"], ["trends", "Trends and students"], ["asettings", "Settings"]] : [["mine", "My classes"]])];
+  const tabs = PSID ? [["student", ps ? ps.full_name.split(" ")[0] + "’s year" : "Student"]] : [["register", "Take the register"], ["desk", "Front desk"], ...(lead ? [["today", "Today"], ["trends", "Trends and students"], ["asettings", "Settings"]] : [["mine", "My classes"]])];
   app.innerHTML = `<div class="phead"><div><h1 class="ptitle">Attendance</h1><p class="note">${esc(school.name)} · The daily register.</p></div></div>
     <div class="tabs" role="tablist">${tabs.map(([k, l]) => `<button class="tab" role="tab" aria-selected="${ui.tab === k}" data-tab="${k}">${l}</button>`).join("")}</div><div id="pane"></div>`;
   app.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { ui.tab = b.dataset.tab; draw(); });
