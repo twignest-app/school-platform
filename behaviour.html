@@ -434,7 +434,7 @@ function settingsPane(){
     const { error } = await sb.from("behaviour_settings").upsert({ school_id: school.id, config, updated_at: new Date().toISOString() }); if (error) return toast(error.message); cfg = Object.assign({}, DEFAULTS, config); if (typeof rebuildSteps === "function") rebuildSteps();
     if (oldPath && (!policy || policy.path !== oldPath)) { try { await sb.storage.from("school-docs").remove([oldPath]); } catch (_) {} }
     try { await syncPolicyDoc(policy); } catch (_) { toast("Saved, but the Parent Portal documents could not be updated."); }
-    polFile = null; polGone = false; settingsPane(); toast("Saved"); };
+    polFile = null; polGone = false; draw(); toast(policy && policy.share ? "Saved. The policy is in the Parent Portal under Documents." : "Saved"); toast("Saved"); };
 }
 </script>
 </body>
