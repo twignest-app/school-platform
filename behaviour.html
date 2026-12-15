@@ -134,7 +134,7 @@ input[type=number]{border:1px solid var(--line);background:var(--card);border-ra
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="hub.js?v=24"></script>
 <script src="access.js?v=4"></script>
-<script src="behaviour-steps.js?v=2"></script>
+<script src="behaviour-steps.js?v=3"></script>
 <script>
 /* Keep this the same as in index.html */
 const PLATFORM = "Nestopia";
@@ -169,7 +169,7 @@ const DEFAULTS = { merits: ["Kindness", "Effort", "Respect", "Responsibility", "
 const LV = { low: "Low", medium: "Medium", high: "High" };
 const PSID = new URLSearchParams(location.search).get("student");
 /* a child's name on this page opens their behaviour file */
-document.addEventListener("click", e => { const a = e.target.closest && e.target.closest("a[data-bfile]"); if (!a || typeof openFile !== "function") return; e.preventDefault(); openFile(a.dataset.bfile); });   // ?student=ID opens that student's whole year
+document.addEventListener("click", e => { const a = e.target.closest && e.target.closest("[data-bfile]"); if (!a || typeof openFile !== "function") return; e.preventDefault(); openFile(a.dataset.bfile); });   // ?student=ID opens that student's whole year
 let me, school, lead = false, cfg = DEFAULTS, classes = [], myClassIds = [], studs = [], evs = [], ui = { tab: PSID ? "student" : "log", cls: null, pick: new Set(), range: 30 };
 const cls = id => classes.find(c => String(c.id) === String(id)) || {};
 const sName = id => (studs.find(s => String(s.id) === String(id)) || { full_name: "Student" }).full_name;
