@@ -134,7 +134,7 @@ input[type=number]{border:1px solid var(--line);background:var(--card);border-ra
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="hub.js?v=24"></script>
 <script src="access.js?v=5"></script>
-<script src="behaviour-steps.js?v=6"></script>
+<script src="behaviour-steps.js?v=7"></script>
 <script>
 /* Keep this the same as in index.html */
 const PLATFORM = "Nestopia";
@@ -187,7 +187,7 @@ async function fetchAll(q){ const out = []; for (let f = 0; ; f += 1000) { const
   lead = ["school_lead", "coordinator", "admin"].includes(p.role) || !!p.wellbeing_team || !!p.inclusion_head || (window.NestAccess && (await NestAccess.mine(sb))["behaviour"] === "E" && !["class_teacher", "specialist", "grade_leader"].includes(NestAccess.jobOf(p)));   // or Edit on Behaviour in the access grid
   if (window.NestAccess && p.role !== "admin") { const bl = (await NestAccess.mine(sb))["behaviour"] || "N"; VIEWONLY = bl === "V"; }
   if (VIEWONLY) { if (ui.tab === "log") ui.tab = "recent";
-    const strip = root => root.querySelectorAll('[data-act],[data-endcard],[data-sc],[data-cms],[data-merit],#inc,#none,#all').forEach(b => b.remove());
+    const strip = root => root.querySelectorAll('[data-act]:not([data-mine]),[data-endcard],[data-sc],[data-cms],[data-merit],#inc,#none,#all').forEach(b => b.remove());
     new MutationObserver(() => { strip(app); strip(dlg); }).observe(document.body, { childList: true, subtree: true }); }
   if (window.hubInit) hubInit("behaviour");
   const set = await sb.from("school_setups").select("year").eq("school_id", school.id).order("updated_at", { ascending: false }).limit(1);

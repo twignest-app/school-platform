@@ -21,7 +21,7 @@ const stepOf = k => ladder()[Math.min(k || 0, MAXSTEP()) - 1] || {};
 const calmText = () => { const d = S().down; return d % 7 === 0 ? (d / 7 === 1 ? "one calm week" : d / 7 + " calm weeks") : d + " calm days"; };
 try { rebuildSteps(); } catch (_) {}
 const POSITIVE_TIPS = ["Praise a child nearby who’s getting it right", "A calm, quiet reminder of the expectation", "Give a choice: “You can … or …”", "A reset moment, or the calm corner", "Catch them being good later today"];
-let files = {}, bhLog = [], setupGrades = [];
+let files = {}, bhLog = [], setupGrades = [], STAFF = {};
 const S = () => Object.assign({ grades: null, s2: 3, s3: 5, window: 28, down: 28 }, cfg.steps || {});
 const stepGrades = () => { const g = S().grades; if (g && g.length) return g; return setupGrades.filter(x => /(^|\D)(4|5)(\D|$)/.test(x.name)).map(x => x.id); };
 const inSteps = s => { const c = classes.find(x => String(x.id) === String(s.class_id)); return !!(c && stepGrades().includes(c.grade_id)); };
@@ -29,6 +29,7 @@ const inSteps = s => { const c = classes.find(x => String(x.id) === String(s.cla
 async function stepsLoad(){
   try { const set = await sb.from("school_setups").select("config").eq("school_id", school.id).order("updated_at", { ascending: false }).limit(1); setupGrades = (set.data && set.data[0] && set.data[0].config && set.data[0].config.grades) || []; } catch (_) {}
   const [f, l] = await Promise.all([sb.from("bh_files").select("*").eq("school_id", String(school.id)), sb.from("bh_log").select("*").eq("school_id", String(school.id)).order("created_at", { ascending: false }).limit(2000)]);
+  if (!Object.keys(STAFF).length) { try { const st = await sb.from("profiles").select("id,full_name,job,role").eq("school_id", school.id); (st.data || []).forEach(x => STAFF[x.id] = x); } catch (_) {} }
   if (f.error) return false; files = {}; (f.data || []).forEach(x => files[x.student_id] = x); bhLog = l.data || []; return true;
 }
 // Work out each student's step from their recent incidents; step down after a calm spell
@@ -83,13 +84,21 @@ async function stepsPane(){
     ${on.length ? "" : '<div class="card"><p class="note" style="margin:0">Nobody is on a step. Keep catching them being good!</p></div>'}`;
   pane.querySelectorAll("[data-file]").forEach(b => b.onclick = () => openFile(b.dataset.file));
 }
+/* Responsibility comes from the school's behaviour policy (the steps in Settings), not from the access grid:
+   the person whose job is responsible for a child's current step can always act on it, even with View-only access. */
+const myJob = () => window.NestAccess ? NestAccess.jobOf(me) : "";
+const myJobName = () => window.NestAccess ? NestAccess.jobName(myJob()) : "";
+const isResp = s => { const f = files[String(s.id)]; if (!f || !f.step) return false; const job = myJob();
+  if (!(stepOf(f.step).who || []).includes(job)) return false;
+  if (["class_teacher", "specialist"].includes(job)) return typeof myClassIds !== "undefined" && myClassIds.includes(String(s.class_id));
+  return true; };
+const byLabel = x => { const d = x.data || {}, p = STAFF[x.created_by] || {}; const job = d.by_job || (p.job || p.role ? (window.NestAccess ? NestAccess.jobName(NestAccess.jobOf(p)) : "") : "");
+  const nm = d.by || p.full_name || ""; return job || nm ? ` <span class="note">· by ${esc(job)}${nm ? (job ? " (" + esc(nm) + ")" : esc(nm)) : ""}</span>` : ""; };
 /* the children waiting for me: my job is responsible for their current step, and something still needs doing */
 function todoHtml(list){
-  const job = window.NestAccess ? NestAccess.jobOf(me) : "", own = ["class_teacher", "specialist"].includes(job);
-  const L = list.filter(s => { const f = files[String(s.id)]; if (!f || !f.step) return false; const W = stepOf(f.step).who || [];
-    if (!W.includes(job)) return false; if (own && !(typeof myClassIds !== "undefined" && myClassIds.includes(String(s.class_id)))) return false; return !!needs(s.id); });
+  const L = list.filter(s => isResp(s) && !!needs(s.id));
   if (!L.length) return "";
-  return `<div class="card" style="border-left:5px solid var(--amber)"><h2>To do for you <span class="note">(${L.length})</span></h2><p class="note" style="margin-top:0">You are responsible for these steps in your school’s behaviour policy.</p>
+  return `<div class="card" style="border-left:5px solid var(--amber)"><h2>To do for you <span class="note">(${L.length})</span></h2><p class="note" style="margin-top:0">You are responsible for these steps as <b>${esc(myJobName())}</b> in your school’s behaviour policy. What you add is shown as yours, and only you can change it.</p>
     <div class="tablewrap"><table class="reg">${L.map(s => { const f = files[String(s.id)]; return `<tr><td style="width:54px;font-size:30px">${avOf(s.id)}</td><td><button class="nm" data-file="${esc(s.id)}">${esc(s.full_name)}</button><br><span class="note">${esc((classes.find(c => String(c.id) === String(s.class_id)) || {}).name || "")} · ${esc(stp(f.step)[1])}</span></td>
       <td><b style="color:var(--amber)">→ ${esc(needs(s.id))}</b></td><td style="text-align:right"><button class="btn small" data-file="${esc(s.id)}">Open the file</button></td></tr>`; }).join("")}</table></div></div>`;
 }
@@ -107,20 +116,35 @@ async function openFile(sid){
   const byType = Object.entries(inc.reduce((a, e) => (a[e.category] = (a[e.category] || 0) + 1, a), {})).sort((a, b) => b[1] - a[1]);
   const L = bhLog.filter(x => x.student_id === String(sid));
   const items = [...inc.map(e => [e.happened_on + "T" + (e.created_at || "").slice(11, 19), `⚠️ <b>${esc({ low: "Low", medium: "Medium", high: "High" }[e.level] || "")}: ${esc(e.category)}</b>${e.details ? ` · ${esc(e.details)}` : ""}${e.action ? `<br><span class="note">Action: ${esc(e.action)}</span>` : ""}${e.tried_positive ? ' <span class="note">· 🌟 positive approach tried first</span>' : ""}${typeof incidentForm === "function" ? `<br><button class="btn ghost small" data-incopen="${esc(e.id)}" style="margin-top:6px">Open incident</button>` : ""}`]),
-    ...L.map(x => [x.event_date + "T" + x.created_at.slice(11, 19), `${KINDS[x.kind]} <b>${esc(x.title)}</b>${x.data && x.data.text ? `<br><span style="white-space:pre-line">${esc(x.data.text)}</span>` : ""}${x.data && x.data.targets ? `<ul style="margin:4px 0 0">${x.data.targets.map(t => `<li>${esc(t)}</li>`).join("")}</ul>` : ""}${x.file_path ? `<br><a href="#" data-ev="${esc(x.file_path)}">${esc(x.file_name || "Evidence")}</a>` : ""}${["meeting", "agreement"].includes(x.kind) ? `<br><span class="note">${x.parent_ack_at ? "Parents confirmed " + new Date(x.parent_ack_at).toLocaleDateString("en-GB") : x.data && x.data.share === false ? "Not shared with parents" : "Waiting for parents to confirm in the portal"}</span>` : ""}`])].sort((a, b) => b[0].localeCompare(a[0]));
+    ...L.map(x => [x.event_date + "T" + x.created_at.slice(11, 19), `${KINDS[x.kind]} <b>${esc(x.title)}</b>${x.data && x.data.auto ? "" : byLabel(x)}${x.created_by === me.id && ["parent", "meeting", "agreement", "note", "review"].includes(x.kind) ? ` <button class="btn ghost small" data-editlog="${esc(x.id)}" data-mine="1">Edit</button>` : ""}${x.data && x.data.edited_at ? ' <span class="note">(edited)</span>' : ""}${x.data && x.data.text ? `<br><span style="white-space:pre-line">${esc(x.data.text)}</span>` : ""}${x.data && x.data.targets ? `<ul style="margin:4px 0 0">${x.data.targets.map(t => `<li>${esc(t)}</li>`).join("")}</ul>` : ""}${x.file_path ? `<br><a href="#" data-ev="${esc(x.file_path)}">${esc(x.file_name || "Evidence")}</a>` : ""}${["meeting", "agreement"].includes(x.kind) ? `<br><span class="note">${x.parent_ack_at ? "Parents confirmed " + new Date(x.parent_ack_at).toLocaleDateString("en-GB") : x.data && x.data.share === false ? "Not shared with parents" : "Waiting for parents to confirm in the portal"}</span>` : ""}`])].sort((a, b) => b[0].localeCompare(a[0]));
   const grade = (classes.find(c => String(c.id) === String(s.class_id)) || {}).grade_id;
   dlg.innerHTML = `<div class="dlg" style="max-width:880px"><div class="row" style="justify-content:space-between;align-items:flex-start"><div class="row"><span style="font-size:46px">${avOf(sid)}</span><div><h2 style="margin:0">${esc(s.full_name)}</h2><p class="note" style="margin:2px 0 0">${esc((classes.find(c => String(c.id) === String(s.class_id)) || {}).name || "")} · ${inSteps(s) ? "Positive Steps grade" : "No steps in this grade (serious cases only)"}</p></div></div><button class="btn ghost small" data-x>Close</button></div>
     <div class="box" style="background:#FFF8E7"><b style="font-size:18px">${stp(f.step || 0)[0]} ${esc(stp(f.step || 0)[1])}</b>${f.step ? ` <span class="note">since ${fmt(f.step_since)}${f.review_on ? " · review " + fmt(f.review_on) : ""}</span>` : ""}<p class="note" style="margin:4px 0 0">${esc(stp(f.step || 0)[2])}</p>
       <p style="margin:8px 0 0"><b>${mer.reduce((a, e) => a + (e.points || 1), 0)}</b> merit points · ⚠️ <b>${inc.length}</b> incidents this year${inc.length && mer.length < inc.length * 4 ? ` · <span style="color:var(--amber)">Aim for 4 positives for every correction: catch ${esc(s.full_name.split(" ")[0])} being good today.</span>` : ""}</p>
       ${byType.length ? `<p style="margin:6px 0 0">${byType.map(([k, n]) => `<span class="tag other">${esc(k)} × ${n}</span>`).join("")}</p>` : ""}</div>
     ${typeof cardSummaryHtml === "function" ? cardSummaryHtml(sid) : ""}
-    <div class="row" style="flex-wrap:wrap;gap:6px;margin:8px 0">${(T.includes("card") || lead) && !cards.some(c => c.student_id === String(sid) && c.status === "active") ? '<button class="btn small" data-act="card">Start a daily card</button>' : ""}${T.includes("parent") || lead ? '<button class="btn small" data-act="parent">Contact parents</button>' : ""}${T.includes("meeting") || lead ? '<button class="btn small" data-act="meeting">Record a meeting</button>' : ""}${T.includes("agreement") || lead ? '<button class="btn small" data-act="agreement">✍️ My agreement</button>' : ""}<button class="btn ghost small" data-act="evidence">Add evidence</button><button class="btn ghost small" data-act="note">Note</button>${f.step && (T.includes("review") || lead) ? '<button class="btn ghost small" data-act="review">Review</button>' : ""}${lead ? '<button class="btn ghost small" data-act="step">Change the step</button>' : ""}</div>
+    <div class="row" style="flex-wrap:wrap;gap:6px;margin:8px 0">${(T.includes("card") || lead || isResp(s)) && !cards.some(c => c.student_id === String(sid) && c.status === "active") ? '<button class="btn small" data-act="card">Start a daily card</button>' : ""}${T.includes("parent") || lead ? '<button class="btn small" data-act="parent">Contact parents</button>' : ""}${T.includes("meeting") || lead ? '<button class="btn small" data-act="meeting">Record a meeting</button>' : ""}${T.includes("agreement") || lead ? '<button class="btn small" data-act="agreement">✍️ My agreement</button>' : ""}<button class="btn ghost small" data-act="evidence">Add evidence</button><button class="btn ghost small" data-act="note">Note</button>${f.step && (T.includes("review") || lead) ? '<button class="btn ghost small" data-act="review">Review</button>' : ""}${lead ? '<button class="btn ghost small" data-act="step">Change the step</button>' : ""}</div>
     <h3 style="color:var(--plum);margin:14px 0 6px">Timeline</h3>${items.length ? items.map(([d, h]) => `<div style="padding:8px 0;border-top:1px solid var(--line)"><span class="note" style="font-size:12.5px">${fmt(d.slice(0, 10))}</span><br>${h}</div>`).join("") : '<p class="note">Nothing yet.</p>'}</div>`;
   dlg.querySelector("[data-x]").onclick = () => { dlg.close(); if (ui.tab === "steps") stepsPane(); };
   dlg.querySelectorAll("[data-ev]").forEach(a => a.onclick = async e => { e.preventDefault(); const { data } = await sb.storage.from("behaviour-evidence").createSignedUrl(a.dataset.ev, 3600); if (data) window.open(data.signedUrl, "_blank"); });
+  if (isResp(s)) { const mineActs = new Set([...T, "note", "evidence"]); dlg.querySelectorAll("[data-act]").forEach(b => { if (mineActs.has(b.dataset.act)) b.setAttribute("data-mine", "1"); }); }
   dlg.querySelectorAll("[data-act]").forEach(b => b.onclick = () => b.dataset.act === "card" ? startCard(s) : fileAction(s, b.dataset.act));
+  dlg.querySelectorAll("[data-editlog]").forEach(b => b.onclick = () => editLog(s, bhLog.find(x => String(x.id) === b.dataset.editlog)));
   dlg.querySelectorAll("[data-incopen]").forEach(b => b.onclick = () => { const e = evs.find(x => String(x.id) === b.dataset.incopen); if (!e) return; dlg.close(); incidentForm(s, e); });
   dlg.querySelectorAll("[data-endcard]").forEach(b => b.onclick = () => endCard(s, cards.find(c => c.id === b.dataset.endcard)));
+  dlg.open || dlg.showModal();
+}
+/* only the person who wrote an entry can change it */
+function editLog(s, x){
+  if (!x || x.created_by !== me.id) return;
+  dlg.innerHTML = `<form class="dlg"><h2>Edit · ${esc(x.title)}</h2><p class="note" style="margin-top:0">${esc(s.full_name)} · only you can change what you wrote.</p><label class="f">Text <textarea name="t" rows="8">${esc((x.data && x.data.text) || "")}</textarea></label>
+    <div class="row" style="justify-content:flex-end"><button type="button" class="btn ghost" data-back data-mine="1">Back</button><button class="btn" data-mine="1">Save</button></div></form>`;
+  const fm = dlg.querySelector("form"); dlg.querySelector("[data-back]").onclick = () => openFile(s.id);
+  fm.onsubmit = async e => { e.preventDefault();
+    const data = Object.assign({}, x.data || {}, { text: fm.t.value.trim(), edited_at: new Date().toISOString() });
+    const { data: up, error } = await sb.from("bh_log").update({ data }).eq("id", x.id).eq("created_by", me.id).select();
+    if (error || !up || !up.length) return toast("This couldn’t be saved" + (error ? ": " + error.message : ". The database may need a permission update."));
+    await stepsLoad(); toast("Saved"); openFile(s.id); };
   dlg.open || dlg.showModal();
 }
 function fileAction(s, act){
@@ -149,6 +173,7 @@ function fileAction(s, act){
     if (act === "evidence") { const file = fm.fl.files[0]; if (!file) return; if (file.size > 15 * 1024 * 1024) return toast("Please choose a file smaller than 15 MB.");
       const path = `${school.id}/${s.id}/${Date.now()}-${file.name.replace(/[^\w.\-]+/g, "_")}`; const up = await sb.storage.from("behaviour-evidence").upload(path, file);
       if (up.error) return toast(up.error.message); row.title = v("ti") || "Evidence"; row.file_path = path; row.file_name = file.name; }
+    row.data = Object.assign({}, row.data, { by: me.full_name || me.email || "", by_job: myJobName() });
     const { error } = await sb.from("bh_log").insert(row); if (error) return toast(/bh_log/.test(error.message) ? "Please run the Behaviour steps database step first." : error.message);
     await stepsLoad(); toast("Saved"); openFile(s.id); };
   dlg.open || dlg.showModal();
