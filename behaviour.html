@@ -276,7 +276,7 @@ function incidentForm(s, e){
     <div class="checks"><label><input type="checkbox" name="pi" ${e && e.parents_informed ? "checked" : ""}> Parents have been informed</label></div>
     <div id="shp" class="box" style="background:#F6F3FB">${e && e.share_status ? `<p style="margin:0 0 6px;font-weight:600;color:${e.share_status === "shared" ? "#256B3A" : e.share_status === "pending" ? "#8A5A00" : "var(--red)"}">${{ shared: e.share_decided_by ? "Approved and shared with parents" : "Shared with parents", pending: "Waiting for principal / vice principal approval", declined: "Not approved for parents" + (e.share_reason ? ": " + esc(e.share_reason) : "") }[e.share_status] || ""}</p>` : ""}
       <div class="checks"><label><input type="checkbox" name="sp" ${e ? (e.share_status && e.share_status !== "declined" ? "checked" : "") : "checked"}> <span id="spl">Share with parents in the Parent Portal</span></label></div>
-      <label class="f">Note for parents <textarea name="pn" rows="2" placeholder="Today ${many.length > 1 ? "[name]" : esc(s.full_name.split(" ")[0])} found it hard to… We talked about… Please talk about it at home.">${esc(e ? e.parent_note || "" : "")}</textarea></label>
+      <p class="note" id="spoff" style="margin:4px 0 0"></p><label class="f" id="pnbox">Note for parents <textarea name="pn" rows="2" placeholder="Today ${many.length > 1 ? "[name]" : esc(s.full_name.split(" ")[0])} found it hard to… We talked about… Please talk about it at home.">${esc(e ? e.parent_note || "" : "")}</textarea></label>
       <p class="note" style="margin:0" id="spn"></p>${many.length > 1 ? '<p class="note" style="margin:4px 0 0"><b>Several children:</b> write <b>[name]</b> and each family sees only their own child’s first name. Each family sees only their own child’s record.</p>' : ""}</div>
     <p class="lock" id="bully" hidden>If this could be bullying, please also log a <a href="wellbeing.html">wellbeing concern</a>, so the wellbeing team can support everyone involved.</p>
     ${e && lead ? `<div class="checks"><label><input type="checkbox" name="rs" ${e.status === "resolved" ? "checked" : ""}> Resolved</label></div>` : ""}
@@ -287,9 +287,14 @@ function incidentForm(s, e){
   const shp = () => { const low = f.lv.value === "low";
     document.getElementById("spl").textContent = low || HEAD ? "Share with parents in the Parent Portal" : "Get principal / vice principal approval to share with parents";
     document.getElementById("spn").textContent = "Parents see this note, not “What happened”. Please don’t name other children." + (low || HEAD ? "" : " It is sent to parents only after approval.");
-    if (!e) f.sp.checked = low; f.pn.disabled = !f.sp.checked; };
+    if (!e) f.sp.checked = low; spSync(); };
+  /* nothing reaches parents unless the box is ticked; for medium and high, ticking only asks for approval */
+  const spSync = () => { const on = f.sp.checked, low = f.lv.value === "low";
+    f.pn.disabled = !on; document.getElementById("pnbox").style.display = on ? "" : "none";
+    document.querySelectorAll("#spn, #spn + p").forEach(x => x.style.display = on ? "" : "none");
+    document.getElementById("spoff").textContent = on ? "" : (low || HEAD ? "Not shared with parents." : "Not shared with parents. Tick the box to ask the principal or vice principal to approve it first."); };
   f.lv.onchange = () => { fillTypes(); shp(); }; shp();
-  f.sp.onchange = () => { f.pn.disabled = !f.sp.checked; }; f.pn.disabled = !f.sp.checked;
+  f.sp.onchange = spSync; spSync();
   f.ty.onchange = bully; fillTypes();
   if (VIEWONLY) { f.querySelectorAll("input,select,textarea").forEach(x => x.disabled = true); f.addEventListener("submit", ev => { ev.preventDefault(); ev.stopImmediatePropagation(); }, true); }
   dlg.querySelector("[data-x]").onclick = () => dlg.close();
