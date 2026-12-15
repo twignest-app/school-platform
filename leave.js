@@ -17,6 +17,11 @@ const ST = { pending: ["Waiting for approval", "part"], approved: ["Approved", "
 let me, school, C = {}, lead = false, classes = [], staff = [], ui = { tab: "mine", day: null };
 const nameOf = id => (staff.find(s => s.id === id) || {}).full_name || "a colleague";
 const clsName = id => (classes.find(c => String(c.id) === String(id)) || {}).name || "";
+/* the school's periods, or the same defaults as the Timetable page */
+const TTP = () => { const P = (C.timetable || {}).periods; if (P && P.length) return P; const D = (id, name, start, end, brk) => ({ id, name, start, end, brk: !!brk });
+  return [D("p1", "Period 1", "07:45", "08:30"), D("p2", "Period 2", "08:30", "09:15"), D("b1", "Break", "09:15", "09:35", 1), D("p3", "Period 3", "09:35", "10:20"), D("p4", "Period 4", "10:20", "11:05"), D("b2", "Lunch", "11:05", "11:35", 1), D("p5", "Period 5", "11:35", "12:20"), D("p6", "Period 6", "12:20", "13:05"), D("p7", "Period 7", "13:05", "13:50")]; };
+const lessonWhen = c => { const p = TTP().find(x => x.id === c.period_id); return p ? p.name + (p.start ? " · " + p.start + (p.end ? "–" + p.end : "") : "") : c.period || ""; };
+const lessonOrd = c => { const i = TTP().findIndex(x => x.id === c.period_id); return (c.day || "") + String(i < 0 ? 99 : i).padStart(2, "0"); };
 const subjName = id => id ? ((C.subjects || []).find(s => String(s.id) === String(id)) || {}).name || "" : "";
 // school days (Monday to Friday) in a range, halved for half days
 const days = l => { let n = 0; for (let d = l.from_date; d <= l.to_date; d = addD(d, 1)) { const w = new Date(d + "T12:00:00").getDay(); if (w >= 1 && w <= 5) n++; } return l.part === "full" ? n : n / 2; };
@@ -65,8 +70,8 @@ async function mine(){
     sb.from("staff_cover").select("*").eq("absent_id", me.id).gte("day", t).order("day")]);
   if (lv.error) throw lv.error;
   const L = lv.data || [], taken = L.filter(x => x.status === "approved").reduce((a, x) => a + days(x), 0);
-  p.innerHTML = `${(duty.data || []).length ? `<div class="card"><h2>Cover you are doing</h2>${(duty.data || []).map(c => `<div class="cv"><b>${esc(fmtD(c.day))}</b><div><b>${esc(clsName(c.class_id))}</b>${c.subject_id ? " · " + esc(subjName(c.subject_id)) : ""} · ${esc(c.period)}<br><span class="note">For ${esc(nameOf(c.absent_id))}</span>${c.work ? `<p style="margin:6px 0 0;white-space:pre-line">${esc(c.work)}</p>` : (c.files || []).length ? "" : '<p class="note" style="margin:6px 0 0">No cover work added yet.</p>'}${attHtml(c)}</div><div></div></div>`).join("")}</div>` : ""}
-    ${(mineAway.data || []).length ? `<div class="card"><h2>Cover work for your classes while you’re away</h2><p class="note" style="margin-top:0">Add what the class should do, so whoever covers knows the plan.</p>${(mineAway.data || []).map(c => `<div class="cv"><b>${esc(fmtD(c.day))}</b><div><b>${esc(clsName(c.class_id))}</b>${c.subject_id ? " · " + esc(subjName(c.subject_id)) : ""} · ${esc(c.period)}<br><span class="note">${c.cover_id ? "Covered by " + esc(nameOf(c.cover_id)) : "Cover not arranged yet"}</span>${c.work ? `<p style="margin:6px 0 0;white-space:pre-line">${esc(c.work)}</p>` : ""}${attHtml(c)}</div><div><button class="btn ghost small" data-work="${c.id}">${c.work || (c.files || []).length ? "Edit" : "Add"} cover work</button></div></div>`).join("")}</div>` : ""}
+  p.innerHTML = `${(duty.data || []).length ? `<div class="card"><h2>Cover you are doing</h2><p class="note" style="margin-top:0">The plan and any attachments from the teacher who is away. Tap an attachment to open it.</p>${(duty.data || []).sort((a, b) => lessonOrd(a).localeCompare(lessonOrd(b))).map(c => `<div class="cv"><b>${esc(fmtD(c.day))}</b><div><b>${esc(clsName(c.class_id))}</b>${c.subject_id ? " · " + esc(subjName(c.subject_id)) : ""} · ${esc(lessonWhen(c))}<br><span class="note">For ${esc(nameOf(c.absent_id))}</span>${c.work ? `<p style="margin:6px 0 0;white-space:pre-line">${esc(c.work)}</p>` : (c.files || []).length ? "" : '<p class="note" style="margin:6px 0 0">No cover work added yet.</p>'}${attHtml(c)}</div><div></div></div>`).join("")}</div>` : ""}
+    ${(mineAway.data || []).length ? `<div class="card"><h2>Cover work for your classes while you’re away</h2><p class="note" style="margin-top:0">Add what the class should do, so whoever covers knows the plan.</p>${(mineAway.data || []).sort((a, b) => lessonOrd(a).localeCompare(lessonOrd(b))).map(c => `<div class="cv"><b>${esc(fmtD(c.day))}</b><div><b>${esc(clsName(c.class_id))}</b>${c.subject_id ? " · " + esc(subjName(c.subject_id)) : ""} · ${esc(lessonWhen(c))}<br><span class="note">${c.cover_id ? "Covered by " + esc(nameOf(c.cover_id)) : "Cover not arranged yet"}</span>${c.work ? `<p style="margin:6px 0 0;white-space:pre-line">${esc(c.work)}</p>` : ""}${attHtml(c)}</div><div><button class="btn ghost small" data-work="${c.id}">${c.work || (c.files || []).length ? "Edit" : "Add"} cover work</button></div></div>`).join("")}</div>` : ""}
     <div class="card"><h2>My leave this school year</h2><p class="note" style="margin-top:0">${taken} school day${taken === 1 ? "" : "s"} of approved leave since August.</p>
       ${L.length ? L.map(l => `<div class="lv"><div class="grow"><b>${esc(KINDS[l.kind])}</b> · ${esc(when(l))}<small>${l.reason ? esc(l.reason) : ""}${l.note ? ` · Note from ${esc(nameOf(l.decided_by))}: ${esc(l.note)}` : ""}</small></div>${pill(l.status)}
         ${["pending", "approved"].includes(l.status) && l.to_date >= t ? `<button class="btn ghost small" data-cancel="${l.id}">Cancel</button>` : ""}</div>`).join("") : '<p class="note">No leave yet.</p>'}</div>`;
@@ -83,7 +88,7 @@ const wireAtt = root => root.querySelectorAll("[data-att]").forEach(b => b.oncli
 function workDialog(c){
   let files = (c.files || []).slice(), rec = null, chunks = [], voiceBlob = null;
   const listHtml = () => files.length ? files.map((f, i) => `<span class="mini" style="display:inline-flex;gap:6px;align-items:center">${ATT[f.kind][0]} ${esc(f.name || f.url)}${f.blob ? ' <i class="note">(new)</i>' : ""}<button type="button" data-rmf="${i}" aria-label="Remove" style="border:0;background:none;cursor:pointer">✕</button></span>`).join(" ") : '<span class="note">Nothing attached yet.</span>';
-  dlg.innerHTML = `<form class="dlg" method="dialog" id="wf"><h2>Cover work</h2><p class="note" style="margin:0">${esc(clsName(c.class_id))}${c.subject_id ? " · " + esc(subjName(c.subject_id)) : ""} · ${esc(fmtD(c.day))} · ${esc(c.period)}</p>
+  dlg.innerHTML = `<form class="dlg" method="dialog" id="wf"><h2>Cover work</h2><p class="note" style="margin:0">${esc(clsName(c.class_id))}${c.subject_id ? " · " + esc(subjName(c.subject_id)) : ""} · ${esc(fmtD(c.day))} · ${esc(lessonWhen(c))}</p>
     <label class="f">What should the class do? Where are the resources?<textarea id="wt" rows="5" placeholder="e.g. Maths: page 34 in the workbook, questions 1–10. Reading books are in the blue box. Ahmed needs to sit at the front.">${esc(c.work || "")}</textarea></label>
     <div class="box"><b>Attachments</b><div id="wlist" style="margin:6px 0 10px">${listHtml()}</div>
       <div class="row" style="gap:8px;flex-wrap:wrap">
@@ -178,7 +183,7 @@ async function cover(){
     sb.rpc("staff_away", { p_from: d, p_to: d }), sb.from("staff_cover").select("cover_id").eq("school_id", String(school.id)).gte("day", addD(d, -6)).lte("day", d).not("cover_id", "is", null),
     sb.from("timetable_slots").select("teacher_id,period_id,class_id,subject_id,day").eq("school_id", String(school.id))]);
   const allTT = tt.data || []; tt.data = allTT.filter(x => +x.day === dow);
-  const PO = ((C.timetable || {}).periods || []).map(p => p.id), pord = c => { const i = PO.indexOf(c.period_id); return i < 0 ? 99 : i; };
+  const PO = TTP().map(p => p.id), pord = c => { const i = PO.indexOf(c.period_id); return i < 0 ? 99 : i; };
   const teaching = (tid, pid) => pid ? (tt.data || []).filter(x => x.teacher_id === tid && x.period_id === pid).map(x => clsName(x.class_id)) : [];
   if (cv.error) throw cv.error;
   const rows = (cv.data || []).sort((a, b) => String(nameOf(a.absent_id)).localeCompare(nameOf(b.absent_id)) || pord(a) - pord(b) || clsName(a.class_id).localeCompare(clsName(b.class_id), undefined, { numeric: true }));
@@ -187,7 +192,7 @@ async function cover(){
   (wk.data || []).forEach(c => week[c.cover_id] = (week[c.cover_id] || 0) + 1);
   const open = rows.filter(c => !c.cover_id).length;
   /* who is free for each lesson: not away, not teaching then, not already covering then. Best first: knows the class, teaches the subject, fewest covers today and this week. */
-  const NOTEACH = ["office", "it", "nurse"], P = ((C.timetable || {}).periods || []);
+  const NOTEACH = ["office", "it", "nurse"], P = TTP();
   const pInfo = pid => P.find(x => x.id === pid);
   const busy = (tid, pid, extra) => (tt.data || []).some(x => x.teacher_id === tid && x.period_id === pid) || rows.some(r => r.cover_id === tid && r.period_id === pid) || (extra || []).some(a => a[0] === tid && a[1] === pid);
   const knows = (tid, cid) => allTT.some(x => x.teacher_id === tid && String(x.class_id) === String(cid));
@@ -203,7 +208,7 @@ async function cover(){
       ${open ? `<button class="btn small" id="autoc">Suggest cover for all (${open})</button>` : ""}<button class="btn ghost small" id="addc">+ Add a cover lesson</button><button class="btn ghost small" id="prc">Print the cover sheet</button></div>
     <div class="metrics"><div class="metric"><span>Staff away</span><b>${awayIds.size}</b></div><div class="metric"><span>Lessons to cover</span><b>${rows.length}</b></div><div class="metric"><span>Not arranged yet</span><b style="color:${open ? "var(--red)" : "var(--sage)"}">${open}</b></div></div>
     ${rows.length ? Object.entries(groups).map(([aid, list]) => `<div class="card"><h2>${aid === "x" ? "Other cover" : "For " + esc(nameOf(aid))}</h2>
-      ${list.sort((a, b) => pord(a) - pord(b)).map(c => `<div class="cv" style="${c.cover_id ? "" : "background:#FFF8EC;border-radius:12px;padding:10px"}"><div><b>${esc(clsName(c.class_id) || "—")}</b><br><span class="note">${esc(c.period)}${pInfo(c.period_id) && pInfo(c.period_id).start ? " · " + esc(pInfo(c.period_id).start) + "–" + esc(pInfo(c.period_id).end || "") : ""}</span></div>
+      ${list.sort((a, b) => pord(a) - pord(b)).map(c => `<div class="cv" style="${c.cover_id ? "" : "background:#FFF8EC;border-radius:12px;padding:10px"}"><div><b>${esc(clsName(c.class_id) || "—")}</b><br><span class="note">${esc(lessonWhen(c))}</span></div>
         <div>${c.subject_id ? `<b>${esc(subjName(c.subject_id))}</b>` : '<b>Class teacher</b>'}${attHtml(c)}${c.work ? `<p style="margin:4px 0 0;white-space:pre-line;font-size:14px">${esc(c.work)}</p>` : '<p class="note" style="margin:4px 0 0">No cover work yet.</p>'}
           <p style="margin:4px 0 0"><button class="mini" data-work="${c.id}">${c.work ? "Edit" : "Add"} work</button> <button class="mini" data-del="${c.id}">Remove</button></p></div>
         <div><select data-cov="${c.id}">${opts(c)}</select>
@@ -227,7 +232,7 @@ async function cover(){
     rows.filter(c => !c.cover_id && c.period_id).sort((a, b) => pord(a) - pord(b)).forEach(c => { const s = suggest(c, extra, extraLoad)[0]; if (s) { plan.push([c, s]); extra.push([s.id, c.period_id]); extraLoad[s.id] = (extraLoad[s.id] || 0) + 1; } });
     const left = rows.filter(c => !c.cover_id).length - plan.length;
     dlg.innerHTML = `<form class="dlg" method="dialog" id="af"><h2>Suggested cover</h2><p class="note" style="margin-top:0">Check the plan, then confirm. Each teacher gets an email. You can still change any lesson afterwards.</p>
-      ${plan.length ? `<div class="tablewrap"><table class="reg"><tr><th>When</th><th>Class</th><th>For</th><th>Covered by</th></tr>${plan.map(([c, s]) => `<tr><td>${esc(c.period)}</td><td>${esc(clsName(c.class_id))}${c.subject_id ? " · " + esc(subjName(c.subject_id)) : ""}</td><td>${esc(nameOf(c.absent_id))}</td><td><b>${esc(s.full_name)}</b><br><span class="note">${esc(why(s, c))}</span></td></tr>`).join("")}</table></div>` : '<p>No one is free for the open lessons.</p>'}
+      ${plan.length ? `<div class="tablewrap"><table class="reg"><tr><th>When</th><th>Class</th><th>For</th><th>Covered by</th></tr>${plan.map(([c, s]) => `<tr><td>${esc(lessonWhen(c))}</td><td>${esc(clsName(c.class_id))}${c.subject_id ? " · " + esc(subjName(c.subject_id)) : ""}</td><td>${esc(nameOf(c.absent_id))}</td><td><b>${esc(s.full_name)}</b><br><span class="note">${esc(why(s, c))}</span></td></tr>`).join("")}</table></div>` : '<p>No one is free for the open lessons.</p>'}
       ${left ? `<p class="note" style="color:var(--amber)">${left} lesson${left === 1 ? "" : "s"} still need someone (all day, or no one free). Choose them by hand.</p>` : ""}
       <div class="row" style="justify-content:flex-end"><button class="btn ghost" value="cancel" formnovalidate>Cancel</button>${plan.length ? `<button class="btn" value="ok">Confirm ${plan.length} cover lesson${plan.length === 1 ? "" : "s"}</button>` : ""}</div></form>`;
     dlg.showModal(); dlg.onchange = null; dlg.onclick = null;
@@ -253,7 +258,7 @@ function printCover(d, rows){
   w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Cover ${d}</title><style>body{font-family:Arial,sans-serif;font-size:13px;margin:24px}h1{font-size:19px;margin:0 0 4px}table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border:1px solid #bbb;padding:7px;text-align:left;vertical-align:top}th{background:#f0ecf5}</style></head><body>
     <h1>${esc(school.name || "")}: cover for ${esc(new Date(d + "T12:00:00").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" }))}</h1>
     <table><thead><tr><th>Class</th><th>When</th><th>Subject</th><th>Teacher away</th><th>Covered by</th><th>Cover work</th></tr></thead><tbody>
-    ${rows.map(c => `<tr><td>${esc(clsName(c.class_id))}</td><td>${esc(c.period)}</td><td>${esc(subjName(c.subject_id) || "Class teacher")}</td><td>${esc(c.absent_id ? nameOf(c.absent_id) : "")}</td><td><b>${esc(c.cover_id ? nameOf(c.cover_id) : "NOT ARRANGED")}</b></td><td style="white-space:pre-line">${esc(c.work || "")}${(c.files || []).length ? `<br><i>+ ${c.files.length} attachment${c.files.length === 1 ? "" : "s"} in Nestopia (${esc([...new Set(c.files.map(f => ATT[f.kind][1]))].join(", "))})</i>` : ""}</td></tr>`).join("")}
+    ${rows.map(c => `<tr><td>${esc(clsName(c.class_id))}</td><td>${esc(lessonWhen(c))}</td><td>${esc(subjName(c.subject_id) || "Class teacher")}</td><td>${esc(c.absent_id ? nameOf(c.absent_id) : "")}</td><td><b>${esc(c.cover_id ? nameOf(c.cover_id) : "NOT ARRANGED")}</b></td><td style="white-space:pre-line">${esc(c.work || "")}${(c.files || []).length ? `<br><i>+ ${c.files.length} attachment${c.files.length === 1 ? "" : "s"} in Nestopia (${esc([...new Set(c.files.map(f => ATT[f.kind][1]))].join(", "))})</i>` : ""}</td></tr>`).join("")}
     </tbody></table><script>setTimeout(()=>print(),300)<\/script></body></html>`);
   w.document.close();
 }
