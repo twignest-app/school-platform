@@ -73,7 +73,7 @@ function listView(){
   if (ui.tab === "pend" && !lead) ui.tab = "up";
   const list = sets[ui.tab] || [];
   app.innerHTML = `<div class="phead"><div><h1 class="ptitle">Trips and forms</h1><p class="note" style="margin:0">Plan a trip, event or activity, send the permission slip to parents and see every reply in one place.</p></div>
-      <div class="row"><button class="btn" id="new">+ New trip or form</button>${lead ? '<button class="btn ghost" id="set">Settings</button>' : ""}</div></div>
+      <div class="row">${draftGet(null) ? `<button class="btn ghost" id="cont">Continue your draft${draftGet(null).row.title ? ": " + esc(draftGet(null).row.title) : ""}</button>` : ""}<button class="btn" id="new">+ New trip or form</button>${lead ? '<button class="btn ghost" id="set">Settings</button>' : ""}</div></div>
     <div class="tabs" role="tablist">
       <button class="tab" data-t="up" aria-selected="${ui.tab === "up"}">Coming up (${sets.up.length})</button>
       <button class="tab" data-t="mine" aria-selected="${ui.tab === "mine"}">Made by me (${sets.mine.length})</button>
@@ -88,17 +88,27 @@ function listView(){
       : `<div class="card empty"><p class="note">${ui.tab === "pend" ? "Nothing is waiting for your approval." : ui.tab === "past" ? "No past trips yet." : "No trips yet. Click “New trip or form” to plan one."}</p></div>`}`;
   app.querySelectorAll("[data-t]").forEach(b => b.onclick = () => { ui.tab = b.dataset.t; listView(); });
   document.getElementById("new").onclick = () => editDialog(null);
+  { const c = document.getElementById("cont"); if (c) c.onclick = () => editDialog(null); }
   const st = document.getElementById("set"); if (st) st.onclick = settingsDialog;
 }
 
+// ---------- unfinished forms are kept in this browser, so a closed form never has to be started again ----------
+const draftKey = t => "nest-trip-draft-" + (me && me.id) + "-" + (t ? t.id : "new");
+const draftGet = t => { try { return JSON.parse(localStorage.getItem(draftKey(t)) || "null"); } catch (_) { return null; } };
+const draftSet = (t, row) => { try { localStorage.setItem(draftKey(t), JSON.stringify({ at: new Date().toISOString(), row })); } catch (_) {} };
+const draftDel = t => { try { localStorage.removeItem(draftKey(t)); } catch (_) {} };
+
 // ---------- create / edit ----------
-function editDialog(t){
-  const x = Object.assign({ kind: "trip", title: "", class_ids: [], ask_medical: true, ask_phone: true }, t || {});
+function editDialog(t, fresh){
+  if (fresh) draftDel(t);
+  const kept = draftGet(t);
+  const x = Object.assign({ kind: "trip", title: "", class_ids: [], ask_medical: true, ask_phone: true }, t || {}, kept ? kept.row : {});
   const chosen = new Set((x.class_ids || []).map(String)), grades = (C.grades || []).filter(g => classes.some(c => String(c.grade_id) === String(g.id)));
   const loose = classes.filter(c => !grades.some(g => String(g.id) === String(c.grade_id)));
   const box = (g, cl) => `<div class="gradebox">${g ? `<label><input type="checkbox" data-allg="${esc(g.id)}" ${cl.every(c => chosen.has(String(c.id))) ? "checked" : ""}> ${esc(g.name)} (whole grade)</label>` : ""}
       <div class="checks" style="margin-top:6px">${cl.map(c => `<label><input type="checkbox" name="cls" value="${esc(c.id)}" data-g="${esc(c.grade_id)}" ${chosen.has(String(c.id)) ? "checked" : ""}> ${esc(c.name)}${myClassIds.has(String(c.id)) ? "" : ""}</label>`).join("")}</div></div>`;
   dlg.innerHTML = `<form class="dlg" method="dialog" id="tf"><h2>${t ? "Edit" : "New"} trip or form</h2>
+    ${kept ? `<p class="okmsg" style="background:var(--amber-soft);color:var(--amber);display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><span>Draft: we kept what you typed ${new Date(kept.at).toLocaleString("en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit" })}. Carry on where you left off.</span><button type="button" class="btn ghost small" id="fresh">Start again</button></p>` : ""}
     ${t && t.status === "sent" ? '<p class="okmsg" style="background:var(--amber-soft);color:var(--amber)">This has already gone to parents. They will see your changes straight away, and replies already given are kept.</p>' : ""}
     <div class="two"><label class="f">What is it?<select id="fk">${Object.entries(KINDS).map(([k, v]) => `<option value="${k}" ${x.kind === k ? "selected" : ""}>${v[1]}</option>`).join("")}</select></label>
       <label class="f">Title<input type="text" id="ft" required maxlength="120" value="${esc(x.title)}" placeholder="e.g. Visit to Sharjah Aquarium"></label></div>
@@ -122,6 +132,12 @@ function editDialog(t){
   dlg.onchange = e => { const a = e.target.closest("[data-allg]"); if (a) dlg.querySelectorAll(`input[name=cls][data-g="${a.dataset.allg}"]`).forEach(c => c.checked = a.checked);
     const c = e.target.closest("input[name=cls]"); if (c) { const g = dlg.querySelector(`[data-allg="${c.dataset.g}"]`); if (g) g.checked = [...dlg.querySelectorAll(`input[name=cls][data-g="${c.dataset.g}"]`)].every(y => y.checked); } };
   dlg.onclick = null;
+  const collect = () => { const v = id => document.getElementById(id).value.trim();
+    return { kind: v("fk"), title: v("ft"), trip_date: v("fd") || null, leave_time: v("fl") || null, return_time: v("fb") || null, place: v("fp") || null,
+      reply_by: v("fr") || null, details: v("fx") || null, bring: v("fw") || null, cost: v("fc") || null, pay_note: v("fn") || null, staff_going: v("fs") || null,
+      class_ids: [...dlg.querySelectorAll("input[name=cls]:checked")].map(c => String(c.value)), ask_medical: document.getElementById("fm").checked, ask_phone: document.getElementById("fph").checked }; };
+  { const tf = document.getElementById("tf"), keep = () => draftSet(t, collect()); tf.addEventListener("input", keep); tf.addEventListener("change", keep);
+    const fr = document.getElementById("fresh"); if (fr) fr.onclick = () => { if (confirm("Clear what you typed and start again?")) editDialog(t, true); }; }
   document.getElementById("tf").onsubmit = async e => {
     if (e.submitter && e.submitter.value === "cancel") return;
     e.preventDefault();
@@ -135,7 +151,7 @@ function editDialog(t){
     const res = t ? await sb.from("trips").update(row).eq("id", t.id).select().single()
                   : await sb.from("trips").insert(Object.assign(row, { school_id: String(school.id), created_by: me.id, status: "draft" })).select().single();
     if (res.error) { document.getElementById("fsv").disabled = false; er.hidden = false; er.textContent = "This wasn’t saved: " + res.error.message; return; }
-    dlg.close(); await load(); toast("Saved."); location.hash = "trip=" + res.data.id; if (t) openTrip(res.data.id);
+    draftDel(t); dlg.close(); await load(); toast("Saved."); location.hash = "trip=" + res.data.id; if (t) openTrip(res.data.id);
   };
 }
 
