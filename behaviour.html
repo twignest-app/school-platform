@@ -293,21 +293,21 @@ async function recentPane(){
   const open = mine.filter(e => e.kind === "incident" && e.level === "high" && e.status === "open").sort((a, b) => a.happened_on.localeCompare(b.happened_on));
   const incW = mine.filter(e => e.kind === "incident" && e.happened_on >= wk).length, merW = mine.filter(e => e.kind === "merit" && e.happened_on >= wk).length;
   const onSteps = typeof files !== "undefined" ? Object.values(files).filter(f => f.step > 0 && studs.some(s => String(s.id) === String(f.student_id) && (lead || myClassIds.includes(String(s.class_id))))).length : 0;
-  const tile = (l, n, red) => `<div style="background:${red ? "#FDECEC" : "var(--bg-soft, #F4F2F8)"};border-radius:14px;padding:12px 16px"><div class="note" style="${red ? "color:var(--red)" : ""}">${l}</div><div style="font-size:26px;font-weight:700;${red ? "color:var(--red)" : ""}">${n}</div></div>`;
+  const tile = (l, n, red, go) => `<div role="button" tabindex="0" data-go="${go}" title="Open" style="cursor:pointer;background:${red ? "#FDECEC" : "var(--bg-soft, #F4F2F8)"};border-radius:14px;padding:12px 16px"><div class="note" style="${red ? "color:var(--red)" : ""}">${l}</div><div style="font-size:26px;font-weight:700;${red ? "color:var(--red)" : ""}">${n}</div></div>`;
   const ageTag = n => `<span style="display:inline-block;padding:2px 10px;border-radius:999px;font-size:13px;font-weight:600;${n >= 21 ? "background:#FDECEC;color:var(--red)" : n >= 7 ? "background:#FFF4DC;color:#8A5A00" : "background:#EEF7EE;color:#2E6B34"}">${n === 0 ? "Today" : n + " day" + (n === 1 ? "" : "s")}</span>`;
   const nm = e => `<a class="nm" href="behaviour.html?student=${encodeURIComponent(e.student_id)}" data-bfile="${esc(e.student_id)}">${esc(sName(e.student_id))}</a> <span class="note">${esc(cls(e.class_id).name || "")}</span>`;
   const myCls = classes.filter(c => lead || myClassIds.includes(String(c.id)));
-  pane.innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px">${tile("Need follow-up", open.length, open.length > 0)}${tile("Incidents this week", incW)}${tile("Merits this week", merW)}${tile("Children on steps", onSteps)}</div>
-    ${open.length ? `<div class="card" style="border-left:5px solid var(--red);border-radius:0 18px 18px 0"><h2>Needs follow-up <span class="note">· oldest first</span></h2><p class="note" style="margin-top:0">High-level incidents that are still open. Amber after a week, red after three weeks.</p>
+  pane.innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px">${tile("Need follow-up", open.length, open.length > 0, "fu")}${tile("Incidents this week", incW, false, "inc")}${tile("Merits this week", merW, false, "mer")}${tile("Children on steps", onSteps, false, "steps")}</div>
+    ${open.length ? `<div class="card" id="rfu" style="border-left:5px solid var(--red);border-radius:0 18px 18px 0"><h2>Needs follow-up <span class="note">· oldest first</span></h2><p class="note" style="margin-top:0">High-level incidents that are still open. Amber after a week, red after three weeks.</p>
       <div class="tablewrap"><table class="reg"><tr><th>Child</th><th>What</th><th>Open for</th><th class="hide-sm">Logged by</th><th></th></tr>${open.map(e => `<tr><td>${nm(e)}<br><span class="note">${fmt(e.happened_on)}</span></td><td><span class="lv high">High</span> ${esc(e.category)}${e.action ? `<br><span class="note">${esc(e.action)}</span>` : ""}</td><td>${ageTag(days(e.happened_on))}</td><td class="hide-sm note">${esc(byWho(e.logged_by))}</td><td style="text-align:right"><button class="btn ghost small" data-ev="${esc(e.id)}">Open</button></td></tr>`).join("")}</table></div></div>` : ""}
-    <div class="card"><h2>Incidents and merits</h2>
+    <div class="card" id="rlist"><h2>Incidents and merits</h2>
       <div class="row" style="flex-wrap:wrap;gap:6px;margin-bottom:8px">${[["all", "All"], ["incident", "Incidents"], ["merit", "Merits"]].map(([k, l]) => `<button class="btn small ${ui.rk === k || (!ui.rk && k === "all") ? "" : "ghost"}" data-rk="${k}">${l}</button>`).join("")}
         <select id="rcls" style="width:auto"><option value="">All classes</option>${myCls.map(c => `<option value="${esc(c.id)}" ${String(ui.rcls || "") === String(c.id) ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select>
-        <input id="rq" type="search" placeholder="Search a child" value="${esc(ui.rq || "")}" style="width:auto;min-width:180px"></div>
+        ${ui.rweek ? '<button class="btn small" data-rweek>This week only ✕</button>' : ""}<input id="rq" type="search" placeholder="Search a child" value="${esc(ui.rq || "")}" style="width:auto;min-width:180px"></div>
       <div id="rfeed"></div></div>`;
   const feed = () => {
     const q = (ui.rq || "").toLowerCase();
-    const L = mine.filter(e => (!ui.rk || ui.rk === "all" || e.kind === ui.rk) && (!ui.rcls || String(e.class_id) === String(ui.rcls)) && (!q || sName(e.student_id).toLowerCase().includes(q)))
+    const L = mine.filter(e => (!ui.rweek || e.happened_on >= wk) && (!ui.rk || ui.rk === "all" || e.kind === ui.rk) && (!ui.rcls || String(e.class_id) === String(ui.rcls)) && (!q || sName(e.student_id).toLowerCase().includes(q)))
       .sort((a, b) => (b.happened_on + (b.created_at || "")).localeCompare(a.happened_on + (a.created_at || ""))).slice(0, 150);
     let last = "", h = "";
     L.forEach(e => { if (e.happened_on !== last) { last = e.happened_on; const n = days(last); h += `<div class="note" style="margin:14px 0 2px;font-weight:600">${n === 0 ? "Today" : n === 1 ? "Yesterday" : new Date(last + "T00:00:00").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}</div>`; }
@@ -323,6 +323,13 @@ async function recentPane(){
   pane.querySelectorAll("[data-rk]").forEach(b => b.onclick = () => { ui.rk = b.dataset.rk; pane.querySelectorAll("[data-rk]").forEach(x => x.classList.toggle("ghost", x !== b)); feed(); });
   document.getElementById("rcls").onchange = e => { ui.rcls = e.target.value; feed(); };
   document.getElementById("rq").oninput = e => { ui.rq = e.target.value; feed(); };
+  const wk2 = pane.querySelector("[data-rweek]"); if (wk2) wk2.onclick = () => { ui.rweek = false; recentPane(); };
+  pane.querySelectorAll("[data-go]").forEach(b => { const go = () => { const g = b.dataset.go;
+      if (g === "steps") { ui.tab = "steps"; draw(); window.scrollTo(0, 0); return; }
+      if (g === "fu") { const c = document.getElementById("rfu"); (c || document.getElementById("rlist")).scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+      ui.rk = g === "inc" ? "incident" : "merit"; ui.rweek = true; ui.rcls = ""; ui.rq = "";
+      recentPane().then(() => document.getElementById("rlist").scrollIntoView({ behavior: "smooth", block: "start" })); };
+    b.onclick = go; b.onkeydown = e => { if (e.key === "Enter") go(); }; });
   feed();
 }
 
