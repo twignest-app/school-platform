@@ -167,6 +167,7 @@ const DEFAULTS = { merits: ["Kindness", "Effort", "Respect", "Responsibility", "
   incidents: { low: ["Disrupting learning", "Not following instructions", "Uniform", "Homework not done", "Lateness to lesson"], medium: ["Disrespect to staff", "Unkind words", "Repeated low-level disruption", "Misuse of devices"], high: ["Physical aggression", "Bullying", "Unsafe behaviour", "Damage to property", "Leaving class without permission"] },
   actions: ["Verbal reminder", "Moved seat", "Time out", "Restorative conversation", "Lost break or privilege", "Parents contacted", "Referred to a leader"] };
 const LV = { low: "Low", medium: "Medium", high: "High" };
+let VIEWONLY = false;   // View (not Edit) on Behaviour in the access grid: see everything, change nothing
 const PSID = new URLSearchParams(location.search).get("student");
 /* a child's name on this page opens their behaviour file */
 document.addEventListener("click", e => { const a = e.target.closest && e.target.closest("[data-bfile]"); if (!a || typeof openFile !== "function") return; e.preventDefault(); openFile(a.dataset.bfile); });   // ?student=ID opens that student's whole year
@@ -184,6 +185,10 @@ async function fetchAll(q){ const out = []; for (let f = 0; ; f += 1000) { const
   const { data: s } = await sb.from("schools").select("*").eq("id", p.school_id).single(); school = s;
   if (!school || school.status !== "active" || !p.active) return fail("Your school or account isn’t active yet.");
   lead = ["school_lead", "coordinator", "admin"].includes(p.role) || !!p.wellbeing_team || !!p.inclusion_head || (window.NestAccess && (await NestAccess.mine(sb))["behaviour"] === "E" && !["class_teacher", "specialist", "grade_leader"].includes(NestAccess.jobOf(p)));   // or Edit on Behaviour in the access grid
+  if (window.NestAccess && p.role !== "admin") { const bl = (await NestAccess.mine(sb))["behaviour"] || "N"; VIEWONLY = bl === "V"; }
+  if (VIEWONLY) { if (ui.tab === "log") ui.tab = "recent";
+    const strip = root => root.querySelectorAll('[data-act],[data-endcard],[data-sc],[data-cms],[data-merit],#inc,#none,#all').forEach(b => b.remove());
+    new MutationObserver(() => { strip(app); strip(dlg); }).observe(document.body, { childList: true, subtree: true }); }
   if (window.hubInit) hubInit("behaviour");
   const set = await sb.from("school_setups").select("year").eq("school_id", school.id).order("updated_at", { ascending: false }).limit(1);
   const year = set.data && set.data[0] ? set.data[0].year : null;
@@ -204,7 +209,8 @@ async function load(){ try { const data = await fetchAll(() => sb.from("bh_avata
 
 function draw(){
   const ps = PSID && studs.find(x => String(x.id) === String(PSID));
-  const tabs = [...(PSID ? [["student", ps ? ps.full_name.split(" ")[0] + "’s year" : "Student"]] : []), ["log", "Log"], ["steps", "Steps"], ["cards", "Daily cards"], ["recent", lead ? "Recent" : "My classes"], ...(lead ? [["overview", "Overview"], ["settings", "Settings"]] : [])];
+  const tabs0 = [...(PSID ? [["student", ps ? ps.full_name.split(" ")[0] + "’s year" : "Student"]] : []), ["log", "Log"], ["steps", "Steps"], ["cards", "Daily cards"], ["recent", lead ? "Recent" : "My classes"], ...(lead ? [["overview", "Overview"], ["settings", "Settings"]] : [])];
+  const tabs = VIEWONLY ? tabs0.filter(([k]) => k !== "log" && k !== "settings") : tabs0;
   const open = evs.filter(e => e.kind === "incident" && e.level === "high" && e.status === "open").length;
   app.innerHTML = `<div class="phead"><div><h1 class="ptitle">Behaviour</h1><p class="note">${esc(school.name)} · Celebrate the positives, and follow up incidents.</p></div></div>
     <div class="tabs" role="tablist">${tabs.map(([k, l]) => `<button class="tab" role="tab" aria-selected="${ui.tab === k}" data-tab="${k}">${l}${k === "recent" && lead && open ? ` (${open})` : ""}</button>`).join("")}</div><div id="pane"></div>`;
@@ -253,10 +259,11 @@ function incidentForm(s, e){
     <div class="checks"><label><input type="checkbox" name="pi" ${e && e.parents_informed ? "checked" : ""}> Parents have been informed</label></div>
     <p class="lock" id="bully" hidden>If this could be bullying, please also log a <a href="wellbeing.html">wellbeing concern</a>, so the wellbeing team can support everyone involved.</p>
     ${e && lead ? `<div class="checks"><label><input type="checkbox" name="rs" ${e.status === "resolved" ? "checked" : ""}> Resolved</label></div>` : ""}
-    <div class="row" style="justify-content:space-between"><div>${e && (lead || e.logged_by === me.id) ? '<button type="button" class="btn ghost small" id="del">Delete</button>' : ""}</div><div class="row"><button type="button" class="btn ghost" data-x>Cancel</button><button class="btn">Save</button></div></div></form>`;
+    <div class="row" style="justify-content:space-between"><div>${!VIEWONLY && e && (lead || e.logged_by === me.id) ? '<button type="button" class="btn ghost small" id="del">Delete</button>' : ""}${VIEWONLY ? '<span class="note">View only</span>' : ""}</div><div class="row"><button type="button" class="btn ghost" data-x>${VIEWONLY ? "Close" : "Cancel"}</button>${VIEWONLY ? "" : '<button class="btn">Save</button>'}</div></div></form>`;
   const f = dlg.querySelector("form"), fillTypes = () => { f.ty.innerHTML = (cfg.incidents[f.lv.value] || []).map(t => `<option ${e && e.category === t ? "selected" : ""}>${esc(t)}</option>`).join("") + `<option value="Other">Other</option>`; bully(); };
   const bully = () => document.getElementById("bully").hidden = !/bully|unkind/i.test(f.ty.value);
   f.lv.onchange = fillTypes; f.ty.onchange = bully; fillTypes();
+  if (VIEWONLY) { f.querySelectorAll("input,select,textarea").forEach(x => x.disabled = true); f.addEventListener("submit", ev => { ev.preventDefault(); ev.stopImmediatePropagation(); }, true); }
   dlg.querySelector("[data-x]").onclick = () => dlg.close();
   const dl = document.getElementById("del"); if (dl) dl.onclick = async () => { if (!confirm("Delete this incident?")) return; { const { error: saveErr } = await sb.from("behaviour_events").delete().eq("id", e.id); if (saveErr) return alert("This wasn’t saved: " + saveErr.message); } dlg.close(); await load(); draw(); };
   f.onsubmit = async ev => {
