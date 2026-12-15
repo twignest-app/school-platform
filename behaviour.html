@@ -293,8 +293,11 @@ function incidentForm(s, e){
   const dl = document.getElementById("del"); if (dl) dl.onclick = async () => { if (!confirm("Delete this incident?")) return; { const { error: saveErr } = await sb.from("behaviour_events").delete().eq("id", e.id); if (saveErr) return alert("This wasn’t saved: " + saveErr.message); } dlg.close(); await load(); draw(); };
   f.onsubmit = async ev => {
     ev.preventDefault();
+    if (f._busy) return; f._busy = true; const sv = f.querySelector("button:not([type=button])"); if (sv) { sv.disabled = true; sv.textContent = "Saving…"; }
+    const unbusy = () => { f._busy = false; if (sv) { sv.disabled = false; sv.textContent = "Save"; } };
     const row = { school_id: school.id, student_id: s.id, class_id: s.class_id, kind: "incident", ...(f.tp ? { tried_positive: f.tp.checked } : {}), level: f.lv.value, category: f.ty.value, happened_on: f.d.value, location: f.lo.value.trim() || null, details: f.dt.value.trim(), action: [...f.querySelectorAll("input[name=ac]:checked")].map(x => x.value).join("; ") || null, parents_informed: f.pi.checked, share_status: !f.sp.checked ? null : (f.lv.value === "low" || isHead() || (e && e.share_status === "shared" && e.level === f.lv.value) ? "shared" : "pending"), parent_note: f.sp.checked ? (f.pn.value.trim() || null) : null, status: f.rs ? (f.rs.checked ? "resolved" : "open") : (e ? e.status : (f.lv.value === "high" ? "open" : "resolved")) };
     const { error } = e ? await sb.from("behaviour_events").update(row).eq("id", e.id) : await sb.from("behaviour_events").insert(Object.assign(row, { logged_by: me.id }));
+    if (error) unbusy();
     if (error) return toast(/share_status|parent_note/.test(error.message) ? "Please run the parent incidents database step first." : error.message);
     if (row.share_status === "pending" && (!e || e.share_status !== "pending")) setTimeout(() => toast("Sent to the principal and vice principal for approval. You’ll see here when it’s approved."), 50);
     dlg.close(); ui.pick.clear(); await load(); draw(); toast(row.level === "high" && !e ? "Logged. School leaders can see it to follow up." : "Saved");
