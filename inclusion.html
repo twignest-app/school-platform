@@ -321,6 +321,20 @@ async function cardsListPane(){
     ${ended.length ? `<div class="card"><details><summary class="note">Finished cards (${ended.length})</summary><div class="tablewrap"><table class="reg">${ended.map(x => { const s = stud(x.student_id); return `<tr><td>${esc(s ? s.full_name : "Student")}</td><td class="note">${fmt(x.start_on)} to ${fmt(x.end_on)}</td><td>${esc({ down: "Targets met", same: "Some progress", up: "More support needed" }[x.outcome] || "Ended")}</td></tr>`; }).join("")}</table></div></details></div>` : ""}`;
 }
 
+/* class teachers: the daily cards of the children they teach, with today's score and a link to mark their lessons */
+async function teacherCards(){
+  const box = document.getElementById("tcards"); if (!box || !studs.length) return;
+  try { const d = today(), c = await sb.from("bh_cards").select("id,student_id,targets,goal,end_on,status").eq("status", "active").lte("start_on", d).gte("end_on", d).in("student_id", studs.map(s => String(s.id)));
+    const L = (c.data || []).filter(x => stud(x.student_id)); if (!L.length) return;
+    const sc = await sb.from("bh_card_scores").select("card_id,score").in("card_id", L.map(x => x.id)).eq("day", d);
+    const pct = x => { const S = (sc.data || []).filter(y => y.card_id === x.id); return S.length ? Math.round(S.reduce((a, y) => a + y.score, 0) / (2 * S.length) * 100) : null; };
+    box.innerHTML = `<div class="card"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Daily cards <span class="note">(${L.length})</span></h2><a class="btn" href="behaviour.html?tab=cards">Mark today’s lessons</a></div>
+      <p class="note" style="margin:4px 0 8px">Children you teach who are on a daily card. After each of your lessons, mark each target with a tick or a cross.</p>
+      <div class="tablewrap"><table class="reg"><tr><th>Child</th><th>Targets</th><th>Today</th><th>Until</th></tr>${L.map(x => { const s = stud(x.student_id), p = pct(x);
+        return `<tr><td><b>${esc(s.full_name)}</b><br><span class="note">${esc((cls(s.class_id) || {}).name || "")}</span></td><td class="note">${(x.targets || []).map(esc).join("<br>")}</td><td>${p == null ? '<span class="note">Not marked yet</span>' : `<b style="color:${p >= x.goal ? "var(--sage)" : "var(--amber)"}">${p}%</b>`}</td><td>${fmt(x.end_on)}</td></tr>`; }).join("")}</table></div></div>`;
+  } catch (_) {}
+}
+
 /* ---------- Reports: for leaders and inspections ---------- */
 function reportsPane(){
   const pane = document.getElementById("pane"), R = [["reviews", "Reviews due"], ["prov", "Provision map"], ["exams", "Exam arrangements"], ["trans", "Transition"], ["groups", "Progress by group"]];
@@ -891,6 +905,7 @@ function teacherView(){
   app.innerHTML = `<div class="phead"><div><h1 class="ptitle">Inclusion</h1><p class="note">Refer a student you’re worried about, and see the needs and strategies for students in your classes. Please keep this information private.</p></div>
       ${mine.length ? '<button class="btn ghost" id="print">Print a class summary</button>' : ""}</div>
     ${typeof refTeacherHtml === "function" ? refTeacherHtml() : ""}
+    <div id="tcards"></div>
     ${typeof calPane === "function" && events.some(e => e.teacher_id === me.id && e.status !== "cancelled") ? '<div id="tcal"></div>' : ""}
     <h2 class="ptitle" style="font-size:20px;margin:22px 0 10px">My students with additional needs</h2>
     ${mine.length ? Object.entries(byClass).map(([cid, rs]) => `<div class="card"><h2>${esc((cls(cid) || {}).name || "My students")} <span class="note">(${rs.length})</span></h2>${rs.sort((a, b) => stud(a.student_id).full_name.localeCompare(stud(b.student_id).full_name)).map(card).join("")}</div>`).join("")
@@ -898,6 +913,7 @@ function teacherView(){
   app.querySelectorAll("[data-open]").forEach(b => b.onclick = () => openStudent(b.dataset.open));
   app.querySelectorAll("[data-iep]").forEach(b => b.onclick = () => openIEP(b.dataset.iep));
   if (typeof refBind === "function") refBind(app);
+  teacherCards();
   const tc = document.getElementById("tcal"); if (tc) calPane(tc);
   const pr = document.getElementById("print");
   if (pr) pr.onclick = () => {
