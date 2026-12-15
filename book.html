@@ -18,7 +18,9 @@ label{display:grid;gap:4px;font-weight:700;margin-bottom:10px}
 .slots{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .slot{font:inherit;font-weight:700;border:2px solid var(--line);border-radius:10px;padding:7px 10px;background:#fff;cursor:pointer}
 .slot[disabled]{opacity:.3;cursor:default;text-decoration:line-through}
-.slot.near{border-color:var(--plum)}
+.slot.near{border-style:dashed;border-color:var(--sky,#7aa7d9);background:#F2F7FC}
+.slot.mine{opacity:.45;cursor:default;text-decoration:line-through;background:#F3EFF6}
+.hint{font-size:.9em;color:var(--muted);margin:6px 0 0}
 .ok{background:var(--sage-soft);color:var(--sage);border-radius:12px;padding:10px 14px;font-weight:700}
 .err{background:#F8E1DE;color:var(--red);border-radius:12px;padding:10px 14px;font-weight:700}
 .muted{color:var(--muted)}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
@@ -74,9 +76,10 @@ function render(msg){
       <p class="row" style="margin:10px 0 0"><button class="btn ghost" id="ics">Add to my calendar · أضف إلى التقويم</button></p></div>` : ""}
     ${kids.map(k => `<div class="card"><h2 style="margin-top:0">${esc(k.student)} · ${esc(k.class || "")}</h2>${k.teachers.length ? k.teachers.map(t => { const has = (k.mine || []).find(b => b.t === t.id);
       return `<div style="border-top:1px solid var(--line);padding-top:10px;margin-top:10px"><b>${esc(t.name)}</b>${has ? ` <span class="ok" style="padding:3px 10px">✓ ${dayName(has.at.slice(0, 10))}, ${tm(has.at)}</span>` : k.open ? (() => { const byDay = {}; slotsFor(k).forEach(s => (byDay[s.toISOString().slice(0, 10)] = byDay[s.toISOString().slice(0, 10)] || []).push(s));
-        return Object.entries(byDay).map(([d, list]) => `<p class="day">${dayName(d)}</p><div class="slots">${list.map(s => { const taken = (k.taken || []).some(x => x.t === t.id && new Date(x.at).getTime() === s.getTime()) || busyAt.has(s.getTime()) || s < new Date();
-          return `<button class="slot ${!taken && near(s.getTime()) ? "near" : ""}" ${taken ? "disabled" : ""} data-book="${esc(t.id)}" data-at="${s.toISOString()}" data-code="${esc(k.code)}">${tm(s)}</button>`; }).join("")}</div>`).join(""); })() : ""}</div>`; }).join("") : '<p class="muted">No teachers are listed for this class yet.</p>'}</div>`).join("")}
-    ${mine.length > 1 || kids.length > 1 ? '<p class="muted">Times with a purple border are right next to your other bookings.</p>' : ""}
+        return (mine.length ? `<p class="hint">Choose any free time for ${esc(t.name)}. Times you’ve already booked with another teacher are crossed out. Dashed times are right before or after your other meeting. · اختر أي وقت متاح.</p>` : "") + Object.entries(byDay).map(([d, list]) => `<p class="day">${dayName(d)}</p><div class="slots">${list.map(s => { const meAt = mine.find(b => new Date(b.at).getTime() === s.getTime()), taken = (k.taken || []).some(x => x.t === t.id && new Date(x.at).getTime() === s.getTime()) || !!meAt || s < new Date();
+          const who = meAt ? ((meAt.kid.teachers.find(z => z.id === meAt.t) || {}).name || "another teacher") : "";
+          return `<button class="slot ${meAt ? "mine" : !taken && near(s.getTime()) ? "near" : ""}" ${taken ? "disabled" : ""} title="${meAt ? esc("You are with " + who + " at this time") : taken ? "Already taken" : "Choose this time"}" data-book="${esc(t.id)}" data-at="${s.toISOString()}" data-code="${esc(k.code)}">${tm(s)}</button>`; }).join("")}</div>`).join(""); })() : ""}</div>`; }).join("") : '<p class="muted">No teachers are listed for this class yet.</p>'}</div>`).join("")}
+    ${mine.length ? '<p class="muted">Each teacher is booked separately, so you can choose a different time for each one. Nothing is booked until you tap a time.</p>' : ""}
     <div class="card"><b>Another child at this school? · طفل آخر في المدرسة؟</b><form id="f2" class="row" style="margin-top:8px"><input id="code2" placeholder="Their booking code" maxlength="8" style="max-width:200px;text-transform:uppercase;letter-spacing:.15em;font-weight:800"><button class="btn ghost">Add · إضافة</button></form></div>`;
   const sv = () => { parent.name = document.getElementById("pn").value.trim(); parent.contact = document.getElementById("pc").value.trim(); };
   document.getElementById("pn").oninput = sv; document.getElementById("pc").oninput = sv;
