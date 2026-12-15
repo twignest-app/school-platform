@@ -138,7 +138,9 @@ async function openFile(sid){
     <div id="tl">${items.length ? items.map(([d, h, k]) => `<div data-k="${k}" style="padding:8px 0;border-top:1px solid var(--line)"><span class="note" style="font-size:12.5px">${fmt(d.slice(0, 10))}</span><br>${h}</div>`).join("") : '<p class="note">Nothing yet.</p>'}</div></div>`;
   dlg.querySelector("[data-x]").onclick = () => { dlg.close(); if (ui.tab === "steps") stepsPane(); };
   dlg.querySelectorAll("[data-ev]").forEach(a => a.onclick = async e => { e.preventDefault(); const { data } = await sb.storage.from("behaviour-evidence").createSignedUrl(a.dataset.ev, 3600); if (data) window.open(data.signedUrl, "_blank"); });
-  if (isResp(s)) { const mineActs = new Set([...T, "note", "evidence"]); dlg.querySelectorAll("[data-act]").forEach(b => { if (mineActs.has(b.dataset.act)) b.setAttribute("data-mine", "1"); }); }
+  /* the principal and vice principal keep every action in a child's file, even with View-only access; others keep the actions of the step they are responsible for */
+  const head = ["principal", "vice_principal"].includes(myJob());
+  if (head || isResp(s)) { const mineActs = new Set([...T, "note", "evidence", "step"]); dlg.querySelectorAll("[data-act]").forEach(b => { if (head || mineActs.has(b.dataset.act)) b.setAttribute("data-mine", "1"); }); }
   dlg.querySelectorAll("[data-act]").forEach(b => b.onclick = () => b.dataset.act === "card" ? startCard(s) : fileAction(s, b.dataset.act));
   dlg.querySelectorAll("[data-editlog]").forEach(b => b.onclick = () => editLog(s, bhLog.find(x => String(x.id) === b.dataset.editlog)));
   dlg.querySelectorAll("[data-tl]").forEach(b => b.onclick = () => { dlg.querySelectorAll("[data-tl]").forEach(x => x.classList.toggle("ghost", x !== b)); dlg.querySelectorAll("#tl [data-k]").forEach(r => r.style.display = b.dataset.tl === "all" || r.dataset.k === b.dataset.tl ? "" : "none"); });
