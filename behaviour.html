@@ -251,6 +251,21 @@ function logPane(){
   });
   document.getElementById("inc").onclick = () => { if (ui.pick.size) return incidentForm([...ui.pick].map(id => studs.find(x => String(x.id) === id))); pickStudent(); };
 }
+/* parents must never see another child's name: replace any other student's name (also close misspellings, e.g. Zeinab for Zainab) with "another child" */
+function cleanNote(text, child){
+  if (!text) return { text, removed: [] };
+  const lev = (a, b) => { if (Math.abs(a.length - b.length) > 1) return 2; const d = Array.from({ length: a.length + 1 }, (_, i) => [i]); for (let j = 1; j <= b.length; j++) d[0][j] = j;
+    for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[a.length][b.length]; };
+  const near = (w, n) => { w = w.toLowerCase(); n = n.toLowerCase(); return w === n || (n.length >= 4 && w.length >= 4 && lev(w, n) <= 1); };
+  const own = (child && child.full_name || "").split(" ").filter(Boolean), names = new Set();
+  studs.forEach(o => { if (child && String(o.id) === String(child.id)) return; (o.full_name || "").split(" ").filter(x => x.length > 1).forEach(n => names.add(n)); });
+  const removed = [];
+  const out = text.replace(/\p{Lu}[\p{L}'’-]*/gu, w => { const base = w.replace(/['’]s$/i, "");
+    if (own.some(n => near(base, n))) return w;
+    for (const n of names) if (near(base, n)) { removed.push(w); return base === w ? "another child" : "another child’s"; }
+    return w; });
+  return { text: out.replace(/another child( another child)+/g, "another child").replace(/(^|[.!?]\s+)another child/g, (m, p) => p + "Another child"), removed };
+}
 /* no student selected: choose one, then log the incident */
 function pickStudent(){
   const L = studs.filter(s => lead || myClassIds.includes(String(s.class_id))).sort((a, b) => a.full_name.localeCompare(b.full_name));
@@ -306,10 +321,10 @@ function incidentForm(s, e){
     const row = { school_id: school.id, student_id: s.id, class_id: s.class_id, kind: "incident", ...(f.tp ? { tried_positive: f.tp.checked } : {}), level: f.lv.value, category: f.ty.value, happened_on: f.d.value, location: f.lo.value.trim() || null, details: f.dt.value.trim(), action: [...f.querySelectorAll("input[name=ac]:checked")].map(x => x.value).join("; ") || null, parents_informed: f.pi.checked, share_status: !f.sp.checked ? null : (f.lv.value === "low" || isHead() || (e && e.share_status === "shared" && e.level === f.lv.value) ? "shared" : "pending"), parent_note: f.sp.checked ? (f.pn.value.trim() || null) : null, status: f.rs ? (f.rs.checked ? "resolved" : "open") : (e ? e.status : (f.lv.value === "high" ? "open" : "resolved")) };
     /* each family must only ever see their own child: personalise [name], and refuse a note that names another child */
     const first = x => (x.full_name || "").split(" ")[0], noteFor = x => row.parent_note ? row.parent_note.replace(/\[name\]/gi, first(x)) : row.parent_note;
-    if (row.parent_note) { const wordIn = (txt, w) => w && w.length > 1 && new RegExp("(^|[^\\p{L}])" + w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "($|[^\\p{L}])", "iu").test(txt);
-      for (const x of many) { const txt = noteFor(x), other = studs.filter(o => String(o.id) !== String(x.id) && (o.class_id === x.class_id || many.includes(o)) && (wordIn(txt, first(o)) && first(o) !== first(x) || wordIn(txt, o.full_name)));
-        if (other.length) { unbusy(); return toast(`The note for parents names ${other[0].full_name}. Please remove other children’s names${many.length > 1 ? " (use [name] for each child’s own name)" : ""}.`); } } }
-    const { error } = e ? await sb.from("behaviour_events").update(Object.assign({}, row, { parent_note: noteFor(s) })).eq("id", e.id) : await sb.from("behaviour_events").insert(many.map(x => Object.assign({}, row, { student_id: x.id, class_id: x.class_id, logged_by: me.id, parent_note: noteFor(x) })));
+    let removed = []; const noteFor0 = noteFor;
+    const noteForC = x => { const r = cleanNote(noteFor0(x), x); removed.push(...r.removed); return r.text; };
+    const { error } = e ? await sb.from("behaviour_events").update(Object.assign({}, row, { parent_note: noteForC(s) })).eq("id", e.id) : await sb.from("behaviour_events").insert(many.map(x => Object.assign({}, row, { student_id: x.id, class_id: x.class_id, logged_by: me.id, parent_note: noteForC(x) })));
+    if (!error && removed.length) setTimeout(() => toast(`For privacy, “${[...new Set(removed)].join("”, “")}” was changed to “another child” in the note for parents.`), 600);
     if (error) unbusy();
     if (error) return toast(/share_status|parent_note/.test(error.message) ? "Please run the parent incidents database step first." : error.message);
     if (row.share_status === "pending" && (!e || e.share_status !== "pending")) setTimeout(() => toast("Sent to the principal and vice principal for approval. You’ll see here when it’s approved."), 50);
@@ -355,6 +370,7 @@ function approvalHtml(mine, nm){
       <div class="row" style="justify-content:flex-end;gap:6px"><button class="btn ghost small" data-aprno="${esc(e.id)}" data-mine="1">Decline</button><button class="btn small" data-apryes="${esc(e.id)}" data-mine="1">Approve and send to parents</button></div></div>`).join("")}</div>`;
 }
 async function decideShare(e, ok, note, reason){
+  if (ok && note) { const st = studs.find(x => String(x.id) === String(e.student_id)), r = cleanNote(note, st); if (r.removed.length) toast(`For privacy, “${[...new Set(r.removed)].join("”, “")}” was changed to “another child”.`); note = r.text; }
   const upd = ok ? { share_status: "shared", parent_note: note || null, share_decided_by: me.id, share_decided_at: new Date().toISOString() } : { share_status: "declined", share_reason: reason || null, share_decided_by: me.id, share_decided_at: new Date().toISOString() };
   const { data, error } = await sb.from("behaviour_events").update(upd).eq("id", e.id).select();
   if (error || !data || !data.length) return toast("This couldn’t be saved" + (error ? ": " + error.message : ". The database may need a permission update."));
