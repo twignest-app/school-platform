@@ -356,14 +356,17 @@ async function cardLogPane(pane){
   const daysOf = c => [...new Set(cScores.filter(x => x.card_id === c.id).map(x => x.day).concat(cDays.filter(x => x.card_id === c.id).map(x => x.day)))].sort();
   const stat = c => c.status === "ended" ? ({ down: ["Targets met", "var(--sage)"], same: ["Some progress", "var(--amber)"], up: ["More support needed", "#B4473A"] }[c.outcome] || ["Ended", "var(--muted)"]) : c.end_on < today ? ["Finished, review due", "var(--amber)"] : ["Running", "var(--plum)"];
   const sum = c => { const ds = daysOf(c).map(k => dayPct(c, k)).filter(p => p.pct != null), stars = cDays.filter(x => x.card_id === c.id && x.star).length; return { n: ds.length, avg: ds.length ? Math.round(ds.reduce((s, p) => s + p.pct, 0) / ds.length) : null, stars }; };
+  const LSEL = ui.lsel = ui.lsel || new Set();
   const clsIds = [...new Set(list.map(c => String(stOf(c).class_id || "")))].filter(Boolean).sort((x, y) => clsName(x).localeCompare(clsName(y), undefined, { numeric: true }));
   pane.innerHTML = `<div class="card"><div class="row" style="justify-content:space-between"><h2>Daily cards</h2><span class="row" style="gap:6px;margin-left:auto"><button class="btn ghost small" data-cv="day" data-mine="1">Cards for the day</button><button class="btn small" data-cv="log" data-mine="1">Card log</button></span></div>
       <p class="note" style="margin:0">Every daily card is kept here, including finished cards and cards where the targets were met.</p></div>
     <div class="card"><div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:10px"><input type="search" id="lq" placeholder="Search by name…" value="${esc(ui.lq || "")}" style="flex:1;min-width:180px"><select id="lcls" style="width:auto"><option value="">All classes</option>${clsIds.map(id => `<option value="${esc(id)}" ${ui.lcls === id ? "selected" : ""}>${esc(clsName(id))}</option>`).join("")}</select>
       <select id="lst" style="width:auto"><option value="">All cards</option><option value="run" ${ui.lst === "run" ? "selected" : ""}>Running</option><option value="fin" ${ui.lst === "fin" ? "selected" : ""}>Finished</option><option value="met" ${ui.lst === "met" ? "selected" : ""}>Targets met</option></select></div>
-      ${list.length ? `<div class="tablewrap"><table class="reg"><tr><th>Child</th><th>Class</th><th>Dates</th><th>Targets</th><th>Days scored</th><th>Average</th><th>Star days</th><th>Result</th><th></th></tr>
+      ${list.length ? `<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:10px;padding:8px 10px;background:#F6F1FA;border-radius:12px"><button class="btn ghost small" id="lsa" data-mine="1">Select all shown</button><button class="btn ghost small" id="lsn" data-mine="1">Clear</button><span style="flex:1"></span>
+        <select id="lpk" style="width:auto"><option value="sum">Summary: one page per card</option><option value="all">Every day: one page per day</option></select><button class="btn small" id="lpsel" data-mine="1" disabled>Print selected</button></div>` : ""}
+      ${list.length ? `<div class="tablewrap"><table class="reg"><tr><th></th><th>Child</th><th>Class</th><th>Dates</th><th>Targets</th><th>Days scored</th><th>Average</th><th>Star days</th><th>Result</th><th></th></tr>
         ${list.map(c => { const s = stOf(c), m = sum(c), st = stat(c), k = c.status === "ended" && c.outcome === "down" ? "met" : c.status === "ended" || c.end_on < today ? "fin" : "run";
-          return `<tr data-lname="${esc(s.full_name.toLowerCase())}" data-lcls="${esc(String(s.class_id || ""))}" data-lst="${k}"><td><b>${esc(s.full_name)}</b></td><td>${esc(clsName(s.class_id))}</td><td style="white-space:nowrap">${fmt(c.start_on)} to ${fmt(c.end_on)}</td><td style="font-size:13px">${c.targets.map(esc).join("<br>")}</td>
+          return `<tr data-lname="${esc(s.full_name.toLowerCase())}" data-lcls="${esc(String(s.class_id || ""))}" data-lst="${k}"><td><input type="checkbox" data-lsel="${c.id}" ${LSEL.has(c.id) ? "checked" : ""} aria-label="Choose ${esc(s.full_name)}"></td><td><b>${esc(s.full_name)}</b></td><td>${esc(clsName(s.class_id))}</td><td style="white-space:nowrap">${fmt(c.start_on)} to ${fmt(c.end_on)}</td><td style="font-size:13px">${c.targets.map(esc).join("<br>")}</td>
             <td>${m.n}</td><td><b style="color:${m.avg == null ? "var(--muted)" : m.avg >= c.goal ? "var(--sage)" : "var(--amber)"}">${m.avg == null ? "–" : m.avg + "%"}</b> <span class="note">goal ${c.goal}%</span></td><td>${m.stars}</td><td><b style="color:${st[1]}">${st[0]}</b></td>
             <td style="white-space:nowrap"><button class="btn ghost small" data-lview="${c.id}" data-mine="1">View</button> <button class="btn ghost small" data-lprint="${c.id}" data-mine="1">Print</button></td></tr>`; }).join("")}</table></div><p class="note" id="lnone" style="display:none">No cards match.</p>`
         : '<p class="note" style="margin:0">No daily cards yet.</p>'}</div>`;
@@ -372,6 +375,24 @@ async function cardLogPane(pane){
   if (g("lq")) { g("lq").oninput = () => { ui.lq = g("lq").value; flt(); }; g("lcls").onchange = () => { ui.lcls = g("lcls").value; flt(); }; g("lst").onchange = () => { ui.lst = g("lst").value; flt(); }; flt(); }
   pane.querySelectorAll("[data-cv]").forEach(b => b.onclick = () => { ui.cview = b.dataset.cv; cardsPane(); });
   const printAll = c => { const ds = daysOf(c); if (!ds.length) return toast("This card has no scored days yet."); printCards(ds.map(d => ({ c, d }))); };
+  /* print several cards from the log */
+  const lupd = () => { const n = LSEL.size, bt = g("lpsel"); if (!bt) return; bt.disabled = !n; bt.textContent = n ? `Print selected (${n})` : "Print selected"; pane.querySelectorAll("[data-lsel]").forEach(x => x.checked = LSEL.has(x.dataset.lsel)); };
+  pane.querySelectorAll("[data-lsel]").forEach(x => x.onchange = () => { x.checked ? LSEL.add(x.dataset.lsel) : LSEL.delete(x.dataset.lsel); lupd(); });
+  if (g("lsa")) { g("lsa").onclick = () => { pane.querySelectorAll("[data-lname]").forEach(r => { if (r.style.display !== "none") LSEL.add(r.querySelector("[data-lsel]").dataset.lsel); }); lupd(); };
+    g("lsn").onclick = () => { LSEL.clear(); lupd(); };
+    g("lpsel").onclick = () => { const sel = list.filter(c => LSEL.has(c.id)); if (!sel.length) return;
+      if (g("lpk").value === "all") { const items = sel.flatMap(c => daysOf(c).map(d => ({ c, d }))); if (!items.length) return toast("The selected cards have no scored days yet."); return printCards(items); }
+      printSummary(sel); }; lupd(); }
+  const printSummary = sel => { const w = window.open("", "_blank"); if (!w) return toast("Please allow pop-ups to print.");
+    const e = x => String(x == null ? "" : x).replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
+    const pages = sel.map(c => { const s = stOf(c), m = sum(c), st = stat(c), ds = daysOf(c);
+      return `<section><h1>Daily card · ${e(s.full_name)}</h1><p>${e(clsName(s.class_id))} · ${e(fmt(c.start_on))} to ${e(fmt(c.end_on))} · goal ${e(c.goal)}% · <b>${e(st[0])}</b></p>
+        <p><b>Targets:</b> ${c.targets.map(e).join(" · ")}</p><p><b>${m.n}</b> days scored · average <b>${m.avg == null ? "–" : m.avg + "%"}</b> · <b>${m.stars}</b> star days</p>
+        ${ds.length ? `<table><tr><th>Day</th><th>Score</th><th>Star day</th><th>Comment for home</th></tr>${ds.map(d => { const p = dayPct(c, d), dr = cDays.find(x => x.card_id === c.id && x.day === d) || {};
+          return `<tr><td>${e(fmt(d))}</td><td>${p.pct == null ? "–" : p.pct + "%"}</td><td>${dr.star ? "★" : ""}</td><td>${e(dr.comment || "")}</td></tr>`; }).join("")}</table>` : "<p>No days scored yet.</p>"}</section>`; }).join("");
+    w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Daily card log</title><style>body{font-family:Arial,Helvetica,sans-serif;color:#222;margin:0}section{padding:16mm 14mm;page-break-after:always}section:last-child{page-break-after:auto}
+      h1{font-size:20px;margin:0 0 6px;border-bottom:2px solid #444;padding-bottom:6px}p{margin:4px 0}table{width:100%;border-collapse:collapse;font-size:13px;margin-top:10px}th,td{border:1px solid #999;padding:6px;text-align:left}th{background:#f1f1f1}@page{size:A4;margin:0}</style></head>
+      <body>${pages}<script>window.onload=()=>setTimeout(()=>window.print(),300)<\/script></body></html>`); w.document.close(); };
   pane.querySelectorAll("[data-lprint]").forEach(b => b.onclick = () => printAll(cards.find(x => x.id === b.dataset.lprint)));
   pane.querySelectorAll("[data-lview]").forEach(b => b.onclick = () => { const c = cards.find(x => x.id === b.dataset.lview), s = stOf(c), ds = daysOf(c), st = stat(c), m = sum(c);
     const rv = typeof bhLog !== "undefined" ? bhLog.filter(x => x.student_id === c.student_id && /Daily card review/.test(x.title || "") && (x.created_at || "").slice(0, 10) >= c.start_on).sort((x, y) => (y.created_at || "").localeCompare(x.created_at || ""))[0] : null;
