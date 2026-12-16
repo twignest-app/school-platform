@@ -220,6 +220,9 @@
         const flip = v => { side.classList.toggle("open", v); shade.classList.toggle("open", v); };
         t.onclick = () => flip(!side.classList.contains("open")); shade.onclick = () => flip(false);
       }
+      // the notification bell in the header (red number = things waiting for this person)
+      if (!window.NestNotify) await new Promise(ok => { const sc = document.createElement("script"); sc.src = "/notify.js?v=1"; sc.onload = ok; sc.onerror = ok; document.head.appendChild(sc); });
+      if (window.NestNotify) NestNotify.start();
     } catch (_) { /* the page still works without the sidebar */ }
   };
 })();

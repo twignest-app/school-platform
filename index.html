@@ -698,11 +698,12 @@ section.band.fam{padding:clamp(28px,4vw,48px) 0}
 </template>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="hub.js?v=26"></script>
+<script src="hub.js?v=27"></script>
 <script src="twcalc.js?v=4"></script>
 <script src="getstarted.js?v=1"></script>
 <script src="access.js?v=6"></script>
 <script src="waiting.js?v=9"></script>
+<script src="notify.js?v=1"></script>
 <script src="overview-layout.js?v=1"></script>
 <script>
 document.documentElement.classList.add("js");
@@ -915,71 +916,11 @@ async function homeView(p, school){
   overviewData(p, school, lead);
   if (["school_lead", "admin"].includes(p.role) && typeof gsSteps === "function") gsSteps(sb, school).then(steps => { const b = document.getElementById("gsBox"); if (b && steps.some(s => !s[2])) { b.innerHTML = gsHtml(steps, true); b.hidden = false; } }).catch(() => {});
   if (window.NestWaiting) NestWaiting.sltPanel(sb, p, school, document.getElementById("sltBox"), L ? { order: L.tiles, hidden: L.hiddenTiles } : null).then(lay).catch(() => {});
-  Promise.all([inclusionReminder(p, school), wellbeingReminder(p, school), behaviourReminder(p, school), messagesReminder(p, school), leadMsgReminder(p, school), surveyReminder(p, school), absenceNoteReminder(p, school), meetingReminder(p, school),
-    window.NestWaiting ? NestWaiting.waitingReminders(sb, p, school, placeNote).catch(() => {}) : null]).then(() => {
+  (window.NestNotify ? NestNotify.run(sb, p, school, placeNote, false) : Promise.resolve()).then(() => {
     const n = document.querySelectorAll("#hubnotes > div").length;
     const t = document.getElementById("ovTask"); if (t) t.textContent = n;
     const e = document.getElementById("ovNoNotes"); if (e) e.hidden = n > 0;
   });
-}
-// Absence notes from parents waiting to be checked
-async function absenceNoteReminder(p, school){
-  try { const { data, error } = await sb.from("att_parent_notes").select("id").eq("school_id", String(school.id)).eq("status", "pending"); if (error || !data || !data.length) return;
-    const b = document.createElement("div"); b.innerHTML = `<p style="margin:0;font-weight:700">${data.length} absence note${data.length === 1 ? "" : "s"} from parents to check.</p><p style="margin:8px 0 0"><a class="btn" href="attendance.html#today">Open Attendance</a></p>`; placeNote(b); } catch (_) {}
-}
-// Staff surveys to take
-async function surveyReminder(p, school){
-  try { if (!(school.modules || []).includes("wellbeing")) return;
-    try { const { data: op } = await sb.rpc("wb_run_schedule"); (op || []).forEach(o => { if (o.email && window.nestMail) nestMail("survey", o.id); }); } catch (_) {}
-    const { data, error } = await sb.rpc("wb_my_staff_surveys"); if (error || !data || !data.length) return;
-    const b = document.createElement("div"); b.innerHTML = `<p style="margin:0;font-weight:700">${esc(data[0].title)}: a short, anonymous staff survey.</p><p style="margin:8px 0 0"><a class="btn" href="wellbeing.html#surveys">Take the survey</a></p>`; placeNote(b); } catch (_) {}
-}
-// Meeting requests from parents waiting for times
-async function meetingReminder(p, school){
-  try { const lead = ["school_lead", "coordinator", "admin"].includes(p.role); const { data, error } = await sb.from("pm_meetings").select("teacher_id").eq("school_id", String(school.id)).eq("status", "requested"); if (error || !data) return;
-    const n = data.filter(x => x.teacher_id === p.id || (!x.teacher_id && lead)).length; if (!n) return;
-    const b = document.createElement("div"); b.innerHTML = `<p style="margin:0;font-weight:700">${n} meeting request${n === 1 ? "" : "s"} from parents: please offer some times.</p><p style="margin:8px 0 0"><a class="btn" href="messages.html#meet">Open meeting requests</a></p>`; placeNote(b); } catch (_) {}
-}
-// Parent messages waiting for a reply
-async function messagesReminder(p, school){
-  try {
-    const lead = ["school_lead", "coordinator", "admin"].includes(p.role);
-    let r = await sb.from("pm_threads").select("teacher_id,staff_unread,to_lead").eq("school_id", school.id).gt("staff_unread", 0);
-    if (r.error) r = await sb.from("pm_threads").select("teacher_id,staff_unread").eq("school_id", school.id).gt("staff_unread", 0);
-    const { data, error } = r; if (error || !data) return;
-    const n = data.filter(t => !t.to_lead && (t.teacher_id === p.id || (!t.teacher_id && lead))).length; if (!n) return;
-    const b = document.createElement("div");
-    b.innerHTML = `<p style="margin:0;font-weight:700">${n} parent message${n === 1 ? "" : "s"} waiting for a reply.</p><p style="margin:8px 0 0"><a class="btn" href="messages.html">Open Messages</a></p>`;
-    placeNote(b);
-  } catch (_) {}
-}
-// Principal's inbox: new messages for the principal and vice principal, and replies from them for staff
-async function leadMsgReminder(p, school){
-  try {
-    const head = ["school_lead", "admin"].includes(p.role) || ["principal", "vice_principal"].includes(p.job);
-    if (head) { try { const mq = await sb.from("lead_meetings").select("id").eq("staff_id", p.id).eq("status", "offered"); if (!mq.error && mq.data && mq.data.length) { const el = document.createElement("div"); el.innerHTML = `<p style="margin:0;font-weight:700">You’ve been asked to a meeting. Please choose a time.</p><p style="margin:8px 0 0"><a class="btn" href="messages.html#meet">Choose a time</a></p>`; placeNote(el); } } catch (_) {} }
-    if (head) {
-      const [a, b] = await Promise.all([sb.from("pm_threads").select("id").eq("school_id", school.id).eq("to_lead", true).gt("staff_unread", 0), sb.from("lead_threads").select("id").eq("school_id", school.id).gt("lead_unread", 0)]);
-      const np = a.error ? 0 : (a.data || []).length, ns = b.error ? 0 : (b.data || []).length; if (!np && !ns) return;
-      const bits = [np ? `${np} from parent${np === 1 ? "" : "s"}` : "", ns ? `${ns} from staff` : ""].filter(Boolean).join(" and ");
-      const el = document.createElement("div"); el.innerHTML = `<p style="margin:0;font-weight:700">New in the Principal’s inbox: ${bits}.</p><p style="margin:8px 0 0"><a class="btn" href="messages.html#lead">Open the Principal’s inbox</a></p>`; placeNote(el);
-    } else {
-      try { const mq = await sb.from("lead_meetings").select("id").eq("staff_id", p.id).eq("status", "offered"); if (!mq.error && mq.data && mq.data.length) { const el = document.createElement("div"); el.innerHTML = `<p style="margin:0;font-weight:700">You’ve been asked to a meeting. Please choose a time.</p><p style="margin:8px 0 0"><a class="btn" href="messages.html#meet">Choose a time</a></p>`; placeNote(el); } } catch (_) {}
-      const { data, error } = await sb.from("lead_threads").select("id").eq("staff_id", p.id).gt("staff_unread", 0); if (error || !data || !data.length) return;
-      const el = document.createElement("div"); el.innerHTML = `<p style="margin:0;font-weight:700">The principal replied to your message${data.length === 1 ? "" : "s"} (${data.length}).</p><p style="margin:8px 0 0"><a class="btn" href="messages.html#tolead">Read the reply</a></p>`; placeNote(el);
-    }
-  } catch (_) {}
-}
-// Behaviour: open high-level incidents for leaders
-async function behaviourReminder(p, school){
-  try {
-    if (!["school_lead", "coordinator", "admin"].includes(p.role) && !p.wellbeing_team && !p.inclusion_head) return;
-    const { data, error } = await sb.from("behaviour_events").select("id").eq("school_id", school.id).eq("kind", "incident").eq("level", "high").eq("status", "open");
-    if (error || !data || !data.length) return;
-    const b = document.createElement("div");
-    b.innerHTML = `<p style="margin:0;font-weight:700">⚠️ Behaviour: ${data.length} high-level incident${data.length === 1 ? " needs" : "s need"} following up.</p><p style="margin:8px 0 0"><a class="btn" href="behaviour.html">See incidents</a></p>`;
-    placeNote(b);
-  } catch (_) {}
 }
 // a reminder goes into the Recent notifications panel (or above the page on other layouts)
 /* add a "Waiting for you" note once: the Overview can load twice, so the same note is never shown two times */
@@ -1051,60 +992,6 @@ async function overviewData(p, school, lead){
       await refresh();
     }
   } catch (_) { if (!ch.querySelector("svg")) ch.innerHTML = '<p class="note">Progress appears here once TwigNest is set up for your school.</p>'; }
-}
-
-// Wellbeing: students who asked to talk today and haven't been followed up yet
-async function wellbeingReminder(p, school){
-  try {
-    if (!(school.modules || []).includes("wellbeing")) return;
-    const d = new Date(), t = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
-    // new concerns: safeguarding ones are only visible to the safeguarding lead(s), so each person sees only their own count
-    try {
-      const { data: cs } = await sb.from("wellbeing_concerns").select("safeguarding,urgent").eq("school_id", school.id).eq("status", "new");
-      if (cs && cs.length) {
-        const sg = cs.filter(c => c.safeguarding).length, other = cs.length - sg, urg = cs.filter(c => c.urgent).length;
-        const b2 = document.createElement("div"); b2.className = "panel"; b2.style.cssText = "margin-bottom:16px;border-left:5px solid " + (sg || urg ? "#B4473A" : "#A86C12");
-        b2.innerHTML = `<p style="margin:0;font-weight:700">Wellbeing: ${[sg ? `${sg} new safeguarding concern${sg === 1 ? "" : "s"}` : "", other ? `${other} new concern${other === 1 ? "" : "s"}` : ""].filter(Boolean).join(" and ")}${urg ? ` (${urg} urgent)` : ""}.</p><p style="margin:8px 0 0"><a class="btn" href="wellbeing.html">Open Wellbeing</a></p>`;
-        placeNote(b2);
-      }
-    } catch (_) {}
-    const { data, error } = await sb.from("wellbeing_checkins").select("id").eq("school_id", school.id).eq("day", t).eq("talk", true).is("followed_up_at", null);
-    if (error || !data || !data.length) return;
-    const b = document.createElement("div"); b.className = "panel"; b.style.cssText = "margin-bottom:16px;border-left:5px solid #B4473A";
-    b.innerHTML = `<p style="margin:0;font-weight:700">Wellbeing: ${data.length} student${data.length === 1 ? " has" : "s have"} asked to talk to someone today.</p><p style="margin:8px 0 0"><a class="btn" href="wellbeing.html">See who</a></p>`;
-    placeNote(b);
-  } catch (_) {}
-}
-
-// Inclusion team: plan reviews that are overdue or due in the next 14 days
-async function inclusionReminder(p, school){
-  try {
-    if (!(school.modules || []).includes("inclusion")) return;
-    // referral tasks for everyone (teachers, team members, the inclusion head)
-    try {
-      const head = ["school_lead", "admin"].includes(p.role) || p.inclusion_head;
-      const [{ data: rf }, { data: ev }] = await Promise.all([sb.from("inclusion_referrals").select("status,teacher_id,assigned_to").eq("school_id", school.id).not("status", "in", "(closed,declined)"),
-        sb.from("inclusion_events").select("status,teacher_id,staff_id,proposed_by").eq("school_id", school.id).in("status", ["proposed", "reschedule"])]);
-      let n = 0;
-      (rf || []).forEach(r => { if (head && ["submitted", "observed"].includes(r.status)) n++; if (r.assigned_to === p.id && r.status === "assigned") n++; if (r.teacher_id === p.id && r.status === "more_info") n++; });
-      (ev || []).forEach(e => { if (e.teacher_id === p.id && e.status === "proposed" && e.proposed_by !== p.id) n++; if (e.staff_id === p.id && e.status === "reschedule") n++; });
-      if (n) {
-        const b = document.createElement("div"); b.className = "panel"; b.style.cssText = "margin-bottom:16px;border-left:5px solid #A86C12";
-        b.innerHTML = `<p style="margin:0;font-weight:700">Inclusion referrals: ${n} thing${n === 1 ? "" : "s"} waiting for you.</p><p style="margin:8px 0 0"><a class="btn" href="inclusion.html">Open Inclusion</a></p>`;
-        placeNote(b);
-      }
-    } catch (_) {}
-    if (!(["school_lead", "coordinator", "admin"].includes(p.role) || p.inclusion_lead || p.inclusion_head)) return;
-    const soon = new Date(Date.now() + 14 * 864e5).toISOString().slice(0, 10), today = new Date().toISOString().slice(0, 10);
-    const { data, error } = await sb.from("inclusion_plans").select("review_date").eq("school_id", school.id).eq("status", "active").lte("review_date", soon);
-    if (error || !data || !data.length) return;
-    const late = data.filter(x => x.review_date < today).length, due = data.length - late;
-    const box = document.createElement("div");
-    box.className = "panel"; box.style.cssText = "margin-bottom:16px;border-left:5px solid " + (late ? "#B4473A" : "#A86C12");
-    box.innerHTML = `<p style="margin:0;font-weight:700">Inclusion: ${late ? `<span style="color:#B4473A">${late} plan review${late === 1 ? " is" : "s are"} overdue</span>` : ""}${late && due ? " and " : ""}${due ? `${due} ${due === 1 ? "is" : "are"} due in the next 2 weeks` : ""}.</p>
-      <p style="margin:8px 0 0"><a class="btn" href="inclusion.html#reviews">See reviews due</a></p>`;
-    placeNote(box);
-  } catch (_) {}
 }
 
 async function adminView(){
