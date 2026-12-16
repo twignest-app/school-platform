@@ -73,7 +73,7 @@ async function mine(){
   p.innerHTML = `${(duty.data || []).length ? `<div class="card"><h2>Cover you are doing</h2><p class="note" style="margin-top:0">The plan and any attachments from the teacher who is away. Tap an attachment to open it.</p>${(duty.data || []).sort((a, b) => lessonOrd(a).localeCompare(lessonOrd(b))).map(c => `<div class="cv"><b>${esc(fmtD(c.day))}</b><div><b>${esc(clsName(c.class_id))}</b>${c.subject_id ? " · " + esc(subjName(c.subject_id)) : ""} · ${esc(lessonWhen(c))}<br><span class="note">For ${esc(nameOf(c.absent_id))}</span>${c.work ? `<p style="margin:6px 0 0;white-space:pre-line">${esc(c.work)}</p>` : (c.files || []).length ? "" : '<p class="note" style="margin:6px 0 0">No cover work added yet.</p>'}${attHtml(c)}</div><div></div></div>`).join("")}</div>` : ""}
     ${(mineAway.data || []).length ? `<div class="card"><h2>Cover work for your classes while you’re away</h2><p class="note" style="margin-top:0">Add what the class should do, so whoever covers knows the plan.</p>${(mineAway.data || []).sort((a, b) => lessonOrd(a).localeCompare(lessonOrd(b))).map(c => `<div class="cv"><b>${esc(fmtD(c.day))}</b><div><b>${esc(clsName(c.class_id))}</b>${c.subject_id ? " · " + esc(subjName(c.subject_id)) : ""} · ${esc(lessonWhen(c))}<br><span class="note">${c.cover_id ? "Covered by " + esc(nameOf(c.cover_id)) : "Cover not arranged yet"}</span>${c.work ? `<p style="margin:6px 0 0;white-space:pre-line">${esc(c.work)}</p>` : ""}${attHtml(c)}</div><div><button class="btn ghost small" data-work="${c.id}">${c.work || (c.files || []).length ? "Edit" : "Add"} cover work</button></div></div>`).join("")}</div>` : ""}
     <div class="card"><h2>My leave this school year</h2><p class="note" style="margin-top:0">${taken} school day${taken === 1 ? "" : "s"} of approved leave since August.</p>
-      ${L.length ? L.map(l => `<div class="lv"><div class="grow"><b>${esc(KINDS[l.kind])}</b> · ${esc(when(l))}<small>${l.reason ? esc(l.reason) : ""}${l.note ? ` · Note from ${esc(nameOf(l.decided_by))}: ${esc(l.note)}` : ""}</small></div>${pill(l.status)}
+      ${L.length ? L.map(l => `<div class="lv"><div class="grow"><b>${esc(KINDS[l.kind])}</b> · ${esc(when(l))}<small>${l.reason ? esc(l.reason) : ""}${l.note ? ` · Note from ${esc(nameOf(l.decided_by))}: ${esc(l.note)}` : ""}</small>${byNote(l, true)}</div>${pill(l.status)}
         ${["pending", "approved"].includes(l.status) && l.to_date >= t ? `<button class="btn ghost small" data-cancel="${l.id}">Cancel</button>` : ""}</div>`).join("") : '<p class="note">No leave yet.</p>'}</div>`;
   const all = [...(mineAway.data || [])];
   p.querySelectorAll("[data-work]").forEach(b => b.onclick = () => workDialog(all.find(c => c.id === b.dataset.work)));
@@ -163,13 +163,16 @@ function askDialog(sick){
     dlg.close(); toast(data.status === "approved" ? "Done. Cover will now be arranged." : "Request sent to school leaders."); draw(); };
 }
 
+// who sent a request for someone else
+const byNote = (l, forMe) => l.requested_by && l.requested_by !== l.staff_id ? `<small style="color:var(--plum);font-weight:700">${forMe ? "Submitted for you by " : "Submitted by "}${esc(nameOf(l.requested_by))}</small>` : "";
+
 // ---------- requests (leaders) ----------
 async function requests(){
   const p = document.getElementById("pane");
   const r = await sb.from("staff_leave").select("*").eq("school_id", String(school.id)).eq("status", "pending").order("from_date"); if (r.error) throw r.error;
   const L = r.data || [], away = (await sb.rpc("staff_away", { p_from: today(), p_to: addD(today(), 120) })).data || [];
   p.innerHTML = L.length ? L.map(l => { const clash = away.filter(a => a.staff_id !== l.staff_id && a.to_date >= l.from_date && a.from_date <= l.to_date);
-    return `<div class="lv"><div class="grow"><b>${esc(nameOf(l.staff_id))}</b> · ${esc(KINDS[l.kind])}<small>${esc(when(l))} · ${days(l)} school day${days(l) === 1 ? "" : "s"}${l.reason ? " · " + esc(l.reason) : ""}</small>
+    return `<div class="lv"><div class="grow"><b>${esc(nameOf(l.staff_id))}</b> · ${esc(KINDS[l.kind])}<small>${esc(when(l))} · ${days(l)} school day${days(l) === 1 ? "" : "s"}${l.reason ? " · " + esc(l.reason) : ""}</small>${byNote(l)}
       ${clash.length ? `<small style="color:var(--amber)">Also away then: ${esc([...new Set(clash.map(a => a.name))].join(", "))}</small>` : ""}</div>
       <button class="btn small" data-d="${l.id}|approve">Approve</button><button class="btn ghost small" data-d="${l.id}|decline">Decline</button></div>`; }).join("")
     : '<div class="card empty"><p class="note">No leave requests waiting.</p></div>';
