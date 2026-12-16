@@ -140,7 +140,9 @@ function askDialog(sick){
   const t = today();
   dlg.innerHTML = `<form class="dlg" method="dialog" id="af"><h2>${sick ? "Report sick" : "Ask for leave"}</h2>
     ${sick ? '<p class="note" style="margin:0">Sick leave for today is approved straight away, so cover can be arranged. Get well soon.</p>' : ""}
-    ${lead ? `<label class="f">For<select id="aw"><option value="">Me</option>${staff.filter(s => s.id !== me.id).map(s => `<option value="${s.id}">${esc(s.full_name)}</option>`).join("")}</select></label>` : ""}
+    ${lead ? `<p style="margin:0 0 8px"><b>For:</b> ${esc(me.full_name || "Me")} <span class="note">(you)</span></p>
+      <label style="display:flex;gap:8px;align-items:center;margin:0 0 8px;font-weight:600"><input type="checkbox" id="awOn"> I’m asking for another member of staff</label>
+      <label class="f" id="awBox" hidden>Which member of staff?<select id="aw"><option value="">Choose…</option>${staff.filter(s => s.id !== me.id).map(s => `<option value="${s.id}">${esc(s.full_name)}</option>`).join("")}</select></label>` : ""}
     <div class="two"><label class="f">Type<select id="ak">${Object.entries(KINDS).map(([k, v]) => `<option value="${k}" ${(sick ? "sick" : "annual") === k ? "selected" : ""}>${v}</option>`).join("")}</select></label>
       <label class="f">Day or days<select id="ap">${Object.entries(PART).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></label></div>
     <div class="two"><label class="f">From<input type="date" id="af1" value="${sick ? t : ""}" required></label><label class="f">To<input type="date" id="af2" value="${sick ? t : ""}" required></label></div>
@@ -149,10 +151,12 @@ function askDialog(sick){
     <div class="msg" id="ae" hidden></div>
     <div class="row" style="justify-content:flex-end"><button class="btn ghost" value="cancel" formnovalidate>Cancel</button><button class="btn" value="ok" id="as">${sick ? "Report sick" : "Send request"}</button></div></form>`;
   dlg.showModal(); dlg.onclick = null;
-  dlg.onchange = e => { if (e.target.id === "af1") { const b = document.getElementById("af2"); if (!b.value || b.value < e.target.value) b.value = e.target.value; } };
+  dlg.onchange = e => { if (e.target.id === "awOn") { const bx = document.getElementById("awBox"), s = document.getElementById("aw"); bx.hidden = !e.target.checked; if (!e.target.checked) s.value = ""; else s.focus(); }
+    if (e.target.id === "af1") { const b = document.getElementById("af2"); if (!b.value || b.value < e.target.value) b.value = e.target.value; } };
   document.getElementById("af").onsubmit = async e => { if (e.submitter && e.submitter.value === "cancel") return; e.preventDefault();
     const g = id => { const el = document.getElementById(id); return el ? el.value : ""; }, er = document.getElementById("ae");
     document.getElementById("as").disabled = true;
+    { const on = document.getElementById("awOn"); if (on && on.checked && !g("aw")) { document.getElementById("as").disabled = false; if (er) { er.hidden = false; er.textContent = "Choose the member of staff you’re asking for."; } return; } }
     const { data, error } = await sb.rpc("leave_request", { p_kind: g("ak"), p_from: g("af1"), p_to: g("af2"), p_part: g("ap"), p_reason: g("ar"), p_staff: g("aw") || null });
     if (error) { document.getElementById("as").disabled = false; er.hidden = false; er.textContent = error.message; return; }
     mail({ id: data.id, kind: "request" });
