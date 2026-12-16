@@ -319,6 +319,29 @@ function endCard(s, c){
 }
 
 /* The Daily cards tab: score each part of the day */
+/* print daily cards: one page per child, with the day's ticks and crosses (empty boxes can be filled in by hand) */
+function printCards(list, d){
+  const w = window.open("", "_blank"); if (!w) return toast("Please allow pop-ups to print.");
+  const e = x => String(x == null ? "" : x).replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
+  const dn = new Date(d + "T00:00:00").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  const pages = list.map(c => { const s = studs.find(x => String(x.id) === c.student_id) || {}, rows = rowsOrSessions(c, d), tt = !!rowsForDay(c, d), p = dayPct(c, d), dr = cDays.find(x => x.card_id === c.id && x.day === d) || {};
+    const cn = (classes.find(x => String(x.id) === String(s.class_id)) || {}).name || "";
+    return `<section><div class="hd"><div><h1>Daily card · ${e(s.full_name)}</h1><p>${e(cn)} · ${e(dn)}</p><p>Goal ${e(c.goal)}% · until ${e(fmt(c.end_on))}</p></div><div class="sc"><b>${p.pct == null ? "–" : p.pct + "%"}</b>${dr.star ? "<br>Star day!" : ""}</div></div>
+      ${rows.length ? `<table><tr><th>${tt ? "Lesson" : "Part of the day"}</th>${c.targets.map(x => `<th>${e(x)}</th>`).join("")}<th>Teacher’s initials</th></tr>
+      ${rows.map(r => `<tr><td><b>${e(r.key)}</b>${r.time ? " " + e(r.time) : ""}${r.what || r.teachers.length ? `<br><small>${e(r.what)}${r.teachers.length ? " · " + r.teachers.map(id => e((STAFF[id] || {}).full_name || "")).filter(Boolean).join(", ") : ""}</small>` : ""}</td>
+        ${c.targets.map((_, ti) => { const v = (cScores.find(x => x.card_id === c.id && x.day === d && x.session === r.key && x.target_idx === ti) || {}).score; return `<td class="m">${v === 2 ? '<span class="y">✓</span>' : v === 0 ? '<span class="n">✗</span>' : v === 1 ? "~" : ""}</td>`; }).join("")}<td></td></tr>`).join("")}</table>` : "<p>No lessons on this day.</p>"}
+      <div class="cm"><b>Comment for home:</b> ${e(dr.comment || "")}</div>
+      <div class="sg"><span>Inclusion team: ____________________</span><span>Parent signature: ____________________</span></div></section>`; }).join("");
+  w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Daily cards · ${e(dn)}</title><style>
+    body{font-family:Arial,Helvetica,sans-serif;color:#222;margin:0}section{padding:18mm 14mm;page-break-after:always}section:last-child{page-break-after:auto}
+    .hd{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #444;padding-bottom:8px;margin-bottom:12px}h1{font-size:20px;margin:0 0 4px}.hd p{margin:2px 0;color:#555}
+    .sc{text-align:right;font-size:14px}.sc b{font-size:26px}table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid #999;padding:7px;text-align:left;vertical-align:top}th{background:#f1f1f1}
+    td.m{text-align:center;font-size:20px;width:90px}.y{color:#2E7D32;font-weight:700}.n{color:#B4473A;font-weight:700}small{color:#555}
+    .cm{margin-top:14px;border:1px solid #999;min-height:50px;padding:8px}.sg{display:flex;justify-content:space-between;margin-top:22px;font-size:13px}
+    @page{size:A4 landscape;margin:0}</style></head><body>${pages}<script>window.onload=()=>setTimeout(()=>window.print(),300)<\/script></body></html>`);
+  w.document.close();
+}
+
 async function cardsPane(){
   const pane = document.getElementById("pane"); pane.innerHTML = '<div class="card"><p class="note">Loading…</p></div>';
   if (!(await cardsLoad())) { pane.innerHTML = '<div class="card"><div class="msg">Daily cards need their database step first. Please run the daily card update in Supabase.</div></div>'; return; }
@@ -334,7 +357,7 @@ async function cardsPane(){
   const mark = v => v === 2 ? '<b style="color:#2E7D32;font-size:20px">✓</b>' : v === 0 ? '<b style="color:#B4473A;font-size:20px">✗</b>' : v === 1 ? '<b style="color:#C9A227">~</b>' : '<span class="note">·</span>';
   const cardHtml = c => { const s = stOf(c), p = dayPct(c, d), dr = cDays.find(x => x.card_id === c.id && x.day === d) || {}, rows = rowsOrSessions(c, d), tt = !!rowsForDay(c, d);
       const todo = rows.filter(r => canMark(c, r) && c.targets.some((_, ti) => !cScores.some(x => x.card_id === c.id && x.day === d && x.session === r.key && x.target_idx === ti))).length;
-      return `<div class="card" data-card="${c.id}" data-cname="${esc((s.full_name || "").toLowerCase())}" data-ccls="${esc(String(s.class_id || ""))}">${INC ? "" : `<div style="text-align:right;margin:-6px 0 4px"><button class="btn ghost small" data-cclose="${c.id}" data-mine="1">Close</button></div>`}<div class="row" style="justify-content:space-between;align-items:flex-start"><div class="row"><span style="font-size:40px">${avOf(s.id)}</span><div><button class="nm" data-bfile="${esc(s.id)}" style="font-size:18px;font-weight:800">${esc(s.full_name)}</button> <span class="note">${esc((classes.find(x => String(x.id) === String(s.class_id)) || {}).name || "")}</span><br><span class="note">Goal ${c.goal}% · ${streak(c)} star day${streak(c) === 1 ? "" : "s"} in a row · until ${fmt(c.end_on)}</span>${todo ? `<br><b style="color:var(--amber)">${todo} lesson${todo === 1 ? "" : "s"} for you to mark</b>` : ""}</div></div>
+      return `<div class="card" data-card="${c.id}" data-cname="${esc((s.full_name || "").toLowerCase())}" data-ccls="${esc(String(s.class_id || ""))}"><div class="row" style="justify-content:flex-end;gap:6px;margin:-6px 0 4px"><button class="btn ghost small" data-cprint="${c.id}" data-mine="1">Print</button>${INC ? "" : `<button class="btn ghost small" data-cclose="${c.id}" data-mine="1">Close</button>`}</div><div class="row" style="justify-content:space-between;align-items:flex-start"><div class="row"><span style="font-size:40px">${avOf(s.id)}</span><div><button class="nm" data-bfile="${esc(s.id)}" style="font-size:18px;font-weight:800">${esc(s.full_name)}</button> <span class="note">${esc((classes.find(x => String(x.id) === String(s.class_id)) || {}).name || "")}</span><br><span class="note">Goal ${c.goal}% · ${streak(c)} star day${streak(c) === 1 ? "" : "s"} in a row · until ${fmt(c.end_on)}</span>${todo ? `<br><b style="color:var(--amber)">${todo} lesson${todo === 1 ? "" : "s"} for you to mark</b>` : ""}</div></div>
           <div style="text-align:right"><b style="font-size:26px;color:${p.pct == null ? "var(--muted)" : p.pct >= c.goal ? "var(--sage)" : "var(--amber)"}">${p.pct == null ? "–" : p.pct + "%"}</b>${dr.star ? '<br><b style="color:#B07A1E">Star day!</b>' : ""}${dr.parent_seen_at ? '<br><span class="note">Parents have seen it</span>' : ""}</div></div>
         ${!rows.length ? '<p class="note" style="margin:8px 0 0">No lessons on this day.</p>' : `<div class="tablewrap" style="margin-top:8px"><table class="reg"><tr><th>${tt ? "Lesson" : "Part of the day"}</th>${c.targets.map(t => `<th style="font-size:13px">${esc(t)}</th>`).join("")}</tr>
           ${rows.map(r => { const ok = canMark(c, r); return `<tr style="${ok && !INC ? "background:#FBF8EC" : ""}"><td><b>${esc(r.key)}</b>${r.time ? ` <span class="note">${esc(r.time)}</span>` : ""}${r.what || r.teachers.length ? `<br><span class="note">${esc(r.what)}${r.teachers.length ? " · " + r.teachers.map(id => esc((STAFF[id] || {}).full_name || "")).filter(Boolean).join(", ") : ""}</span>` : ""}</td>
@@ -352,7 +375,7 @@ async function cardsPane(){
       <span style="font-size:30px">${avOf(s.id)}</span><span style="flex:1;min-width:0"><b>${esc(s.full_name)}</b><br><span class="note">${esc(clsName(s.class_id))}${todoOf(c) && !INC ? " · to mark" : ""}</span></span>
       <span style="text-align:right"><b style="font-size:18px;color:${p.pct == null ? "var(--muted)" : p.pct >= c.goal ? "var(--sage)" : "var(--amber)"}">${p.pct == null ? "–" : p.pct + "%"}</b>${dr.star ? '<br><span style="color:#B07A1E;font-weight:700;font-size:13px">Star day</span>' : ""}</span></button>`; };
   const clsIds = [...new Set(mineFirst.map(c => String((stOf(c) || {}).class_id || "")))].filter(Boolean).sort((x, y) => clsName(x).localeCompare(clsName(y), undefined, { numeric: true }));
-  const listHtml = `<div class="card"><div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:10px"><input type="search" id="cq" placeholder="Search by name…" value="${esc(ui.cq || "")}" style="flex:1;min-width:180px"><select id="ccls" style="width:auto"><option value="">All classes</option>${clsIds.map(id => `<option value="${esc(id)}" ${ui.ccls === id ? "selected" : ""}>${esc(clsName(id))}</option>`).join("")}</select><span class="note">${mineFirst.length} card${mineFirst.length === 1 ? "" : "s"}${INC ? "" : " · tap a child to open their card"}</span></div>
+  const listHtml = `<div class="card"><div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:10px"><input type="search" id="cq" placeholder="Search by name…" value="${esc(ui.cq || "")}" style="flex:1;min-width:180px"><select id="ccls" style="width:auto"><option value="">All classes</option>${clsIds.map(id => `<option value="${esc(id)}" ${ui.ccls === id ? "selected" : ""}>${esc(clsName(id))}</option>`).join("")}</select><span class="note">${mineFirst.length} card${mineFirst.length === 1 ? "" : "s"}${INC ? "" : " · tap a child to open their card"}</span><button class="btn ghost small" id="cprintall" data-mine="1">Print the cards shown</button></div>
     <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px">${mineFirst.map(tileHtml).join("")}</div><p class="note" id="cnone" style="display:none;margin:8px 0 0">No cards match.</p></div>`;
   pane.innerHTML = `<div class="card"><div class="row" style="justify-content:space-between"><h2>Daily cards</h2><input type="date" id="cday" value="${d}" max="${ymd(new Date())}" style="max-width:180px"></div>
       <p class="note" style="margin:0">Each card follows the child’s timetable. After your lesson, mark each target with a tick (achieved) or a cross (not yet). A day that reaches the goal is a star day.${INC ? "" : " You can mark only your own lessons."}</p></div>
@@ -368,6 +391,9 @@ async function cardsPane(){
   pane.querySelectorAll("[data-copen]").forEach(b => b.onclick = () => { const id = b.dataset.copen;
     if (INC) { const el = pane.querySelector(`.card[data-card="${id}"]`); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
     ui.copen.has(id) ? ui.copen.delete(id) : ui.copen.add(id); cardsPane().then(() => { const el = document.querySelector(`.card[data-card="${id}"]`); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); }); });
+  pane.querySelectorAll("[data-cprint]").forEach(b => b.onclick = () => printCards([cards.find(x => x.id === b.dataset.cprint)], d));
+  const cpa = document.getElementById("cprintall"); if (cpa) cpa.onclick = () => { const ids = [...pane.querySelectorAll("[data-copen]")].filter(el => el.style.display !== "none").map(el => el.dataset.copen);
+    if (!ids.length) return toast("No cards to print."); printCards(ids.map(id => cards.find(x => x.id === id)).filter(Boolean), d); };
   pane.querySelectorAll("[data-cclose]").forEach(b => b.onclick = () => { ui.copen.delete(b.dataset.cclose); cardsPane(); });
   document.getElementById("cday").onchange = e => { ui.cday = e.target.value || ymd(new Date()); cardsPane(); };
   pane.querySelectorAll("[data-file]").forEach(b => b.onclick = () => openFile(b.dataset.file));
