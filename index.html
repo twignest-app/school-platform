@@ -963,6 +963,7 @@ async function leadMsgReminder(p, school){
       const bits = [np ? `${np} from parent${np === 1 ? "" : "s"}` : "", ns ? `${ns} from staff` : ""].filter(Boolean).join(" and ");
       const el = document.createElement("div"); el.innerHTML = `<p style="margin:0;font-weight:700">New in the Principal’s inbox: ${bits}.</p><p style="margin:8px 0 0"><a class="btn" href="messages.html#lead">Open the Principal’s inbox</a></p>`; placeNote(el);
     } else {
+      try { const mq = await sb.from("lead_meetings").select("id").eq("staff_id", p.id).eq("status", "offered"); if (!mq.error && mq.data && mq.data.length) { const el = document.createElement("div"); el.innerHTML = `<p style="margin:0;font-weight:700">The principal would like to meet you. Please choose a time.</p><p style="margin:8px 0 0"><a class="btn" href="messages.html#tolead">Choose a time</a></p>`; placeNote(el); } } catch (_) {}
       const { data, error } = await sb.from("lead_threads").select("id").eq("staff_id", p.id).gt("staff_unread", 0); if (error || !data || !data.length) return;
       const el = document.createElement("div"); el.innerHTML = `<p style="margin:0;font-weight:700">The principal replied to your message${data.length === 1 ? "" : "s"} (${data.length}).</p><p style="margin:8px 0 0"><a class="btn" href="messages.html#tolead">Read the reply</a></p>`; placeNote(el);
     }

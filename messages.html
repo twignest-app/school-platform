@@ -152,7 +152,7 @@ function fail(t){ app.innerHTML = `<div class="card"><div class="msg">${esc(t)}<
   draw();
 })();
 function draw(){
-  app.innerHTML = `<div class="phead"><div><h1 class="ptitle">Messages</h1><p class="note">${esc(school.name)} · Messages from parents, and news for families.</p></div><a class="btn ghost" href="parents.html#pp">Invite parents</a></div>
+  app.innerHTML = `<div class="phead"><div><h1 class="ptitle">Messages</h1><p class="note">${esc(school.name)} · Messages from parents, and news for families.</p></div>${HEAD ? "" : '<a class="btn ghost" href="parents.html#pp">Invite parents</a>'}</div>
     <div class="tabs" role="tablist">${TABS().map(([k, l]) => `<button class="tab" role="tab" aria-selected="${ui.tab === k}" data-tab="${k}">${l}</button>`).join("")}</div><div id="pane"><p class="note">Loading…</p></div>`;
   app.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { ui.tab = b.dataset.tab; ui.open = null; ui.lopen = null; draw(); });
   ui.tab === "lead" ? (ui.open ? thread(ui.open) : ui.lopen ? leadThread(ui.lopen) : leadPane()) : ui.tab === "tolead" ? (ui.lopen ? leadThread(ui.lopen) : toLeadPane()) : ui.tab === "messages" ? (ui.open ? thread(ui.open) : inbox()) : ui.tab === "meet" ? meetPane() : newsPane();
@@ -248,8 +248,14 @@ async function toLeadPane(){
   if (r.error) { pane.innerHTML = NEEDSQL; return; }
   pane.innerHTML = `<form class="card" id="tf"><h2>Message the principal</h2><p class="note" style="margin-top:0">A private message to the principal and vice principal. Only they can read it.</p>
       <label class="f">Subject <input type="text" id="ts" maxlength="150" required></label><label class="f">Message <textarea id="tb" rows="4" required></textarea></label><p style="margin:8px 0 0"><button class="btn">Send</button></p></form>
+    <div id="mymeet"></div>
     <div class="card"><h2>My messages to the principal</h2>${(r.data || []).length ? r.data.map(x => `<div class="thr" data-lt="${x.id}"><div><b>${esc(x.subject)}</b> ${x.status === "closed" ? '<span class="tag other">Closed</span>' : ""}<br><span class="note">${ago(x.last_at)}</span></div><div>${x.staff_unread ? `<span class="dot">${x.staff_unread}</span>` : ""}</div></div>`).join("") : '<p class="note" style="margin:0">No messages yet.</p>'}</div>`;
   pane.querySelectorAll("[data-lt]").forEach(x => x.onclick = () => { ui.lopen = x.dataset.lt; leadThread(ui.lopen); });
+  { const q = await sb.from("lead_meetings").select("*").eq("staff_id", me.id).in("status", ["offered", "confirmed"]).order("created_at", { ascending: false }); const L = q.error ? [] : q.data || [];
+    const at = d => new Date(d).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }), MODE = { in_person: "At school", online: "Online" };
+    const mm = document.getElementById("mymeet"); if (mm && L.length) { mm.innerHTML = `<div class="card"><h2>Meetings with the principal</h2>${L.map(x => `<div style="border-top:1px solid var(--line);padding:12px 0"><b>${esc(x.reason)}</b><p class="note" style="margin:2px 0">${MODE[x.mode] || ""}${x.place ? " · " + esc(x.place) : ""} · ${x.minutes} minutes · from ${esc(staffN[x.created_by] || "the principal")}</p>
+        ${x.status === "confirmed" ? `<p style="margin:6px 0 0;font-weight:800">Booked: ${at(x.chosen)}</p>` : `<p class="note" style="margin:6px 0 4px">Choose a time:</p><div class="row" style="gap:6px;flex-wrap:wrap">${(x.offered || []).map(o => `<button class="btn ghost small" data-smp="${x.id}|${o}">${at(o)}</button>`).join("")}</div>`}</div>`).join("")}</div>`;
+      mm.querySelectorAll("[data-smp]").forEach(b => b.onclick = async () => { const [id, o] = b.dataset.smp.split("|"); const { error } = await sb.rpc("staff_meeting_choose", { p_meeting: id, p_at: o }); if (error) return toast(error.message); toast("Booked. It’s on your Calendar."); toLeadPane(); }); } }
   document.getElementById("tf").onsubmit = async e => { e.preventDefault();
     const { data, error } = await sb.rpc("lead_staff_send", { p_thread: null, p_staff: null, p_subject: document.getElementById("ts").value, p_body: document.getElementById("tb").value });
     if (error) return toast(/lead_staff_send/.test(error.message) ? "Please run the Principal messages update in Supabase first." : error.message); toast("Sent to the principal."); ui.lopen = data; leadThread(data); };
@@ -275,20 +281,61 @@ async function meetPane(){
   if (ids.length) { const { data } = await sb.from("students").select("id,full_name,class_id").in("id", ids); (data || []).forEach(s => names[s.id] = s); }
   const MODE = { in_person: "At school", phone: "Phone", online: "Online" }, ST = { requested: ["Needs times", "gt"], offered: ["Waiting for the parent", "eal"], confirmed: ["Booked", "eal"], declined: ["Declined", "other"], cancelled: ["Cancelled", "other"] };
   const at = d => new Date(d).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-  pane.innerHTML = `<div class="card"><h2>Meeting requests</h2><p class="note" style="margin-top:0">Parents ask for a meeting in their portal. Offer up to 3 times; they choose one, and it appears on your Calendar.</p>
-    ${list.length ? list.map(x => { const s = names[x.student_id] || {}; return `<div style="border-top:1px solid var(--line);padding:12px 0"><div class="row" style="justify-content:space-between"><b>${esc(x.parent_name || "Parent")} · about ${esc(s.full_name || "")} (${esc(cls(s.class_id).name || "")})</b><span class="tag ${ST[x.status][1]}">${ST[x.status][0]}</span></div>
+  let SM = []; if (HEAD) { const q = await sb.from("lead_meetings").select("*").eq("school_id", school.id).order("created_at", { ascending: false }).limit(100); SM = q.error ? null : q.data || []; }
+  const SST = { offered: ["Waiting for them to choose", "eal"], confirmed: ["Booked", "eal"], cancelled: ["Cancelled", "other"] };
+  pane.innerHTML = `${HEAD ? `<div class="card"><div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px"><h2 style="margin:0">Request a meeting</h2><span class="row" style="gap:6px"><button class="btn small" id="rqp">With parents</button><button class="btn ghost small" id="rqs">With a member of staff</button></span></div>
+      <p class="note" style="margin:6px 0 0">Offer up to 3 times. They choose one, and it appears on the Calendar.</p><div id="rqbox"></div></div>` : ""}
+    <div class="card"><h2>Meeting requests</h2><p class="note" style="margin-top:0">Parents ask for a meeting in their portal. Offer up to 3 times; they choose one, and it appears on your Calendar.</p>
+    ${list.length ? list.map(x => { const s = names[x.student_id] || {}; return `<div style="border-top:1px solid var(--line);padding:12px 0"><div class="row" style="justify-content:space-between"><b>${esc(x.parent_name || "Parent")} · about ${esc(s.full_name || "")} (${esc(cls(s.class_id).name || "")})${x.from_school ? ' <span class="tag other">Asked by the school</span>' : ""}</b><span class="tag ${ST[x.status][1]}">${ST[x.status][0]}</span></div>
       <p style="margin:4px 0">${esc(x.reason)}</p><p class="note" style="margin:0">${MODE[x.mode] || ""}${x.prefs ? " · Suits them: " + esc(x.prefs) : ""} · to ${esc(x.teacher_id ? staffN[x.teacher_id] || "a teacher" : "School office")} · asked ${new Date(x.created_at).toLocaleDateString("en-GB")}</p>
       ${x.status === "confirmed" ? `<p style="margin:6px 0 0;font-weight:800">${at(x.chosen)}${x.place ? " · " + esc(x.place) : ""}</p>` : ""}
       ${x.status === "offered" ? `<p class="note" style="margin:6px 0 0">Offered: ${(x.offered || []).map(at).join(" · ")}</p>` : ""}
       ${x.status === "requested" && (lead || x.teacher_id === me.id) ? `<div data-off="${x.id}" style="display:grid;gap:6px;margin-top:8px"><div class="row">${[0, 1, 2].map(k => `<input type="datetime-local" data-t="${k}" style="max-width:230px">`).join("")}</div>
         <div class="row"><input type="text" data-pl placeholder="${x.mode === "online" ? "Meeting link" : x.mode === "phone" ? "We’ll call you on…" : "Where, e.g. Grade 2 classroom"}" style="max-width:300px"><input type="text" data-nt placeholder="A note for the parent (optional)" style="flex:1;min-width:200px"></div>
-        <div class="row"><button class="btn small" data-send="${x.id}">Offer these times</button><button class="btn ghost small" data-dec="${x.id}">I’ll contact them instead</button></div></div>` : ""}</div>`; }).join("") : '<p class="note" style="margin:0">No meeting requests.</p>'}</div>`;
+        <div class="row"><button class="btn small" data-send="${x.id}">Offer these times</button><button class="btn ghost small" data-dec="${x.id}">I’ll contact them instead</button></div></div>` : ""}</div>`; }).join("") : '<p class="note" style="margin:0">No meeting requests.</p>'}</div>
+    ${HEAD ? `<div class="card"><h2>Meetings with staff</h2>${SM === null ? '<p class="note" style="margin:0">Staff meetings need the Principal meetings update in Supabase.</p>' : SM.length ? SM.map(x => `<div style="border-top:1px solid var(--line);padding:12px 0"><div class="row" style="justify-content:space-between"><b>${esc(staffN[x.staff_id] || x.staff_name || "Staff")}</b><span class="tag ${(SST[x.status] || ["", "other"])[1]}">${(SST[x.status] || [x.status])[0]}</span></div>
+      <p style="margin:4px 0">${esc(x.reason)}</p><p class="note" style="margin:0">${MODE[x.mode] || ""}${x.place ? " · " + esc(x.place) : ""} · asked ${new Date(x.created_at).toLocaleDateString("en-GB")}</p>
+      ${x.status === "confirmed" ? `<p style="margin:6px 0 0;font-weight:800">${at(x.chosen)}</p>` : x.status === "offered" ? `<p class="note" style="margin:6px 0 0">Offered: ${(x.offered || []).map(at).join(" · ")}</p>` : ""}
+      ${["offered", "confirmed"].includes(x.status) ? `<p style="margin:6px 0 0"><button class="btn ghost small" data-smc="${x.id}">Cancel the meeting</button></p>` : ""}</div>`).join("") : '<p class="note" style="margin:0">No meetings with staff yet.</p>'}</div>` : ""}`;
+  if (HEAD) { document.getElementById("rqp").onclick = () => reqMeeting("p"); document.getElementById("rqs").onclick = () => reqMeeting("s");
+    pane.querySelectorAll("[data-smc]").forEach(b => b.onclick = async () => { if (!confirm("Cancel this meeting?")) return; const { error } = await sb.rpc("staff_meeting_cancel", { p_meeting: b.dataset.smc }); if (error) return toast(error.message); meetPane(); }); }
   pane.querySelectorAll("[data-send]").forEach(b => b.onclick = async () => { const box = pane.querySelector(`[data-off="${b.dataset.send}"]`), times = [...box.querySelectorAll("[data-t]")].map(i => i.value).filter(Boolean).map(v => new Date(v).toISOString());
     if (!times.length) return toast("Add at least one time.");
     const { error } = await sb.from("pm_meetings").update({ status: "offered", offered: times, place: box.querySelector("[data-pl]").value.trim() || null, staff_note: box.querySelector("[data-nt]").value.trim() || null, updated_at: new Date().toISOString() }).eq("id", b.dataset.send);
     if (error) return toast(error.message); toast("Sent. The parent will choose a time in their portal."); meetPane(); });
   pane.querySelectorAll("[data-dec]").forEach(b => b.onclick = async () => { const n = prompt("A short note for the parent (for example: I’ll call you tomorrow)", ""); if (n === null) return;
     { const { error: saveErr } = await sb.from("pm_meetings").update({ status: "declined", staff_note: n.trim() || null, updated_at: new Date().toISOString() }).eq("id", b.dataset.dec); if (saveErr) return alert("This wasn’t saved: " + saveErr.message); } meetPane(); });
+}
+/* the principal asks parents or a member of staff for a meeting */
+async function reqMeeting(kind){
+  const box = document.getElementById("rqbox"); box.innerHTML = '<p class="note">Loading…</p>';
+  const st = kind === "p" ? (await sb.from("students").select("id,full_name,class_id").eq("school_id", school.id).eq("archived", false).order("full_name")).data || [] : [], sel = new Set();
+  const timesHtml = `<div class="row" style="gap:6px;flex-wrap:wrap">${[0, 1, 2].map(k => `<input type="datetime-local" data-mt="${k}" style="max-width:230px">`).join("")}</div>`;
+  box.innerHTML = `<form id="rqf" class="box" style="margin-top:10px;display:grid;gap:8px"><b>${kind === "p" ? "Meeting with parents" : "Meeting with a member of staff"}</b>
+    ${kind === "p" ? `<div class="row" style="gap:6px;flex-wrap:wrap"><select id="mcl" style="width:auto"><option value="">Add a class…</option>${classes.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("")}</select><input type="search" id="mq" placeholder="Search a child…" style="flex:1;min-width:160px"><button type="button" class="btn ghost small" id="mcx">Clear</button><span class="note" id="mn">0 families chosen</span></div>
+      <div id="ml" style="max-height:200px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:4px 8px"></div><p class="note" style="margin:0">Each family gets its own meeting and chooses one of the times.</p>`
+      : `<select id="mst" required><option value="">Choose a member of staff…</option>${Object.entries(staffN).filter(([id]) => id !== me.id).sort((a, b) => String(a[1]).localeCompare(String(b[1]))).map(([id, n]) => `<option value="${esc(id)}">${esc(n || "")}</option>`).join("")}</select>`}
+    <textarea id="mr" rows="2" required placeholder="What is the meeting about?"></textarea>
+    <span class="note">Times to offer (they choose one)</span>${timesHtml}
+    <div class="row" style="gap:6px;flex-wrap:wrap"><select id="mmd" style="width:auto"><option value="in_person">At school</option>${kind === "p" ? '<option value="phone">Phone</option>' : ""}<option value="online">Online</option></select><input type="text" id="mpl" placeholder="Where, or the meeting link" style="flex:1;min-width:200px"><select id="mmin" style="width:auto">${[15, 20, 30, 45, 60].map(m => `<option value="${m}" ${m === 20 ? "selected" : ""}>${m} minutes</option>`).join("")}</select></div>
+    <div class="row" style="gap:6px;justify-content:flex-end"><button type="button" class="btn ghost" id="mcan">Cancel</button><button class="btn">Send the request</button></div></form>`;
+  if (kind === "p") {
+    const list = () => { const q = document.getElementById("mq").value.toLowerCase(); document.getElementById("ml").innerHTML = st.filter(s => !q || s.full_name.toLowerCase().includes(q)).slice(0, 300).map(s => `<label style="display:flex;gap:8px;padding:4px 0"><input type="checkbox" data-ms="${esc(s.id)}" ${sel.has(String(s.id)) ? "checked" : ""}> ${esc(s.full_name)} <span class="note">${esc(cls(s.class_id).name || "")}</span></label>`).join("");
+      document.querySelectorAll("[data-ms]").forEach(x => x.onchange = () => { x.checked ? sel.add(x.dataset.ms) : sel.delete(x.dataset.ms); cnt(); }); };
+    const cnt = () => document.getElementById("mn").textContent = `${sel.size} famil${sel.size === 1 ? "y" : "ies"} chosen`;
+    document.getElementById("mq").oninput = list; list();
+    document.getElementById("mcl").onchange = e => { st.filter(s => String(s.class_id) === e.target.value).forEach(s => sel.add(String(s.id))); e.target.value = ""; list(); cnt(); };
+    document.getElementById("mcx").onclick = () => { sel.clear(); list(); cnt(); };
+  }
+  document.getElementById("mcan").onclick = () => box.innerHTML = "";
+  document.getElementById("rqf").onsubmit = async e => { e.preventDefault();
+    const times = [...box.querySelectorAll("[data-mt]")].map(i => i.value).filter(Boolean).map(v => new Date(v).toISOString()); if (!times.length) return toast("Add at least one time.");
+    const btn = e.target.querySelector("button:not([type])"); if (btn.disabled) return; btn.disabled = true;
+    const common = { p_reason: document.getElementById("mr").value, p_times: times, p_mode: document.getElementById("mmd").value, p_place: document.getElementById("mpl").value.trim() || null, p_minutes: +document.getElementById("mmin").value };
+    const { data, error } = kind === "p" ? (sel.size ? await sb.rpc("lead_meeting_parents", Object.assign({ p_students: [...sel] }, common)) : { error: { message: "Choose at least one family." } })
+      : await sb.rpc("lead_meeting_staff", Object.assign({ p_staff: document.getElementById("mst").value }, common));
+    btn.disabled = false; if (error) return toast(/lead_meeting/.test(error.message) ? "Please run the Principal meetings update in Supabase first." : error.message);
+    toast(kind === "p" ? `Sent to ${data || 0} parent${data === 1 ? "" : "s"}. They choose a time in their portal.` : "Sent. They choose a time in Messages."); meetPane(); };
 }
 async function newsPane(){
   const pane = document.getElementById("pane");
