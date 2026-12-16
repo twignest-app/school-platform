@@ -21,7 +21,9 @@ const stepOf = k => ladder()[Math.min(k || 0, MAXSTEP()) - 1] || {};
 const calmText = () => { const d = S().down; return d % 7 === 0 ? (d / 7 === 1 ? "one calm week" : d / 7 + " calm weeks") : d + " calm days"; };
 try { rebuildSteps(); } catch (_) {}
 const POSITIVE_TIPS = ["Praise a child nearby who’s getting it right", "A calm, quiet reminder of the expectation", "Give a choice: “You can … or …”", "A reset moment, or the calm corner", "Catch them being good later today"];
-let files = {}, bhLog = [], setupGrades = [], STAFF = {};
+let files = {}, bhLog = [], setupGrades = [], STAFF = {}, CST = {};
+/* a child on a daily card, even if they are not in my own class list */
+const stuOf = id => studs.find(x => String(x.id) === String(id)) || CST[String(id)];
 const S = () => Object.assign({ grades: null, s2: 3, s3: 5, window: 28, down: 28 }, cfg.steps || {});
 const stepGrades = () => { const g = S().grades; if (g && g.length) return g; return setupGrades.filter(x => /(^|\D)(4|5)(\D|$)/.test(x.name)).map(x => x.id); };
 const inSteps = s => { const c = classes.find(x => String(x.id) === String(s.class_id)); return !!(c && stepGrades().includes(c.grade_id)); };
@@ -254,7 +256,7 @@ const TTB = { loaded: false, periods: [], days: [], subjects: [], slots: [] };
 const dowOf = d => new Date(d + "T00:00:00").getDay() || 7;
 const subjName = id => ((TTB.subjects || []).find(s => String(s.id) === String(id)) || {}).name || "";
 function rowsForDay(c, d){
-  const s = studs.find(x => String(x.id) === String(c.student_id)); if (!s) return null;
+  const s = stuOf(c.student_id); if (!s) return null;
   const day = dowOf(d), mine = TTB.slots.filter(x => String(x.class_id) === String(s.class_id) && +x.day === day);
   if (!TTB.periods.length || !TTB.slots.some(x => String(x.class_id) === String(s.class_id))) return null;
   if (!(TTB.days || []).includes(day)) return [];
@@ -267,6 +269,7 @@ async function cardsLoad(){
   const sid = String(school.id);
   const [a, b, c] = await Promise.all([sb.from("bh_cards").select("*").eq("school_id", sid).order("start_on", { ascending: false }), sb.from("bh_card_scores").select("*").eq("school_id", sid).gte("day", ymd(new Date(Date.now() - 60 * 864e5))), sb.from("bh_card_days").select("*").eq("school_id", sid).gte("day", ymd(new Date(Date.now() - 60 * 864e5)))]);
   if (a.error) return false; cards = a.data || []; cScores = b.data || []; cDays = c.data || [];
+  try { const r = await sb.rpc("bh_card_log"); if (!r.error && r.data) { cards = r.data.cards || cards; cScores = r.data.scores || cScores; cDays = r.data.days || cDays; CST = {}; (r.data.students || []).forEach(s => CST[String(s.id)] = s); } } catch (_) {}
   if (!TTB.loaded) { TTB.loaded = true; try { const st = await sb.from("school_setups").select("config").eq("school_id", school.id).order("updated_at", { ascending: false }).limit(1); const C = (st.data && st.data[0] && st.data[0].config) || {};
     /* same default days and periods as the Timetable page, when the school hasn't changed them */
     const P = (id, name, start, end, brk, days) => ({ id, name, start, end, brk: !!brk, days: days || [1, 2, 3, 4, 5] });
@@ -324,7 +327,7 @@ function printCards(list, d){
   const w = window.open("", "_blank"); if (!w) return toast("Please allow pop-ups to print.");
   const e = x => String(x == null ? "" : x).replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
   const dl = x => new Date(x + "T00:00:00").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" }), dn = dl(d || ymd(new Date())), D0 = d;
-  const pages = list.map(it => { const c = it.c || it, d = it.d || D0, dn = dl(d), s = studs.find(x => String(x.id) === c.student_id) || {}, rows = rowsOrSessions(c, d), tt = !!rowsForDay(c, d), p = dayPct(c, d), dr = cDays.find(x => x.card_id === c.id && x.day === d) || {};
+  const pages = list.map(it => { const c = it.c || it, d = it.d || D0, dn = dl(d), s = stuOf(c.student_id) || {}, rows = rowsOrSessions(c, d), tt = !!rowsForDay(c, d), p = dayPct(c, d), dr = cDays.find(x => x.card_id === c.id && x.day === d) || {};
     const cn = (classes.find(x => String(x.id) === String(s.class_id)) || {}).name || "";
     return `<section><div class="hd"><div><h1>Daily card · ${e(s.full_name)}</h1><p>${e(cn)} · ${e(dn)}</p><p>Goal ${e(c.goal)}% · until ${e(fmt(c.end_on))}</p></div><div class="sc"><b>${p.pct == null ? "–" : p.pct + "%"}</b>${dr.star ? "<br>Star day!" : ""}</div></div>
       ${rows.length ? `<table><tr><th>${tt ? "Lesson" : "Part of the day"}</th>${c.targets.map(x => `<th>${e(x)}</th>`).join("")}<th>Teacher’s initials</th></tr>
@@ -346,13 +349,14 @@ function printCards(list, d){
 async function cardLogPane(pane){
   pane.innerHTML = '<div class="card"><p class="note">Loading the card log…</p></div>';
   const sid = String(school.id);
-  const [a, b] = await Promise.all([sb.from("bh_card_scores").select("*").eq("school_id", sid), sb.from("bh_card_days").select("*").eq("school_id", sid)]);
-  if (!a.error) cScores = a.data || []; if (!b.error) cDays = b.data || [];
-  const INC = canCard(), today = ymd(new Date()), stOf = c => studs.find(x => String(x.id) === c.student_id);
+  if (!Object.keys(CST).length) { const [a, b] = await Promise.all([sb.from("bh_card_scores").select("*").eq("school_id", sid), sb.from("bh_card_days").select("*").eq("school_id", sid)]);
+    if (!a.error) cScores = a.data || []; if (!b.error) cDays = b.data || []; }
+  const INC = canCard(), today = ymd(new Date()), stOf = c => stuOf(c.student_id);
   const clsName = id => (classes.find(x => String(x.id) === String(id)) || {}).name || "";
   const isClassT = c => { const s = stOf(c); return !!s && typeof myClassIds !== "undefined" && myClassIds.includes(String(s.class_id)); };
   const teaches = c => { const s = stOf(c); return !!s && TTB.slots.some(x => String(x.class_id) === String(s.class_id) && x.teacher_id === me.id); };
-  const list = cards.filter(c => stOf(c) && (INC || lead || isClassT(c) || teaches(c)));
+  /* every card in the school, for every member of staff (view only) */
+  const list = cards.filter(c => stOf(c));
   const daysOf = c => [...new Set(cScores.filter(x => x.card_id === c.id).map(x => x.day).concat(cDays.filter(x => x.card_id === c.id).map(x => x.day)))].sort();
   const stat = c => c.status === "ended" ? ({ down: ["Targets met", "var(--sage)"], same: ["Some progress", "var(--amber)"], up: ["More support needed", "#B4473A"] }[c.outcome] || ["Ended", "var(--muted)"]) : c.end_on < today ? ["Finished, review due", "var(--amber)"] : ["Running", "var(--plum)"];
   const sum = c => { const ds = daysOf(c).map(k => dayPct(c, k)).filter(p => p.pct != null), stars = cDays.filter(x => x.card_id === c.id && x.star).length; return { n: ds.length, avg: ds.length ? Math.round(ds.reduce((s, p) => s + p.pct, 0) / ds.length) : null, stars }; };
@@ -366,7 +370,7 @@ async function cardLogPane(pane){
         <select id="lpk" style="width:auto"><option value="sum">Summary: one page per card</option><option value="all">Every day: one page per day</option></select><button class="btn small" id="lpsel" data-mine="1" disabled>Print selected</button></div>` : ""}
       ${list.length ? `<div class="tablewrap"><table class="reg"><tr><th></th><th>Child</th><th>Class</th><th>Dates</th><th>Targets</th><th>Days scored</th><th>Average</th><th>Star days</th><th>Result</th><th></th></tr>
         ${list.map(c => { const s = stOf(c), m = sum(c), st = stat(c), k = c.status === "ended" && c.outcome === "down" ? "met" : c.status === "ended" || c.end_on < today ? "fin" : "run";
-          return `<tr data-lname="${esc(s.full_name.toLowerCase())}" data-lcls="${esc(String(s.class_id || ""))}" data-lst="${k}"><td><input type="checkbox" data-lsel="${c.id}" ${LSEL.has(c.id) ? "checked" : ""} aria-label="Choose ${esc(s.full_name)}"></td><td><b>${esc(s.full_name)}</b></td><td>${esc(clsName(s.class_id))}</td><td style="white-space:nowrap">${fmt(c.start_on)} to ${fmt(c.end_on)}</td><td style="font-size:13px">${c.targets.map(esc).join("<br>")}</td>
+          return `<tr data-lname="${esc(s.full_name.toLowerCase())}" data-lcls="${esc(String(s.class_id || ""))}" data-lst="${k}"><td><input type="checkbox" data-lsel="${c.id}" ${LSEL.has(c.id) ? "checked" : ""} aria-label="Choose ${esc(s.full_name)}"></td><td><b>${esc(s.full_name)}</b>${s.archived ? ' <span class="note">(left)</span>' : ""}</td><td>${esc(clsName(s.class_id))}</td><td style="white-space:nowrap">${fmt(c.start_on)} to ${fmt(c.end_on)}</td><td style="font-size:13px">${c.targets.map(esc).join("<br>")}</td>
             <td>${m.n}</td><td><b style="color:${m.avg == null ? "var(--muted)" : m.avg >= c.goal ? "var(--sage)" : "var(--amber)"}">${m.avg == null ? "–" : m.avg + "%"}</b> <span class="note">goal ${c.goal}%</span></td><td>${m.stars}</td><td><b style="color:${st[1]}">${st[0]}</b></td>
             <td style="white-space:nowrap"><button class="btn ghost small" data-lview="${c.id}" data-mine="1">View</button> <button class="btn ghost small" data-lprint="${c.id}" data-mine="1">Print</button></td></tr>`; }).join("")}</table></div><p class="note" id="lnone" style="display:none">No cards match.</p>`
         : '<p class="note" style="margin:0">No daily cards yet.</p>'}</div>`;
@@ -417,7 +421,7 @@ async function cardsPane(){
   if (!Object.keys(files).length) { try { await stepsLoad(); } catch (_) {} }
   if (ui.cview === "log") return cardLogPane(pane);
   ui.cday = ui.cday || ymd(new Date()); const d = ui.cday, INC = canCard(), day = dowOf(d);
-  const stOf = c => studs.find(x => String(x.id) === c.student_id);
+  const stOf = c => stuOf(c.student_id);
   const teachesToday = c => { const s = stOf(c); return !!s && TTB.slots.some(x => String(x.class_id) === String(s.class_id) && +x.day === day && x.teacher_id === me.id); };
   const isClassT = c => { const s = stOf(c); return !!s && typeof myClassIds !== "undefined" && myClassIds.includes(String(s.class_id)); };
   /* who may mark a lesson: the teacher of that lesson; the class teacher for lessons with no teacher set; the inclusion team for any lesson */
@@ -474,7 +478,7 @@ async function cardsPane(){
     const i = cScores.findIndex(x => x.card_id === cid && x.day === d && x.session === se && x.target_idx === +ti); const row = { card_id: cid, day: d, session: se, target_idx: +ti, score: +v }; i >= 0 ? cScores[i] = row : cScores.push(row);
     const p = dayPct(c, d), dr = cDays.find(x => x.card_id === cid && x.day === d) || {}, star = p.done && p.pct >= c.goal;
     if (star !== !!dr.star) { await sb.from("bh_card_days").upsert({ card_id: cid, day: d, school_id: String(school.id), student_id: c.student_id, star, comment: dr.comment || null }, { onConflict: "card_id,day" });
-      if (star && c.merit_on_star) { const s = studs.find(x => String(x.id) === c.student_id); await sb.from("behaviour_events").insert({ school_id: school.id, student_id: s.id, class_id: s.class_id, kind: "merit", category: "Star day", points: 1, happened_on: d, logged_by: me.id }); if (typeof party === "function") party("Star day", 1, 1); } }
+      if (star && c.merit_on_star) { const s = stuOf(c.student_id); await sb.from("behaviour_events").insert({ school_id: school.id, student_id: s.id, class_id: s.class_id, kind: "merit", category: "Star day", points: 1, happened_on: d, logged_by: me.id }); if (typeof party === "function") party("Star day", 1, 1); } }
     await cardsLoad(); cardsPane(); });
   pane.querySelectorAll("[data-cms]").forEach(b => b.onclick = async () => { const c = cards.find(x => x.id === b.dataset.cms), dr = cDays.find(x => x.card_id === c.id && x.day === d) || {};
     const { error } = await sb.from("bh_card_days").upsert({ card_id: c.id, day: d, school_id: String(school.id), student_id: c.student_id, comment: pane.querySelector(`[data-cm="${c.id}"]`).value.trim() || null, star: dr.star || false }, { onConflict: "card_id,day" });
