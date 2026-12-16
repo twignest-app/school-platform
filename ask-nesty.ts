@@ -81,7 +81,6 @@ HOW TO
 - Staff join a school with the school code from their school leader, then a school leader approves them.
 - Forgot password: use "Forgot your password?" on the sign-in screen.
 - Plans and prices: see the "Plans" section of nestopia.school (the current plans are listed below if available).
-- Founders: Fatma Elzahraa Nabil, Mona Abushousha and Salma Farid (see "Founders" on the home page).
 - Privacy: see nestopia.school/privacy.html, terms.html and dpa.html (data processing agreement). Sensitive information such as ID
   photos and medical details is only seen by the people who need it (for example ID photos: the parent and school leaders or office).
 
