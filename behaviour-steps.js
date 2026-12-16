@@ -323,8 +323,8 @@ function endCard(s, c){
 function printCards(list, d){
   const w = window.open("", "_blank"); if (!w) return toast("Please allow pop-ups to print.");
   const e = x => String(x == null ? "" : x).replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
-  const dn = new Date(d + "T00:00:00").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
-  const pages = list.map(c => { const s = studs.find(x => String(x.id) === c.student_id) || {}, rows = rowsOrSessions(c, d), tt = !!rowsForDay(c, d), p = dayPct(c, d), dr = cDays.find(x => x.card_id === c.id && x.day === d) || {};
+  const dl = x => new Date(x + "T00:00:00").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" }), dn = dl(d || ymd(new Date())), D0 = d;
+  const pages = list.map(it => { const c = it.c || it, d = it.d || D0, dn = dl(d), s = studs.find(x => String(x.id) === c.student_id) || {}, rows = rowsOrSessions(c, d), tt = !!rowsForDay(c, d), p = dayPct(c, d), dr = cDays.find(x => x.card_id === c.id && x.day === d) || {};
     const cn = (classes.find(x => String(x.id) === String(s.class_id)) || {}).name || "";
     return `<section><div class="hd"><div><h1>Daily card · ${e(s.full_name)}</h1><p>${e(cn)} · ${e(dn)}</p><p>Goal ${e(c.goal)}% · until ${e(fmt(c.end_on))}</p></div><div class="sc"><b>${p.pct == null ? "–" : p.pct + "%"}</b>${dr.star ? "<br>Star day!" : ""}</div></div>
       ${rows.length ? `<table><tr><th>${tt ? "Lesson" : "Part of the day"}</th>${c.targets.map(x => `<th>${e(x)}</th>`).join("")}<th>Teacher’s initials</th></tr>
@@ -342,10 +342,59 @@ function printCards(list, d){
   w.document.close();
 }
 
+/* Card log: every daily card ever started (running, finished, targets met), for the teachers of the child, the inclusion team and leaders */
+async function cardLogPane(pane){
+  pane.innerHTML = '<div class="card"><p class="note">Loading the card log…</p></div>';
+  const sid = String(school.id);
+  const [a, b] = await Promise.all([sb.from("bh_card_scores").select("*").eq("school_id", sid), sb.from("bh_card_days").select("*").eq("school_id", sid)]);
+  if (!a.error) cScores = a.data || []; if (!b.error) cDays = b.data || [];
+  const INC = canCard(), today = ymd(new Date()), stOf = c => studs.find(x => String(x.id) === c.student_id);
+  const clsName = id => (classes.find(x => String(x.id) === String(id)) || {}).name || "";
+  const isClassT = c => { const s = stOf(c); return !!s && typeof myClassIds !== "undefined" && myClassIds.includes(String(s.class_id)); };
+  const teaches = c => { const s = stOf(c); return !!s && TTB.slots.some(x => String(x.class_id) === String(s.class_id) && x.teacher_id === me.id); };
+  const list = cards.filter(c => stOf(c) && (INC || lead || isClassT(c) || teaches(c)));
+  const daysOf = c => [...new Set(cScores.filter(x => x.card_id === c.id).map(x => x.day).concat(cDays.filter(x => x.card_id === c.id).map(x => x.day)))].sort();
+  const stat = c => c.status === "ended" ? ({ down: ["Targets met", "var(--sage)"], same: ["Some progress", "var(--amber)"], up: ["More support needed", "#B4473A"] }[c.outcome] || ["Ended", "var(--muted)"]) : c.end_on < today ? ["Finished, review due", "var(--amber)"] : ["Running", "var(--plum)"];
+  const sum = c => { const ds = daysOf(c).map(k => dayPct(c, k)).filter(p => p.pct != null), stars = cDays.filter(x => x.card_id === c.id && x.star).length; return { n: ds.length, avg: ds.length ? Math.round(ds.reduce((s, p) => s + p.pct, 0) / ds.length) : null, stars }; };
+  const clsIds = [...new Set(list.map(c => String(stOf(c).class_id || "")))].filter(Boolean).sort((x, y) => clsName(x).localeCompare(clsName(y), undefined, { numeric: true }));
+  pane.innerHTML = `<div class="card"><div class="row" style="justify-content:space-between"><h2>Daily cards</h2><span class="row" style="gap:6px;margin-left:auto"><button class="btn ghost small" data-cv="day" data-mine="1">Cards for the day</button><button class="btn small" data-cv="log" data-mine="1">Card log</button></span></div>
+      <p class="note" style="margin:0">Every daily card is kept here, including finished cards and cards where the targets were met.</p></div>
+    <div class="card"><div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:10px"><input type="search" id="lq" placeholder="Search by name…" value="${esc(ui.lq || "")}" style="flex:1;min-width:180px"><select id="lcls" style="width:auto"><option value="">All classes</option>${clsIds.map(id => `<option value="${esc(id)}" ${ui.lcls === id ? "selected" : ""}>${esc(clsName(id))}</option>`).join("")}</select>
+      <select id="lst" style="width:auto"><option value="">All cards</option><option value="run" ${ui.lst === "run" ? "selected" : ""}>Running</option><option value="fin" ${ui.lst === "fin" ? "selected" : ""}>Finished</option><option value="met" ${ui.lst === "met" ? "selected" : ""}>Targets met</option></select></div>
+      ${list.length ? `<div class="tablewrap"><table class="reg"><tr><th>Child</th><th>Class</th><th>Dates</th><th>Targets</th><th>Days scored</th><th>Average</th><th>Star days</th><th>Result</th><th></th></tr>
+        ${list.map(c => { const s = stOf(c), m = sum(c), st = stat(c), k = c.status === "ended" && c.outcome === "down" ? "met" : c.status === "ended" || c.end_on < today ? "fin" : "run";
+          return `<tr data-lname="${esc(s.full_name.toLowerCase())}" data-lcls="${esc(String(s.class_id || ""))}" data-lst="${k}"><td><b>${esc(s.full_name)}</b></td><td>${esc(clsName(s.class_id))}</td><td style="white-space:nowrap">${fmt(c.start_on)} to ${fmt(c.end_on)}</td><td style="font-size:13px">${c.targets.map(esc).join("<br>")}</td>
+            <td>${m.n}</td><td><b style="color:${m.avg == null ? "var(--muted)" : m.avg >= c.goal ? "var(--sage)" : "var(--amber)"}">${m.avg == null ? "–" : m.avg + "%"}</b> <span class="note">goal ${c.goal}%</span></td><td>${m.stars}</td><td><b style="color:${st[1]}">${st[0]}</b></td>
+            <td style="white-space:nowrap"><button class="btn ghost small" data-lview="${c.id}" data-mine="1">View</button> <button class="btn ghost small" data-lprint="${c.id}" data-mine="1">Print</button></td></tr>`; }).join("")}</table></div><p class="note" id="lnone" style="display:none">No cards match.</p>`
+        : '<p class="note" style="margin:0">No daily cards yet.</p>'}</div>`;
+  const flt = () => { const q = (ui.lq || "").trim().toLowerCase(); let n = 0; pane.querySelectorAll("[data-lname]").forEach(r => { const ok = (!q || r.dataset.lname.includes(q)) && (!ui.lcls || r.dataset.lcls === ui.lcls) && (!ui.lst || r.dataset.lst === ui.lst); r.style.display = ok ? "" : "none"; if (ok) n++; }); const no = document.getElementById("lnone"); if (no) no.style.display = n ? "none" : ""; };
+  const g = id => document.getElementById(id);
+  if (g("lq")) { g("lq").oninput = () => { ui.lq = g("lq").value; flt(); }; g("lcls").onchange = () => { ui.lcls = g("lcls").value; flt(); }; g("lst").onchange = () => { ui.lst = g("lst").value; flt(); }; flt(); }
+  pane.querySelectorAll("[data-cv]").forEach(b => b.onclick = () => { ui.cview = b.dataset.cv; cardsPane(); });
+  const printAll = c => { const ds = daysOf(c); if (!ds.length) return toast("This card has no scored days yet."); printCards(ds.map(d => ({ c, d }))); };
+  pane.querySelectorAll("[data-lprint]").forEach(b => b.onclick = () => printAll(cards.find(x => x.id === b.dataset.lprint)));
+  pane.querySelectorAll("[data-lview]").forEach(b => b.onclick = () => { const c = cards.find(x => x.id === b.dataset.lview), s = stOf(c), ds = daysOf(c), st = stat(c), m = sum(c);
+    const rv = typeof bhLog !== "undefined" ? bhLog.filter(x => x.student_id === c.student_id && /Daily card review/.test(x.title || "") && (x.created_at || "").slice(0, 10) >= c.start_on).sort((x, y) => (y.created_at || "").localeCompare(x.created_at || ""))[0] : null;
+    dlg.innerHTML = `<div class="dlg" style="max-width:760px"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Daily card · ${esc(s.full_name)}</h2><button class="btn ghost small" data-x data-mine="1">Close</button></div>
+      <p class="note">${esc(clsName(s.class_id))} · ${fmt(c.start_on)} to ${fmt(c.end_on)} · goal ${c.goal}% · <b style="color:${st[1]}">${st[0]}</b></p>
+      <p style="margin:4px 0"><b>Targets:</b> ${c.targets.map(esc).join(" · ")}</p>
+      <p style="margin:4px 0"><b>${m.n}</b> day${m.n === 1 ? "" : "s"} scored · average <b>${m.avg == null ? "–" : m.avg + "%"}</b> · <b>${m.stars}</b> star day${m.stars === 1 ? "" : "s"}</p>
+      ${rv ? `<div class="box" style="margin:8px 0"><b>${esc(rv.title)}</b>${rv.data && rv.data.text ? `<br>${esc(rv.data.text)}` : ""}</div>` : ""}
+      ${ds.length ? `<div class="tablewrap" style="max-height:50vh;overflow:auto"><table class="reg"><tr><th>Day</th><th>Score</th><th>Star day</th><th>Comment for home</th><th></th></tr>${ds.map(d => { const p = dayPct(c, d), dr = cDays.find(x => x.card_id === c.id && x.day === d) || {};
+        return `<tr><td style="white-space:nowrap">${fmt(d)}</td><td><b style="color:${p.pct == null ? "var(--muted)" : p.pct >= c.goal ? "var(--sage)" : "var(--amber)"}">${p.pct == null ? "–" : p.pct + "%"}</b></td><td>${dr.star ? "⭐" : ""}</td><td style="font-size:13px">${esc(dr.comment || "")}</td><td style="white-space:nowrap"><button class="btn ghost small" data-lday="${d}" data-mine="1">Open</button> <button class="btn ghost small" data-lpd="${d}" data-mine="1">Print</button></td></tr>`; }).join("")}</table></div>` : '<p class="note">No days scored yet.</p>'}
+      <div class="row" style="justify-content:flex-end;gap:6px;margin-top:10px"><button class="btn ghost" id="lpall" data-mine="1">Print every day</button></div></div>`;
+    dlg.querySelector("[data-x]").onclick = () => dlg.close();
+    dlg.querySelector("#lpall").onclick = () => printAll(c);
+    dlg.querySelectorAll("[data-lpd]").forEach(x => x.onclick = () => printCards([{ c, d: x.dataset.lpd }]));
+    dlg.querySelectorAll("[data-lday]").forEach(x => x.onclick = () => { dlg.close(); ui.cview = "day"; ui.cday = x.dataset.lday; ui.copen = ui.copen || new Set(); ui.copen.add(c.id); ui.cq = ""; ui.ccls = ""; cardsPane(); });
+    dlg.open || dlg.showModal(); });
+}
+
 async function cardsPane(){
   const pane = document.getElementById("pane"); pane.innerHTML = '<div class="card"><p class="note">Loading…</p></div>';
   if (!(await cardsLoad())) { pane.innerHTML = '<div class="card"><div class="msg">Daily cards need their database step first. Please run the daily card update in Supabase.</div></div>'; return; }
   if (!Object.keys(files).length) { try { await stepsLoad(); } catch (_) {} }
+  if (ui.cview === "log") return cardLogPane(pane);
   ui.cday = ui.cday || ymd(new Date()); const d = ui.cday, INC = canCard(), day = dowOf(d);
   const stOf = c => studs.find(x => String(x.id) === c.student_id);
   const teachesToday = c => { const s = stOf(c); return !!s && TTB.slots.some(x => String(x.class_id) === String(s.class_id) && +x.day === day && x.teacher_id === me.id); };
@@ -377,7 +426,7 @@ async function cardsPane(){
   const clsIds = [...new Set(mineFirst.map(c => String((stOf(c) || {}).class_id || "")))].filter(Boolean).sort((x, y) => clsName(x).localeCompare(clsName(y), undefined, { numeric: true }));
   const listHtml = `<div class="card"><div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:10px"><input type="search" id="cq" placeholder="Search by name…" value="${esc(ui.cq || "")}" style="flex:1;min-width:180px"><select id="ccls" style="width:auto"><option value="">All classes</option>${clsIds.map(id => `<option value="${esc(id)}" ${ui.ccls === id ? "selected" : ""}>${esc(clsName(id))}</option>`).join("")}</select><span class="note">${mineFirst.length} card${mineFirst.length === 1 ? "" : "s"}${INC ? "" : " · tap a child to open their card"}</span><button class="btn ghost small" id="cprintall" data-mine="1">Print the cards shown</button></div>
     <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px">${mineFirst.map(tileHtml).join("")}</div><p class="note" id="cnone" style="display:none;margin:8px 0 0">No cards match.</p></div>`;
-  pane.innerHTML = `<div class="card"><div class="row" style="justify-content:space-between"><h2>Daily cards</h2><input type="date" id="cday" value="${d}" max="${ymd(new Date())}" style="max-width:180px"></div>
+  pane.innerHTML = `<div class="card"><div class="row" style="justify-content:space-between"><h2>Daily cards</h2><span class="row" style="gap:6px;margin-left:auto;margin-right:8px"><button class="btn small" data-cv="day" data-mine="1">Cards for the day</button><button class="btn ghost small" data-cv="log" data-mine="1">Card log</button></span><input type="date" id="cday" value="${d}" max="${ymd(new Date())}" style="max-width:180px"></div>
       <p class="note" style="margin:0">Each card follows the child’s timetable. After your lesson, mark each target with a tick (achieved) or a cross (not yet). A day that reaches the goal is a star day.${INC ? "" : " You can mark only your own lessons."}</p></div>
     ${mineFirst.length ? listHtml + mineFirst.filter(isOpen).map(cardHtml).join("")
       : '<div class="card"><p class="note" style="margin:0">No daily cards for you on this day. The inclusion team starts them from a child’s behaviour file.</p></div>'}`;
@@ -391,6 +440,7 @@ async function cardsPane(){
   pane.querySelectorAll("[data-copen]").forEach(b => b.onclick = () => { const id = b.dataset.copen;
     if (INC) { const el = pane.querySelector(`.card[data-card="${id}"]`); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
     ui.copen.has(id) ? ui.copen.delete(id) : ui.copen.add(id); cardsPane().then(() => { const el = document.querySelector(`.card[data-card="${id}"]`); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); }); });
+  pane.querySelectorAll("[data-cv]").forEach(b => b.onclick = () => { ui.cview = b.dataset.cv; cardsPane(); });
   pane.querySelectorAll("[data-cprint]").forEach(b => b.onclick = () => printCards([cards.find(x => x.id === b.dataset.cprint)], d));
   const cpa = document.getElementById("cprintall"); if (cpa) cpa.onclick = () => { const ids = [...pane.querySelectorAll("[data-copen]")].filter(el => el.style.display !== "none").map(el => el.dataset.copen);
     if (!ids.length) return toast("No cards to print."); printCards(ids.map(id => cards.find(x => x.id === id)).filter(Boolean), d); };
