@@ -161,12 +161,13 @@
       // job-based access: hide what this person's job has no access to (see access.js and Staff and access)
       let LV = null, viewAs = null;
       try {
-        if (!window.NestAccess) await new Promise(ok => { const sc = document.createElement("script"); sc.src = "/access.js?v=4"; sc.onload = ok; sc.onerror = ok; document.head.appendChild(sc); });
+        if (!window.NestAccess) await new Promise(ok => { const sc = document.createElement("script"); sc.src = "/access.js?v=6"; sc.onload = ok; sc.onerror = ok; document.head.appendChild(sc); });
         if (window.NestAccess) { LV = await NestAccess.mine(sbc); try { viewAs = lead ? JSON.parse(sessionStorage.getItem("nest_viewas") || "null") : null; } catch (_) {} }
       } catch (_) { LV = null; }
       const menuLV = viewAs && viewAs.levels ? viewAs.levels : LV;
       const areaOf = n => window.NestAccess ? (NestAccess.areaOfNav(n[0] === "sub" ? n[5] : n[0]) || (n[5] ? NestAccess.areaOfNav(n[5]) : null)) : null;
-      const allowed = n => !menuLV || n[0] === "label" || !areaOf(n) || (menuLV[areaOf(n)] || "N") !== "N";
+      const areasOf = n => window.NestAccess && NestAccess.areasOfNav ? NestAccess.areasOfNav(n[0] === "sub" ? n[5] : n[0]).concat(n[5] ? NestAccess.areasOfNav(n[5]) : []) : [];
+      const allowed = n => !menuLV || n[0] === "label" || !areaOf(n) || (areasOf(n).length ? areasOf(n) : [areaOf(n)]).some(a => (menuLV[a] || "N") !== "N");
       const items = NAV.filter(n => (n[0] === "label" || !n[3] || on.includes(n[3])) && allowed(n));
       // drop empty group labels
       const list = items.filter((n, k) => n[0] !== "label" || (items[k + 1] && items[k + 1][0] !== "label"));
@@ -199,7 +200,8 @@
         vb.querySelector("button").onclick = () => { sessionStorage.removeItem("nest_viewas"); location.href = "access.html"; }; box.prepend(vb); }
       // a page this person has no access to: offer to ask for it instead of a dead end
       const myArea = window.NestAccess ? NestAccess.areaOfNav(active) : null;
-      if (LV && myArea && (LV[myArea] || "N") === "N") {
+      const myAreas = window.NestAccess && NestAccess.areasOfNav ? NestAccess.areasOfNav(active) : [];
+      if (LV && myArea && (myAreas.length ? myAreas : [myArea]).every(a => (LV[a] || "N") === "N")) {
         const A = NestAccess.AREAS.find(a => a[0] === myArea), nb = document.createElement("main");
         nb.innerHTML = `<div class="card" style="max-width:620px;margin:40px auto;text-align:center"><p style="font-size:44px;margin:0">🔒</p><h2>You don’t have access to ${A[1]} yet</h2><p class="note">If you need it for your work, ask and a school leader will get a message.</p>
           <p><textarea id="axn" rows="2" placeholder="Why do you need it? (optional)" style="width:100%;max-width:440px"></textarea></p><p><button class="btn" id="axb">Ask for access</button></p><p class="note" id="axm"></p></div>`;

@@ -19,7 +19,8 @@
     ["inclusion", "Inclusion", "Run referrals and support plans", ["inclusion"]],
     ["wellbeing", "Wellbeing and safeguarding", "Handle all concerns (View: class check-ins and raising a concern)", ["wellbeing"]],
     ["grownest", "Observations (GrowNest)", "Observe lessons", ["grownest"]],
-    ["parents", "Parents and messages", "Message parents and run the parent portal", ["parents", "messages", "conferences"]],
+    ["messages", "Parent–teacher messages", "Read and answer messages from parents", ["messages"]],
+    ["parents", "Meeting requests and school news", "Answer meeting requests, post school news and run the parent portal", ["parents", "conferences", "messages"]],
     ["nestlings", "Nestlings", "Approve and post in Nestlings", ["nestlings"]],
     ["trips", "Trips and forms", "Plan trips and send permission slips", ["trips"]],
     ["cover", "Leave approvals and cover", "Approve leave, see reasons, arrange cover", []],
@@ -30,25 +31,25 @@
   const g = s => Object.fromEntries(AREAS.map((a, i) => [a[0], s[i]]));
   // order of letters = order of AREAS above
   const DEFAULT = {
-    principal:      g("EEEEEEEEEEEEEEEEEEE"),
-    vice_principal: g("EEEEEEEEEEEEEEEEEEE"),
-    head_section:   g("EEEEEEEEEEEEEEEEEVV"),
-    coordinator:    g("VVEEEEEEVVEEEEVEVNV"),
-    grade_leader:   g("EVVEVEEEVVVEEENVNNN"),
-    class_teacher:  g("EVVEVEEEVVVEEENNNNN"),
-    specialist:     g("VVVEVEEEVVVEEENNNNN"),
-    inclusion:      g("VVVVVVVVEVNENVNEVNN"),
-    counsellor:     g("VVVNVNNEVENENNNVNNN"),
-    behaviour_officer: g("VNVNVNNEVVNENNNVNNN"),
-    nurse:          g("VVVNVNNNNVNVNNNNNNN"),
-    office:         g("EEVNVNNNNVNENVVNEEN"),
-    it:             g("NNVNVNNNNNNNNNNNNNV")
+    principal:      g("EEEEEEEEEEEEEEEEEEEE"),
+    vice_principal: g("EEEEEEEEEEEEEEEEEEEE"),
+    head_section:   g("EEEEEEEEEEEEEEEEEEVV"),
+    coordinator:    g("VVEEEEEEVVEEEEEVEVNV"),
+    grade_leader:   g("EVVEVEEEVVVEEEENVNNN"),
+    class_teacher:  g("EVVEVEEEVVVEEEENNNNN"),
+    specialist:     g("VVVEVEEEVVVEEEENNNNN"),
+    inclusion:      g("VVVVVVVVEVNEENVNEVNN"),
+    counsellor:     g("VVVNVNNEVENEENNNVNNN"),
+    behaviour_officer: g("VNVNVNNEVVNEENNNVNNN"),
+    nurse:          g("VVVNVNNNNVNVVNNNNNNN"),
+    office:         g("EEVNVNNNNVNEENVVNEEN"),
+    it:             g("NNVNVNNNNNNNNNNNNNNV")
   };
   const RANK = { N: 0, V: 1, E: 2 };
   const jobOf = p => p.job || (["school_lead", "admin"].includes(p.role) ? "principal" : p.role === "coordinator" ? "coordinator" : "class_teacher");
   const today = () => { const x = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Dubai", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date()).map(v => [v.type, v.value])); return `${x.year}-${x.month}-${x.day}`; };
   function grid(config){ const own = (config && config.access && config.access.jobs) || {}; const out = {};
-    JOBS.forEach(([j]) => { out[j] = Object.assign({}, DEFAULT[j], own[j] || {}); }); out.principal.settings = "E"; return out; }
+    JOBS.forEach(([j]) => { out[j] = Object.assign({}, DEFAULT[j], own[j] || {}); if (own[j] && own[j].parents && !own[j].messages) out[j].messages = own[j].parents; }); out.principal.settings = "E"; return out; }
   // the levels for one person: their job's row, raised by any extra access that hasn't ended
   function levels(p, config, grants){
     if (p.role === "admin") return Object.fromEntries(AREAS.map(a => [a[0], "E"]));
@@ -73,5 +74,7 @@
     return mineP;
   }
   const areaOfNav = id => (AREAS.find(a => a[3].includes(id)) || [])[0] || null;
-  window.NestAccess = { JOBS, AREAS, DEFAULT, RANK, jobOf, grid, levels, mine, areaOfNav, today, jobName: j => (JOBS.find(x => x[0] === j) || [, "Class teacher"])[1] };
+  // every area that shows a menu item (Messages belongs to two: parent messages, and meeting requests and news)
+  const areasOfNav = id => AREAS.filter(a => a[3].includes(id)).map(a => a[0]);
+  window.NestAccess = { JOBS, AREAS, DEFAULT, RANK, jobOf, grid, levels, mine, areaOfNav, areasOfNav, today, jobName: j => (JOBS.find(x => x[0] === j) || [, "Class teacher"])[1] };
 })();

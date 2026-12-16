@@ -108,7 +108,7 @@ dialog::backdrop{background:rgba(30,20,45,.45)}
 <main id="app"><p class="note">Loading…</p></main>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="hub.js?v=25"></script>
+<script src="hub.js?v=26"></script>
 <script>
 /* Keep this the same as in index.html */
 const PLATFORM = "Nestopia";
@@ -119,6 +119,8 @@ const app = document.getElementById("app"), who = document.getElementById("who")
 const esc = t => String(t ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const toast = m => { const t = document.getElementById("toast"); t.textContent = m; t.classList.add("on"); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove("on"), 2600); };
 const ago = d => new Date(d).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const ACC = { msg: "E", par: "E" };
+const TABS = () => [["messages", "Parent messages", ACC.msg], ["meet", "Meeting requests", ACC.par], ["news", "School news", ACC.par]].filter(x => x[2] !== "N");
 let me, school, lead = false, grades = [], classes = [], myClassIds = [], staffN = {}, ui = { tab: location.hash === "#meet" ? "meet" : "messages", open: null, filter: "mine" };
 const cls = id => classes.find(c => String(c.id) === String(id)) || {};
 function fail(t){ app.innerHTML = `<div class="card"><div class="msg">${esc(t)}</div></div>`; }
@@ -132,6 +134,11 @@ function fail(t){ app.innerHTML = `<div class="card"><div class="msg">${esc(t)}<
   if (!school || school.status !== "active" || !p.active) return fail("Your school or account isn’t active yet.");
   lead = ["school_lead", "coordinator", "admin"].includes(p.role); ui.filter = lead ? "all" : "mine";
   if (window.hubInit) hubInit("messages");
+  /* two kinds of access: parent–teacher messages, and meeting requests and school news */
+  try { if (!window.NestAccess) await new Promise(ok => { const sc = document.createElement("script"); sc.src = "access.js?v=6"; sc.onload = ok; sc.onerror = ok; document.head.appendChild(sc); });
+    if (window.NestAccess) { const LV = await NestAccess.mine(sb); if (LV && Object.keys(LV).length) { ACC.msg = LV.messages || "N"; ACC.par = LV.parents || "N"; } } } catch (_) {}
+  const tabs = TABS(); if (!tabs.length) return fail("You don’t have access to parent messages, meeting requests or school news. Ask a school leader if you need it.");
+  if (!tabs.some(x => x[0] === ui.tab)) ui.tab = tabs[0][0];
   const set = await sb.from("school_setups").select("year,config").eq("school_id", school.id).order("updated_at", { ascending: false }).limit(1);
   const year = set.data && set.data[0] ? set.data[0].year : null; grades = (set.data && set.data[0] && set.data[0].config && set.data[0].config.grades) || [];
   let cq = sb.from("classes").select("*").eq("school_id", school.id); if (year) cq = cq.eq("year", year);
@@ -142,7 +149,7 @@ function fail(t){ app.innerHTML = `<div class="card"><div class="msg">${esc(t)}<
 })();
 function draw(){
   app.innerHTML = `<div class="phead"><div><h1 class="ptitle">Messages</h1><p class="note">${esc(school.name)} · Messages from parents, and news for families.</p></div><a class="btn ghost" href="settings.html#pp">Invite parents</a></div>
-    <div class="tabs" role="tablist">${[["messages", "Parent messages"], ["meet", "Meeting requests"], ["news", "School news"]].map(([k, l]) => `<button class="tab" role="tab" aria-selected="${ui.tab === k}" data-tab="${k}">${l}</button>`).join("")}</div><div id="pane"><p class="note">Loading…</p></div>`;
+    <div class="tabs" role="tablist">${TABS().map(([k, l]) => `<button class="tab" role="tab" aria-selected="${ui.tab === k}" data-tab="${k}">${l}</button>`).join("")}</div><div id="pane"><p class="note">Loading…</p></div>`;
   app.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { ui.tab = b.dataset.tab; ui.open = null; draw(); });
   ui.tab === "messages" ? (ui.open ? thread(ui.open) : inbox()) : ui.tab === "meet" ? meetPane() : newsPane();
 }
@@ -205,7 +212,7 @@ async function newsPane(){
   if (r.error) { pane.innerHTML = `<div class="card"><div class="msg">${/school_news/.test(r.error.message) ? "News needs its database step first. Please run the Parent communication update in Supabase." : esc(r.error.message)}</div></div>`; return; }
   const myCls = classes.filter(c => lead || myClassIds.includes(String(c.id)));
   const aud = n => n.audience === "all" ? "Whole school" : n.audience === "grades" ? (n.grades || []).map(g => (grades.find(x => x.id === g) || { name: g }).name).join(", ") : (n.class_ids || []).map(c => cls(c).name || "").join(", ");
-  pane.innerHTML = `${myCls.length || lead ? `<form class="card" id="nf"><h2>Post news for parents</h2>
+  pane.innerHTML = `${(myCls.length || lead) && ACC.par === "E" ? `<form class="card" id="nf"><h2>Post news for parents</h2>
       <label class="f">Title <input type="text" name="t" required maxlength="150" placeholder="For example: Sports day on Thursday"></label>
       <label class="f">Message <textarea name="b" rows="4" required placeholder="What families need to know. You can write in English and Arabic."></textarea></label>
       <div class="two"><label class="f">For <select name="a">${lead ? '<option value="all">The whole school</option><option value="grades">Chosen grades</option>' : ""}<option value="classes">Chosen classes</option></select></label><div></div></div>
