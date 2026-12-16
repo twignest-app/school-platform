@@ -957,13 +957,14 @@ async function messagesReminder(p, school){
 async function leadMsgReminder(p, school){
   try {
     const head = ["school_lead", "admin"].includes(p.role) || ["principal", "vice_principal"].includes(p.job);
+    if (head) { try { const mq = await sb.from("lead_meetings").select("id").eq("staff_id", p.id).eq("status", "offered"); if (!mq.error && mq.data && mq.data.length) { const el = document.createElement("div"); el.innerHTML = `<p style="margin:0;font-weight:700">You’ve been asked to a meeting. Please choose a time.</p><p style="margin:8px 0 0"><a class="btn" href="messages.html#meet">Choose a time</a></p>`; placeNote(el); } } catch (_) {} }
     if (head) {
       const [a, b] = await Promise.all([sb.from("pm_threads").select("id").eq("school_id", school.id).eq("to_lead", true).gt("staff_unread", 0), sb.from("lead_threads").select("id").eq("school_id", school.id).gt("lead_unread", 0)]);
       const np = a.error ? 0 : (a.data || []).length, ns = b.error ? 0 : (b.data || []).length; if (!np && !ns) return;
       const bits = [np ? `${np} from parent${np === 1 ? "" : "s"}` : "", ns ? `${ns} from staff` : ""].filter(Boolean).join(" and ");
       const el = document.createElement("div"); el.innerHTML = `<p style="margin:0;font-weight:700">New in the Principal’s inbox: ${bits}.</p><p style="margin:8px 0 0"><a class="btn" href="messages.html#lead">Open the Principal’s inbox</a></p>`; placeNote(el);
     } else {
-      try { const mq = await sb.from("lead_meetings").select("id").eq("staff_id", p.id).eq("status", "offered"); if (!mq.error && mq.data && mq.data.length) { const el = document.createElement("div"); el.innerHTML = `<p style="margin:0;font-weight:700">The principal would like to meet you. Please choose a time.</p><p style="margin:8px 0 0"><a class="btn" href="messages.html#tolead">Choose a time</a></p>`; placeNote(el); } } catch (_) {}
+      try { const mq = await sb.from("lead_meetings").select("id").eq("staff_id", p.id).eq("status", "offered"); if (!mq.error && mq.data && mq.data.length) { const el = document.createElement("div"); el.innerHTML = `<p style="margin:0;font-weight:700">You’ve been asked to a meeting. Please choose a time.</p><p style="margin:8px 0 0"><a class="btn" href="messages.html#meet">Choose a time</a></p>`; placeNote(el); } } catch (_) {}
       const { data, error } = await sb.from("lead_threads").select("id").eq("staff_id", p.id).gt("staff_unread", 0); if (error || !data || !data.length) return;
       const el = document.createElement("div"); el.innerHTML = `<p style="margin:0;font-weight:700">The principal replied to your message${data.length === 1 ? "" : "s"} (${data.length}).</p><p style="margin:8px 0 0"><a class="btn" href="messages.html#tolead">Read the reply</a></p>`; placeNote(el);
     }
@@ -981,7 +982,10 @@ async function behaviourReminder(p, school){
   } catch (_) {}
 }
 // a reminder goes into the Recent notifications panel (or above the page on other layouts)
-function placeNote(b){ const box = document.getElementById("hubnotes"); if (box) { b.className = "ovnote"; b.style.cssText = ""; box.append(b); } else { placeNote(b); } }
+/* add a "Waiting for you" note once: the Overview can load twice, so the same note is never shown two times */
+function placeNote(b){ const box = document.getElementById("hubnotes"); if (!box) return;
+  const key = (b.textContent || "").replace(/\s+/g, " ").trim(); if ([...box.children].some(x => (x.textContent || "").replace(/\s+/g, " ").trim() === key)) return;
+  b.className = "ovnote"; b.style.cssText = ""; box.append(b); }
 
 async function overviewData(p, school, lead){
   const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
