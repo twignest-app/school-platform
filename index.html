@@ -915,7 +915,7 @@ async function homeView(p, school){
   overviewData(p, school, lead);
   if (["school_lead", "admin"].includes(p.role) && typeof gsSteps === "function") gsSteps(sb, school).then(steps => { const b = document.getElementById("gsBox"); if (b && steps.some(s => !s[2])) { b.innerHTML = gsHtml(steps, true); b.hidden = false; } }).catch(() => {});
   if (window.NestWaiting) NestWaiting.sltPanel(sb, p, school, document.getElementById("sltBox"), L ? { order: L.tiles, hidden: L.hiddenTiles } : null).then(lay).catch(() => {});
-  Promise.all([inclusionReminder(p, school), wellbeingReminder(p, school), behaviourReminder(p, school), messagesReminder(p, school), surveyReminder(p, school), absenceNoteReminder(p, school), meetingReminder(p, school),
+  Promise.all([inclusionReminder(p, school), wellbeingReminder(p, school), behaviourReminder(p, school), messagesReminder(p, school), leadMsgReminder(p, school), surveyReminder(p, school), absenceNoteReminder(p, school), meetingReminder(p, school),
     window.NestWaiting ? NestWaiting.waitingReminders(sb, p, school, placeNote).catch(() => {}) : null]).then(() => {
     const n = document.querySelectorAll("#hubnotes > div").length;
     const t = document.getElementById("ovTask"); if (t) t.textContent = n;
@@ -944,12 +944,28 @@ async function meetingReminder(p, school){
 async function messagesReminder(p, school){
   try {
     const lead = ["school_lead", "coordinator", "admin"].includes(p.role);
-    const { data, error } = await sb.from("pm_threads").select("teacher_id,staff_unread").eq("school_id", school.id).gt("staff_unread", 0);
-    if (error || !data) return;
-    const n = data.filter(t => t.teacher_id === p.id || (!t.teacher_id && lead)).length; if (!n) return;
+    let r = await sb.from("pm_threads").select("teacher_id,staff_unread,to_lead").eq("school_id", school.id).gt("staff_unread", 0);
+    if (r.error) r = await sb.from("pm_threads").select("teacher_id,staff_unread").eq("school_id", school.id).gt("staff_unread", 0);
+    const { data, error } = r; if (error || !data) return;
+    const n = data.filter(t => !t.to_lead && (t.teacher_id === p.id || (!t.teacher_id && lead))).length; if (!n) return;
     const b = document.createElement("div");
     b.innerHTML = `<p style="margin:0;font-weight:700">${n} parent message${n === 1 ? "" : "s"} waiting for a reply.</p><p style="margin:8px 0 0"><a class="btn" href="messages.html">Open Messages</a></p>`;
     placeNote(b);
+  } catch (_) {}
+}
+// Principal's inbox: new messages for the principal and vice principal, and replies from them for staff
+async function leadMsgReminder(p, school){
+  try {
+    const head = ["school_lead", "admin"].includes(p.role) || ["principal", "vice_principal"].includes(p.job);
+    if (head) {
+      const [a, b] = await Promise.all([sb.from("pm_threads").select("id").eq("school_id", school.id).eq("to_lead", true).gt("staff_unread", 0), sb.from("lead_threads").select("id").eq("school_id", school.id).gt("lead_unread", 0)]);
+      const np = a.error ? 0 : (a.data || []).length, ns = b.error ? 0 : (b.data || []).length; if (!np && !ns) return;
+      const bits = [np ? `${np} from parent${np === 1 ? "" : "s"}` : "", ns ? `${ns} from staff` : ""].filter(Boolean).join(" and ");
+      const el = document.createElement("div"); el.innerHTML = `<p style="margin:0;font-weight:700">New in the Principal’s inbox: ${bits}.</p><p style="margin:8px 0 0"><a class="btn" href="messages.html#lead">Open the Principal’s inbox</a></p>`; placeNote(el);
+    } else {
+      const { data, error } = await sb.from("lead_threads").select("id").eq("staff_id", p.id).gt("staff_unread", 0); if (error || !data || !data.length) return;
+      const el = document.createElement("div"); el.innerHTML = `<p style="margin:0;font-weight:700">The principal replied to your message${data.length === 1 ? "" : "s"} (${data.length}).</p><p style="margin:8px 0 0"><a class="btn" href="messages.html#tolead">Read the reply</a></p>`; placeNote(el);
+    }
   } catch (_) {}
 }
 // Behaviour: open high-level incidents for leaders
