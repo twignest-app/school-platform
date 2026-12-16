@@ -160,6 +160,8 @@ const toast = m => { const t = document.getElementById("toast"); t.textContent =
     <section class="card" id="ob" style="margin-bottom:16px"><h2 style="margin:0 0 8px">Objectives in simple words</h2><div id="obBody"><p class="note">Loading…</p></div></section>
     <section class="card" id="si"><h2 style="margin:0 0 8px">School information</h2><div id="siBody"><p class="note">Loading…</p></div></section>`
     : '<div class="card"><p class="note" style="margin:0">School leaders invite families and choose what parents see. You can reply to parents in <a href="messages.html">Messages</a>.</p></div>'}`;
+  /* opened from "Invite parents": go straight to Invite families */
+  if (location.hash) { const go = document.querySelector(location.hash.replace(/[^#\w-]/g, "")); if (go) setTimeout(() => go.scrollIntoView({ behavior: "smooth", block: "start" }), 150); }
   if (!lead) return;
   parentPortal(s); schoolInfoEditor(s, document.getElementById("siBody")); unitEditor(s, document.getElementById("unBody")); objEditor(s, document.getElementById("obBody"));
   const studs = []; for (let f = 0; ; f += 1000) { const { data } = await sb.from("students").select("id,full_name,classes(name)").eq("school_id", s.id).eq("archived", false).order("full_name").order("id").range(f, f + 999); studs.push(...(data || [])); if (!data || data.length < 1000) break; }

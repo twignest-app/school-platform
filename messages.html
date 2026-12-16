@@ -152,7 +152,7 @@ function fail(t){ app.innerHTML = `<div class="card"><div class="msg">${esc(t)}<
   draw();
 })();
 function draw(){
-  app.innerHTML = `<div class="phead"><div><h1 class="ptitle">Messages</h1><p class="note">${esc(school.name)} · Messages from parents, and news for families.</p></div><a class="btn ghost" href="settings.html#pp">Invite parents</a></div>
+  app.innerHTML = `<div class="phead"><div><h1 class="ptitle">Messages</h1><p class="note">${esc(school.name)} · Messages from parents, and news for families.</p></div><a class="btn ghost" href="parents.html#pp">Invite parents</a></div>
     <div class="tabs" role="tablist">${TABS().map(([k, l]) => `<button class="tab" role="tab" aria-selected="${ui.tab === k}" data-tab="${k}">${l}</button>`).join("")}</div><div id="pane"><p class="note">Loading…</p></div>`;
   app.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { ui.tab = b.dataset.tab; ui.open = null; ui.lopen = null; draw(); });
   ui.tab === "lead" ? (ui.open ? thread(ui.open) : ui.lopen ? leadThread(ui.lopen) : leadPane()) : ui.tab === "tolead" ? (ui.lopen ? leadThread(ui.lopen) : toLeadPane()) : ui.tab === "messages" ? (ui.open ? thread(ui.open) : inbox()) : ui.tab === "meet" ? meetPane() : newsPane();
@@ -167,7 +167,7 @@ async function inbox(){
   if (ids.length) { const { data } = await sb.from("students").select("id,full_name,class_id").in("id", ids); (data || []).forEach(s => names[s.id] = s); }
   pane.innerHTML = `<div class="card">${lead ? `<div class="row" style="margin-bottom:8px">${[["all", "All conversations"], ["office", "School office"], ["mine", "Mine"]].map(([k, l]) => `<button class="btn ${ui.filter === k ? "" : "ghost"} small" data-f="${k}">${l}</button>`).join("")}<span class="note">School leaders can see every conversation, to keep children and staff safe.</span></div>` : ""}
     ${list.length ? list.map(t => { const s = names[t.student_id] || {}; return `<div class="thr" data-t="${t.id}"><div><b>${esc(t.subject)}</b> ${t.status === "closed" ? '<span class="tag other">Closed</span>' : ""}<br><span class="note">${esc(t.parent_name || "Parent")} · about ${esc(s.full_name || "")} (${esc(cls(s.class_id).name || "")}) · to ${esc(t.teacher_id ? staffN[t.teacher_id] || "a teacher" : "School office")} · ${ago(t.last_at)}</span></div><div>${t.staff_unread ? `<span class="dot">${t.staff_unread}</span>` : ""}</div></div>`; }).join("")
-      : `<p class="note" style="margin:0">No messages yet. Parents can write to you from their portal once they’ve joined. <a href="settings.html#pp">Invite parents</a></p>`}</div>`;
+      : `<p class="note" style="margin:0">No messages yet. Parents can write to you from their portal once they’ve joined. <a href="parents.html#pp">Invite parents</a></p>`}</div>`;
   pane.querySelectorAll("[data-f]").forEach(b => b.onclick = () => { ui.filter = b.dataset.f; inbox(); });
   pane.querySelectorAll("[data-t]").forEach(d => d.onclick = () => { ui.open = d.dataset.t; thread(ui.open); });
 }
