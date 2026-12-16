@@ -165,10 +165,11 @@ async function inbox(){
   if (ui.filter === "mine") list = list.filter(t => t.teacher_id === me.id); else if (ui.filter === "office") list = list.filter(t => !t.teacher_id);
   const ids = [...new Set(list.map(t => t.student_id))], names = {};
   if (ids.length) { const { data } = await sb.from("students").select("id,full_name,class_id").in("id", ids); (data || []).forEach(s => names[s.id] = s); }
-  pane.innerHTML = `<div class="card">${lead ? `<div class="row" style="margin-bottom:8px">${[["all", "All conversations"], ["office", "School office"], ["mine", "Mine"]].map(([k, l]) => `<button class="btn ${ui.filter === k ? "" : "ghost"} small" data-f="${k}">${l}</button>`).join("")}<span class="note">School leaders can see every conversation, to keep children and staff safe.</span></div>` : ""}
+  pane.innerHTML = `<div class="card"><div class="row" style="justify-content:space-between;margin-bottom:8px"><span class="note">Write to the families of children in ${lead ? "the school" : "your classes"}, or answer their messages.</span><button class="btn small" id="tnew">New message to parents</button></div><div id="tbox"></div>${lead ? `<div class="row" style="margin-bottom:8px">${[["all", "All conversations"], ["office", "School office"], ["mine", "Mine"]].map(([k, l]) => `<button class="btn ${ui.filter === k ? "" : "ghost"} small" data-f="${k}">${l}</button>`).join("")}<span class="note">School leaders can see every conversation, to keep children and staff safe.</span></div>` : ""}
     ${list.length ? list.map(t => { const s = names[t.student_id] || {}; return `<div class="thr" data-t="${t.id}"><div><b>${esc(t.subject)}</b> ${t.status === "closed" ? '<span class="tag other">Closed</span>' : ""}<br><span class="note">${esc(t.parent_name || "Parent")} · about ${esc(s.full_name || "")} (${esc(cls(s.class_id).name || "")}) · to ${esc(t.teacher_id ? staffN[t.teacher_id] || "a teacher" : "School office")} · ${ago(t.last_at)}</span></div><div>${t.staff_unread ? `<span class="dot">${t.staff_unread}</span>` : ""}</div></div>`; }).join("")
       : `<p class="note" style="margin:0">No messages yet. Parents can write to you from their portal once they’ve joined. <a href="parents.html#pp">Invite parents</a></p>`}</div>`;
   pane.querySelectorAll("[data-f]").forEach(b => b.onclick = () => { ui.filter = b.dataset.f; inbox(); });
+  document.getElementById("tnew").onclick = () => newParentMsg({ box: "tbox", rpc: "teacher_message_parents", after: () => inbox(), all: lead });
   pane.querySelectorAll("[data-t]").forEach(d => d.onclick = () => { ui.open = d.dataset.t; thread(ui.open); });
 }
 async function thread(id){
@@ -210,11 +211,15 @@ async function leadPane(){
   document.getElementById("npar").onclick = () => newParentMsg();
   document.getElementById("nstf").onclick = () => newStaffMsg();
 }
-async function newParentMsg(){
-  const box = document.getElementById("lnew"); box.innerHTML = '<p class="note">Loading…</p>';
-  const st = (await sb.from("students").select("id,full_name,class_id").eq("school_id", school.id).eq("archived", false).order("full_name")).data || [], sel = new Set();
+async function newParentMsg(o){
+  o = o || { box: "lnew", rpc: "lead_message_parents", after: () => leadPane(), all: true };
+  const box = document.getElementById(o.box); box.innerHTML = '<p class="note">Loading…</p>';
+  let st = (await sb.from("students").select("id,full_name,class_id").eq("school_id", school.id).eq("archived", false).order("full_name")).data || [], sel = new Set();
+  const myC = o.all ? classes : classes.filter(c => myClassIds.includes(String(c.id)));
+  if (!o.all) st = st.filter(s => myClassIds.includes(String(s.class_id)));
+  if (!st.length) { box.innerHTML = '<p class="note">You can message the families of children in your own classes. You don’t have a class yet.</p>'; return; }
   box.innerHTML = `<form class="box" id="pf" style="margin:8px 0 12px;display:grid;gap:8px"><b>Message parents</b><p class="note" style="margin:0">Each family gets its own private conversation, and their replies come back here.</p>
-    <div class="row" style="gap:6px;flex-wrap:wrap"><select id="pcl" style="width:auto"><option value="">Add a class…</option><option value="__all">The whole school</option>${classes.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("")}</select><input type="search" id="pq" placeholder="Search a child…" style="flex:1;min-width:160px"><button type="button" class="btn ghost small" id="pcx">Clear</button><span class="note" id="pn">0 families chosen</span></div>
+    <div class="row" style="gap:6px;flex-wrap:wrap"><select id="pcl" style="width:auto"><option value="">Add a class…</option>${o.all ? '<option value="__all">The whole school</option>' : ""}${myC.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("")}</select><input type="search" id="pq" placeholder="Search a child…" style="flex:1;min-width:160px"><button type="button" class="btn ghost small" id="pcx">Clear</button><span class="note" id="pn">0 families chosen</span></div>
     <div id="pl" style="max-height:220px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:4px 8px"></div>
     <input type="text" id="ps" maxlength="150" placeholder="Subject" required><textarea id="pb" rows="4" placeholder="Your message" required></textarea>
     <div class="row" style="gap:6px;justify-content:flex-end"><button type="button" class="btn ghost" id="pcan">Cancel</button><button class="btn">Send</button></div></form>`;
@@ -227,10 +232,10 @@ async function newParentMsg(){
   document.getElementById("pcan").onclick = () => box.innerHTML = "";
   document.getElementById("pf").onsubmit = async e => { e.preventDefault(); if (!sel.size) return toast("Choose at least one family.");
     const btn = e.target.querySelector("button:not([type])"); if (btn.disabled) return; btn.disabled = true;
-    const { data, error } = await sb.rpc("lead_message_parents", { p_students: [...sel], p_subject: document.getElementById("ps").value, p_body: document.getElementById("pb").value });
-    btn.disabled = false; if (error) return toast(/lead_message_parents/.test(error.message) ? "Please run the Principal messages update in Supabase first." : error.message);
+    const { data, error } = await sb.rpc(o.rpc, { p_students: [...sel], p_subject: document.getElementById("ps").value, p_body: document.getElementById("pb").value });
+    btn.disabled = false; if (error) return toast(new RegExp(o.rpc).test(error.message) ? "Please run the Teacher messages update in Supabase first." : error.message);
     if (window.nestMail) (data || []).slice(0, 200).forEach(id => nestMail("pmsg", id));
-    toast(`Sent to ${(data || []).length} parent${(data || []).length === 1 ? "" : "s"}. Families without a portal account won’t get it.`); leadPane(); };
+    toast(`Sent to ${(data || []).length} parent${(data || []).length === 1 ? "" : "s"}. Families without a portal account won’t get it.`); o.after(); };
 }
 function newStaffMsg(){
   const box = document.getElementById("lnew");
