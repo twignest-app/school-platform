@@ -122,6 +122,9 @@ function editDialog(t, fresh){
     <div class="two"><label class="f">Cost (leave empty if free)<input type="text" id="fc" maxlength="60" value="${esc(x.cost || "")}" placeholder="e.g. AED 45"></label>
       <label class="f">How to pay<input type="text" id="fn" maxlength="200" value="${esc(x.pay_note || "")}" placeholder="e.g. Pay at the school office by Thursday"></label></div>
     <label class="f">Staff going<input type="text" id="fs" maxlength="300" value="${esc(x.staff_going || "")}" placeholder="Names of the staff going (staff only, parents don't see this)"></label>
+    <div class="two"><label class="f">Transport<input type="text" id="ftr" maxlength="120" list="trl" value="${esc(x.transport || "")}" placeholder="e.g. School bus"><datalist id="trl"><option>Walking</option><option>School bus</option><option>Hired coach</option><option>Parents drop off and collect</option><option>Public transport</option><option>No travel (on site)</option></datalist></label>
+      <label class="f">First aid trained staff going<input type="text" id="ffa" maxlength="300" value="${esc(x.first_aid || "")}" placeholder="Names (staff only)"></label></div>
+    <label class="f">Risk assessment <span class="note">(PDF, Word or a photo · staff only)</span>${x.risk_path ? `<span class="row" style="gap:6px;margin:4px 0"><span class="note">📎 ${esc(x.risk_name || "Risk assessment")}</span><button type="button" class="btn ghost small" id="fraOpen">Open</button><label class="note"><input type="checkbox" id="fraDel"> Remove it</label></span>` : ""}<input type="file" id="fra" accept=".pdf,.doc,.docx,.xls,.xlsx,image/*"></label>
     <div><b style="font-size:14px">Which classes?</b> <span class="note">your classes</span>
       <div style="margin-top:6px;max-height:260px;overflow:auto">${grades.map(g => box(g, classes.filter(c => String(c.grade_id) === String(g.id)))).join("")}${loose.length ? box(null, loose) : ""}</div></div>
     <div class="checks"><label><input type="checkbox" id="fm" ${x.ask_medical ? "checked" : ""}> Ask parents about medical or dietary needs for the day</label>
@@ -129,12 +132,13 @@ function editDialog(t, fresh){
     <div class="msg" id="fe" hidden></div>
     <div class="row" style="justify-content:flex-end"><button class="btn ghost" value="cancel" formnovalidate>Cancel</button><button class="btn" id="fsv" value="save">Save</button></div></form>`;
   dlg.showModal();
+  { const ro = document.getElementById("fraOpen"); if (ro) ro.onclick = () => openRisk(x); }
   dlg.onchange = e => { const a = e.target.closest("[data-allg]"); if (a) dlg.querySelectorAll(`input[name=cls][data-g="${a.dataset.allg}"]`).forEach(c => c.checked = a.checked);
     const c = e.target.closest("input[name=cls]"); if (c) { const g = dlg.querySelector(`[data-allg="${c.dataset.g}"]`); if (g) g.checked = [...dlg.querySelectorAll(`input[name=cls][data-g="${c.dataset.g}"]`)].every(y => y.checked); } };
   dlg.onclick = null;
   const collect = () => { const v = id => document.getElementById(id).value.trim();
     return { kind: v("fk"), title: v("ft"), trip_date: v("fd") || null, leave_time: v("fl") || null, return_time: v("fb") || null, place: v("fp") || null,
-      reply_by: v("fr") || null, details: v("fx") || null, bring: v("fw") || null, cost: v("fc") || null, pay_note: v("fn") || null, staff_going: v("fs") || null,
+      reply_by: v("fr") || null, details: v("fx") || null, bring: v("fw") || null, cost: v("fc") || null, pay_note: v("fn") || null, staff_going: v("fs") || null, transport: v("ftr") || null, first_aid: v("ffa") || null,
       class_ids: [...dlg.querySelectorAll("input[name=cls]:checked")].map(c => String(c.value)), ask_medical: document.getElementById("fm").checked, ask_phone: document.getElementById("fph").checked }; };
   { const tf = document.getElementById("tf"), keep = () => draftSet(t, collect()); tf.addEventListener("input", keep); tf.addEventListener("change", keep);
     const fr = document.getElementById("fresh"); if (fr) fr.onclick = () => { if (confirm("Clear what you typed and start again?")) editDialog(t, true); }; }
@@ -143,17 +147,30 @@ function editDialog(t, fresh){
     e.preventDefault();
     const v = id => document.getElementById(id).value.trim(), er = document.getElementById("fe");
     const row = { kind: v("fk"), title: v("ft"), trip_date: v("fd") || null, leave_time: v("fl") || null, return_time: v("fb") || null, place: v("fp") || null,
-      reply_by: v("fr") || null, details: v("fx") || null, bring: v("fw") || null, cost: v("fc") || null, pay_note: v("fn") || null, staff_going: v("fs") || null,
+      reply_by: v("fr") || null, details: v("fx") || null, bring: v("fw") || null, cost: v("fc") || null, pay_note: v("fn") || null, staff_going: v("fs") || null, transport: v("ftr") || null, first_aid: v("ffa") || null,
       class_ids: [...dlg.querySelectorAll("input[name=cls]:checked")].map(c => String(c.value)), ask_medical: document.getElementById("fm").checked, ask_phone: document.getElementById("fph").checked };
     if (!row.title) { er.hidden = false; er.textContent = "Please add a title."; return; }
     if (row.reply_by && row.trip_date && row.reply_by > row.trip_date) { er.hidden = false; er.textContent = "The reply date should be on or before the day itself."; return; }
     document.getElementById("fsv").disabled = true;
     const res = t ? await sb.from("trips").update(row).eq("id", t.id).select().single()
                   : await sb.from("trips").insert(Object.assign(row, { school_id: String(school.id), created_by: me.id, status: "draft" })).select().single();
-    if (res.error) { document.getElementById("fsv").disabled = false; er.hidden = false; er.textContent = "This wasn’t saved: " + res.error.message; return; }
+    if (res.error) { document.getElementById("fsv").disabled = false; er.hidden = false; er.textContent = /transport|first_aid|risk_/.test(res.error.message) ? "Please run the trips update (transport, first aid and risk assessment) in Supabase first." : "This wasn’t saved: " + res.error.message; return; }
+    /* the risk assessment file (staff only) */
+    { const fi = document.getElementById("fra"), del = document.getElementById("fraDel"), tid = res.data.id;
+      if (fi && fi.files && fi.files[0]) { const f = fi.files[0]; if (f.size > 20 * 1024 * 1024) { toast("The risk assessment is over 20 MB, so it wasn’t added."); }
+        else { const path = `${school.id}/${tid}/${Date.now()}-${f.name.replace(/[^\w.\- ]+/g, "_")}`;
+          const up = await sb.storage.from("trip-files").upload(path, f, { upsert: false, contentType: f.type || undefined });
+          if (up.error) toast("The risk assessment didn’t upload: " + up.error.message);
+          else { if (res.data.risk_path) sb.storage.from("trip-files").remove([res.data.risk_path]).catch(() => {}); await sb.from("trips").update({ risk_path: path, risk_name: f.name }).eq("id", tid); } } }
+      else if (del && del.checked && res.data.risk_path) { await sb.storage.from("trip-files").remove([res.data.risk_path]).catch(() => {}); await sb.from("trips").update({ risk_path: null, risk_name: null }).eq("id", tid); } }
     draftDel(t); dlg.close(); await load(); toast("Saved."); location.hash = "trip=" + res.data.id; if (t) openTrip(res.data.id);
   };
 }
+
+// ---------- the risk assessment file: opened with a short-lived private link ----------
+async function openRisk(t){ if (!t || !t.risk_path) return; const w = window.open("", "_blank");
+  const { data, error } = await sb.storage.from("trip-files").createSignedUrl(t.risk_path, 600);
+  if (error || !data) { if (w) w.close(); return toast("The file couldn’t be opened: " + (error ? error.message : "")); } if (w) w.location = data.signedUrl; else location.href = data.signedUrl; }
 
 // ---------- one trip ----------
 async function act(t, action, note){
@@ -193,7 +210,9 @@ async function openTrip(id){
       <div class="facts"><div><b>Date</b>${t.trip_date ? esc(fmtD(t.trip_date)) : "Not set yet"}</div><div><b>Time</b>${esc([t.leave_time, t.return_time].filter(Boolean).join(" to ") || "Not set")}</div>
         <div><b>Place</b>${esc(t.place || "Not set")}</div><div><b>Parents reply by</b>${t.reply_by ? esc(fmtD(t.reply_by)) : "Any time before the day"}</div>
         <div><b>Cost</b>${esc(t.cost || "Free")}${t.pay_note ? `<br><span class="note">${esc(t.pay_note)}</span>` : ""}</div><div><b>Classes</b>${esc(classList(t))}</div>
-        ${t.staff_going ? `<div><b>Staff going</b>${esc(t.staff_going)}</div>` : ""}</div>
+        ${t.staff_going ? `<div><b>Staff going</b>${esc(t.staff_going)}</div>` : ""}${t.transport ? `<div><b>Transport</b>${esc(t.transport)}</div>` : ""}
+        <div><b>First aid trained</b>${t.first_aid ? esc(t.first_aid) : '<span style="color:#B07A1E">Not added yet</span>'}</div>
+        <div><b>Risk assessment</b>${t.risk_path ? `<a href="#" id="raOpen">📎 ${esc(t.risk_name || "Open")}</a>` : '<span style="color:#B07A1E">Not added yet</span>'}</div></div>
       ${t.details ? `<p style="white-space:pre-line;margin:6px 0">${esc(t.details)}</p>` : ""}${t.bring ? `<p style="white-space:pre-line;margin:6px 0"><b>Bring or wear:</b> ${esc(t.bring)}</p>` : ""}
       <div class="row" style="margin-top:12px">${btns.join("")}</div></div>
     ${live ? `<div class="metrics"><div class="metric"><span>Going</span><b style="color:var(--sage)">${c.y}</b></div><div class="metric"><span>Not going</span><b style="color:var(--red)">${c.n}</b></div>
@@ -211,6 +230,7 @@ async function openTrip(id){
       </tbody></table></div></div>`
     : `<div class="card"><p class="note" style="margin:0">${t.status === "pending" ? "A school leader will check this before it goes to parents." : "When you’re happy with it, click <b>Send to parents</b>. Parents will see it in the Parent Portal, get an email, and can say yes or no and sign."} ${studsOf(t).length} student${studsOf(t).length === 1 ? "" : "s"} in the chosen classes.</p></div>`}`;
   app.querySelector('a[href="#"]').onclick = e => { e.preventDefault(); location.hash = ""; };
+  { const ra = document.getElementById("raOpen"); if (ra) ra.onclick = e => { e.preventDefault(); openRisk(t); }; }
   app.querySelectorAll("[data-f]").forEach(b => b.onclick = () => { ui.filter = b.dataset.f; openTrip(id); });
   app.querySelectorAll("[data-a]").forEach(b => b.onclick = async () => {
     const a = b.dataset.a;
