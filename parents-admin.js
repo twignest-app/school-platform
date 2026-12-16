@@ -8,25 +8,36 @@ async function parentPortal(s){
   const cfg = Object.assign(Object.fromEntries(Object.entries(D).map(([k, v]) => [k, v[1]])), (st.data && st.data.config) || {});
   // codes are made automatically for any student who doesn't have one yet
   try { await sb.rpc("parent_make_codes"); } catch (_) {}
-  const codes = (await pgAll(() => sb.from("parent_codes").select("student_id,code").eq("school_id", s.id).order("student_id"))).data || [];
+  let cr = await pgAll(() => sb.from("parent_codes").select("student_id,code,emailed_at").eq("school_id", s.id).order("student_id"));
+  if (cr.error) cr = await pgAll(() => sb.from("parent_codes").select("student_id,code").eq("school_id", s.id).order("student_id"));
+  const codes = cr.data || [];
   const links = (await pgAll(() => sb.from("parent_links").select("student_id,parent_name,relationship,created_at").eq("school_id", s.id).order("student_id").order("created_at"))).data || [];
   let usage = []; try { const u = await sb.rpc("parent_usage"); usage = u.data || []; } catch (_) {}
   const lastSeen = sid => { const l = usage.filter(x => String(x.student_id) === String(sid) && x.last_seen).map(x => x.last_seen).sort().reverse(); return l[0] || null; };
   const ago = d => { if (!d) return null; const n = Math.floor((Date.now() - new Date(d)) / 864e5); return n <= 0 ? "today" : n === 1 ? "yesterday" : n + " days ago"; };
   const studs = []; for (let k = 0; k < codes.length; k += 200) { const { data } = await sb.from("students").select("id,full_name,class_id,classes(name)").in("id", codes.slice(k, k + 200).map(x => x.student_id)); studs.push(...(data || [])); }
+  // parents' emails from the family contacts on the Students page (only leaders can see them)
+  const EM = {}; for (let k = 0; k < codes.length; k += 200) { const { data } = await sb.from("student_contacts").select("student_id,contacts").in("student_id", codes.slice(k, k + 200).map(x => String(x.student_id))); (data || []).forEach(x => EM[String(x.student_id)] = [...new Set((x.contacts || []).map(c => String(c.email || "").trim()).filter(e => /@/.test(e)))]); }
   const base = location.origin + "/parent.html";
-  const rows = codes.map(c => { const x = studs.find(y => String(y.id) === String(c.student_id)) || {}; return { name: x.full_name || "", first: (x.full_name || "").split(" ")[0], cls: (x.classes && x.classes.name) || "", code: c.code, link: base + "?code=" + c.code, parents: links.filter(l => String(l.student_id) === String(c.student_id)), seen: lastSeen(c.student_id) }; })
+  const rows = codes.map(c => { const x = studs.find(y => String(y.id) === String(c.student_id)) || {}; return { sid: String(c.student_id), emails: EM[String(c.student_id)] || [], emailed: c.emailed_at || null, name: x.full_name || "", first: (x.full_name || "").split(" ")[0], cls: (x.classes && x.classes.name) || "", code: c.code, link: base + "?code=" + c.code, parents: links.filter(l => String(l.student_id) === String(c.student_id)), seen: lastSeen(c.student_id) }; })
     .sort((a, b) => a.cls.localeCompare(b.cls, undefined, { numeric: true }) || a.name.localeCompare(b.name));
   const classes2 = [...new Set(rows.map(r => r.cls))];
-  window.PP_CLASS = window.PP_CLASS && (classes2.includes(window.PP_CLASS) || window.PP_CLASS === "__quiet") ? window.PP_CLASS : classes2[0];
+  window.PP_CLASS = window.PP_CLASS && (classes2.includes(window.PP_CLASS) || ["__quiet", "__all"].includes(window.PP_CLASS)) ? window.PP_CLASS : classes2[0];
+  const SEL = window.PP_SEL = window.PP_SEL || new Set();
   const invite = r => `Dear parent, ${s.name} invites you to the Nestopia parent portal for ${r.first}: school news, messages with teachers, reports, attendance and merits. Tap this link and create your account (${r.first} is added automatically): ${r.link}\n\nعزيزي وليّ الأمر، تدعوك المدرسة إلى بوابة أولياء الأمور في Nestopia لمتابعة ${r.first}. اضغط على الرابط وأنشئ حسابك: ${r.link}`;
   const quiet = r => r.parents.length && (!r.seen || Date.now() - new Date(r.seen) > 30 * 864e5);
-  const shown = rows.filter(r => window.PP_CLASS === "__quiet" ? quiet(r) : r.cls === window.PP_CLASS), joined = rows.filter(r => r.parents.length).length, active = rows.filter(r => r.seen && Date.now() - new Date(r.seen) <= 30 * 864e5).length;
+  const shown = rows.filter(r => (window.PP_CLASS === "__quiet" ? quiet(r) : window.PP_CLASS === "__all" || r.cls === window.PP_CLASS) && (!window.PP_NJ || !r.parents.length)), joined = rows.filter(r => r.parents.length).length, active = rows.filter(r => r.seen && Date.now() - new Date(r.seen) <= 30 * 864e5).length;
   box.innerHTML = `<p class="note" style="margin-top:0">Send each family their <b>invite link</b>. They tap it, create an account, and their child is added automatically. No code to type.</p>
     <p style="margin:0 0 10px"><b>${joined} of ${rows.length}</b> <span class="note">families have joined</span> · <b>${active}</b> <span class="note">opened the portal in the last 30 days</span>${rows.filter(quiet).length ? ` · <b style="color:#B07A1E">${rows.filter(quiet).length}</b> <span class="note">joined but quiet</span>` : ""}</p>
-    ${rows.length ? `<div class="row" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"><select id="ppCls" aria-label="Class">${classes2.map(c => `<option ${c === window.PP_CLASS ? "selected" : ""}>${esc(c || "No class")}</option>`).join("")}<option value="__quiet" ${window.PP_CLASS === "__quiet" ? "selected" : ""}>Joined, but not opened in 30 days</option></select>
+    ${rows.length ? `<div class="row" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"><select id="ppCls" aria-label="Class"><option value="__all" ${window.PP_CLASS === "__all" ? "selected" : ""}>All classes</option>${classes2.map(c => `<option ${c === window.PP_CLASS ? "selected" : ""}>${esc(c || "No class")}</option>`).join("")}<option value="__quiet" ${window.PP_CLASS === "__quiet" ? "selected" : ""}>Joined, but not opened in 30 days</option></select>
       <button class="btn ghost small" id="ppCopyCls">${window.PP_CLASS === "__quiet" ? "Copy reminders for these families" : "Copy all invites for this class"}</button><button class="btn ghost small" id="ppSlips">Word: printable slips</button><button class="btn ghost small" id="ppCsv">CSV</button></div>
-      <div class="tablewrap"><table class="reg" style="width:100%">${shown.map((r, i) => `<tr><td style="padding:8px 4px;border-top:1px solid var(--line)"><b>${esc(r.name)}</b><br><span class="note">Code ${esc(r.code)}</span></td>
+      <div class="row" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px;padding:8px 10px;background:#F6F1FA;border-radius:12px"><b>Email the invites</b>
+        <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="ppNJ" ${window.PP_NJ ? "checked" : ""}> Not joined yet only</label>
+        <button class="btn ghost small" id="ppSA">Select all shown</button><button class="btn ghost small" id="ppSN">Clear</button><span class="note" id="ppN"></span><span style="flex:1"></span>
+        <button class="btn small" id="ppMail" disabled>Email invites</button></div>
+      <p class="note" style="margin:-4px 0 10px">Tick families one by one, or choose a class and <b>Select all shown</b>. Change the class and select again to add more classes. Each family gets its own link by email.</p>
+      <div class="tablewrap"><table class="reg" style="width:100%">${shown.map((r, i) => `<tr><td style="border-top:1px solid var(--line);width:28px"><input type="checkbox" data-ps="${esc(r.sid)}" ${SEL.has(r.sid) ? "checked" : ""} ${r.emails.length ? "" : "disabled"} aria-label="Choose ${esc(r.name)}"></td><td style="padding:8px 4px;border-top:1px solid var(--line)"><b>${esc(r.name)}</b>${window.PP_CLASS === "__all" ? ` <span class="note">${esc(r.cls)}</span>` : ""}<br><span class="note">Code ${esc(r.code)}</span></td>
+        <td style="border-top:1px solid var(--line);font-size:14px">${r.emails.length ? r.emails.map(esc).join("<br>") : '<span style="color:#B07A1E;font-weight:700">No email</span><br><span class="note">Add it in the family contacts</span>'}${r.emailed ? `<br><span class="note">Emailed ${ago(r.emailed)}</span>` : ""}</td>
         <td style="border-top:1px solid var(--line)">${r.parents.length ? `<span style="color:#3F8A4B;font-weight:800">✓ Joined</span><br><span class="note">${r.parents.map(p => esc(p.parent_name || "Parent") + (p.relationship ? " (" + esc(p.relationship) + ")" : "")).join(", ")}</span><br><span class="note" style="color:${quiet(r) ? "#B07A1E" : "inherit"}">${r.seen ? "Last opened " + ago(r.seen) : "Hasn’t opened it yet"}</span>` : '<span class="note">Not joined yet</span>'}</td>
         <td style="border-top:1px solid var(--line);text-align:right;white-space:nowrap"><button class="btn ghost small" data-inv="${i}">Copy invite</button> <a class="btn ghost small" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(invite(r))}">WhatsApp</a></td></tr>`).join("")}</table></div>` : '<p class="note">Add students in TwigNest first.</p>'}
     <details style="margin-top:14px"><summary class="note">What parents can see</summary><p class="note">Parents never see inclusion, wellbeing or safeguarding records.</p>
@@ -34,6 +45,19 @@ async function parentPortal(s){
   box.querySelectorAll("[data-pp]").forEach(cb => cb.onchange = async () => { cfg[cb.dataset.pp] = cb.checked; const { error } = await sb.from("parent_portal_settings").upsert({ school_id: s.id, config: cfg, updated_at: new Date().toISOString() }); if (error) { cb.checked = !cb.checked; return toast(error.message); } toast("Saved"); });
   const copy = async t => { try { await navigator.clipboard.writeText(t); toast("Copied. Paste it into WhatsApp or an email."); } catch (_) { prompt("Copy:", t); } };
   box.querySelectorAll("[data-inv]").forEach(b => b.onclick = () => copy(invite(shown[+b.dataset.inv])));
+  /* choose families and email each one their own invite */
+  const upd = () => { const n = SEL.size, b = document.getElementById("ppMail"), nn = document.getElementById("ppN"); if (!b) return; b.disabled = !n; b.textContent = n ? `Email invites (${n})` : "Email invites"; nn.textContent = n ? `${n} famil${n === 1 ? "y" : "ies"} chosen` : ""; };
+  box.querySelectorAll("[data-ps]").forEach(x => x.onchange = () => { x.checked ? SEL.add(x.dataset.ps) : SEL.delete(x.dataset.ps); upd(); });
+  const nj = document.getElementById("ppNJ"); if (nj) nj.onchange = () => { window.PP_NJ = nj.checked; parentPortal(s); };
+  const sa = document.getElementById("ppSA"); if (sa) sa.onclick = () => { shown.filter(r => r.emails.length).forEach(r => SEL.add(r.sid)); box.querySelectorAll("[data-ps]").forEach(x => x.checked = SEL.has(x.dataset.ps)); upd(); };
+  const sn = document.getElementById("ppSN"); if (sn) sn.onclick = () => { SEL.clear(); box.querySelectorAll("[data-ps]").forEach(x => x.checked = false); upd(); };
+  const pm = document.getElementById("ppMail"); if (pm) pm.onclick = async () => { const ids = [...SEL], again = rows.filter(r => SEL.has(r.sid) && r.emailed).length;
+    if (!confirm(`Email the parent portal invite to ${ids.length} famil${ids.length === 1 ? "y" : "ies"}?${again ? `\n\n${again} of them were emailed before.` : ""}`)) return;
+    pm.disabled = true; pm.textContent = "Sending…";
+    const { data, error } = await sb.functions.invoke("nestopia-mail", { body: { action: "invites", ids } });
+    if (error || !data || data.error) { pm.disabled = false; upd(); return toast("The invites couldn’t be sent: " + ((data && data.error) || (error && error.message) || "the email service needs updating")); }
+    toast(`Sent to ${data.sent || 0} famil${data.sent === 1 ? "y" : "ies"}${data.skipped ? ` · ${data.skipped} skipped (no email or already joined)` : ""}.`); SEL.clear(); parentPortal(s); };
+  upd();
   const sel = document.getElementById("ppCls"); if (sel) sel.onchange = e => { window.PP_CLASS = e.target.value; parentPortal(s); };
   const cc = document.getElementById("ppCopyCls"); if (cc) cc.onclick = () => copy(window.PP_CLASS === "__quiet"
     ? shown.map(r => `Dear parent of ${r.first}, there’s news, messages and ${r.first}’s stars waiting for you in the Nestopia parent portal: ${base}\nعزيزي وليّ الأمر، توجد أخبار ورسائل بانتظارك في بوابة أولياء الأمور.`).join("\n\n") || "Everyone who joined has opened it recently."
