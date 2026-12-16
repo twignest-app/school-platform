@@ -614,14 +614,15 @@ async function messages(open){
       if (er) return alert(er.message); sb.functions.invoke("nestopia-mail", { body: { action: "pmsg", id: open } }).catch(() => {}); messages(open); };
     return;
   }
-  p.innerHTML = `<div class="card"><h2>Messages · الرسائل</h2><p class="muted" style="margin-top:0">Write to your child’s teacher or to the school office. You’ll get an email when they reply.<span class="ar" dir="rtl" lang="ar">راسل معلّم طفلك أو إدارة المدرسة. سيصلك بريد عند الرد.</span></p>
-      <form id="nf"><label>To · إلى <select id="to">${tch.map(t => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join("")}<option value="">School office · إدارة المدرسة</option></select></label>
+  p.innerHTML = `<div class="card"><h2>Messages · الرسائل</h2><p class="muted" style="margin-top:0">Write to your child’s teacher, the school office or the principal. You’ll get an email when they reply.<span class="ar" dir="rtl" lang="ar">راسل معلّم طفلك أو إدارة المدرسة. سيصلك بريد عند الرد.</span></p>
+      <form id="nf"><label>To · إلى <select id="to">${tch.map(t => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join("")}<option value="">School office · إدارة المدرسة</option><option value="__lead">The principal · المدير</option></select></label>
         <label>Subject · الموضوع <input id="sj" maxlength="150" placeholder="For example: Homework question · سؤال عن الواجب"></label>
         <label>Message · الرسالة <textarea id="bd" rows="4" required></textarea></label><button class="btn">Send · إرسال</button></form></div>
     ${th.length ? `<div class="card"><h2>Your conversations · محادثاتك</h2><table>${th.map(t => `<tr><td><a href="#" data-th="${esc(t.id)}"><b>${esc(t.subject)}</b></a><br><span class="muted">With ${esc(t.with)} · ${new Date(t.last).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</span></td><td style="text-align:right">${t.unread ? `<span class="dot">${t.unread}</span>` : ""}</td></tr>`).join("")}</table></div>` : ""}`;
   p.querySelectorAll("[data-th]").forEach(a => a.onclick = e => { e.preventDefault(); messages(a.dataset.th); });
   document.getElementById("nf").onsubmit = async e => { e.preventDefault(); const to = document.getElementById("to").value;
-    const { data: tid, error: er } = await sb.rpc("parent_send", { p_student: String(cur), p_thread: null, p_teacher: to || null, p_subject: document.getElementById("sj").value, p_body: document.getElementById("bd").value });
+    const { data: tid, error: er } = to === "__lead" ? await sb.rpc("parent_send_lead", { p_student: String(cur), p_subject: document.getElementById("sj").value, p_body: document.getElementById("bd").value })
+      : await sb.rpc("parent_send", { p_student: String(cur), p_thread: null, p_teacher: to || null, p_subject: document.getElementById("sj").value, p_body: document.getElementById("bd").value });
     if (er) return alert(er.message); sb.functions.invoke("nestopia-mail", { body: { action: "pmsg", id: tid } }).catch(() => {}); messages(tid); };
 }
 // Report cards: the school's own template (reportcard.js), published terms and approved comments only
