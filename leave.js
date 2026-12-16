@@ -281,13 +281,16 @@ async function away(){
 // ---------- leave record (leaders) ----------
 async function record(){
   const p = document.getElementById("pane");
-  const r = await sb.from("staff_leave").select("staff_id,kind,from_date,to_date,part").eq("school_id", String(school.id)).eq("status", "approved").gte("to_date", yearStart()); if (r.error) throw r.error;
+  let r = await sb.from("staff_leave").select("id,staff_id,kind,from_date,to_date,part,reason,requested_by,decided_by").eq("school_id", String(school.id)).eq("status", "approved").gte("to_date", yearStart()).order("from_date", { ascending: false });
+  if (r.error) r = await sb.from("staff_leave").select("staff_id,kind,from_date,to_date,part").eq("school_id", String(school.id)).eq("status", "approved").gte("to_date", yearStart()); if (r.error) throw r.error;
   const T = {}; (r.data || []).forEach(l => { const x = T[l.staff_id] = T[l.staff_id] || { total: 0 }; x[l.kind] = (x[l.kind] || 0) + days(l); x.total += days(l); });
   const kinds = Object.keys(KINDS).filter(k => Object.values(T).some(x => x[k]));
   const list = staff.filter(s => T[s.id]).sort((a, b) => T[b.id].total - T[a.id].total);
-  p.innerHTML = `<div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Approved leave since August (school days)</h2><button class="btn ghost small" id="dl">Download</button></div>
+  p.innerHTML = `<div class="card"><div class="row" style="justify-content:space-between"><div><h2 style="margin:0">Approved leave since August (school days)</h2><p class="note" style="margin:4px 0 0">Tap a name to see each leave, with who submitted and approved it.</p></div><button class="btn ghost small" id="dl">Download</button></div>
     ${list.length ? `<div class="tablewrap"><table class="reg"><thead><tr><th>Staff</th>${kinds.map(k => `<th>${KINDS[k]}</th>`).join("")}<th>Total</th></tr></thead><tbody>
-    ${list.map(s => `<tr><td><b>${esc(s.full_name)}</b></td>${kinds.map(k => `<td>${T[s.id][k] || ""}</td>`).join("")}<td><b>${T[s.id].total}</b></td></tr>`).join("")}</tbody></table></div>` : '<p class="note">No approved leave yet this school year.</p>'}</div>`;
+    ${list.map(s => `<tr data-rs="${s.id}" style="cursor:pointer"><td><b>${esc(s.full_name)}</b> <span class="note">▸</span></td>${kinds.map(k => `<td>${T[s.id][k] || ""}</td>`).join("")}<td><b>${T[s.id].total}</b></td></tr>
+      <tr data-rd="${s.id}" hidden><td colspan="${kinds.length + 2}" style="background:#FAF7FC">${(r.data || []).filter(l => l.staff_id === s.id).map(l => `<div style="padding:6px 0;border-bottom:1px solid var(--line)"><b>${esc(KINDS[l.kind])}</b> · ${esc(when(l))} · ${days(l)} day${days(l) === 1 ? "" : "s"}${l.reason ? ` · <span class="note">${esc(l.reason)}</span>` : ""}<br><span class="note">Submitted by ${l.requested_by ? esc(l.requested_by === l.staff_id ? nameOf(l.staff_id) + " (themselves)" : nameOf(l.requested_by)) : "not recorded (before December 2026)"}${l.decided_by ? " · approved by " + esc(nameOf(l.decided_by)) : ""}</span></div>`).join("")}</td></tr>`).join("")}</tbody></table></div>` : '<p class="note">No approved leave yet this school year.</p>'}</div>`;
+  p.querySelectorAll("[data-rs]").forEach(tr => tr.onclick = () => { const d = p.querySelector(`[data-rd="${tr.dataset.rs}"]`); d.hidden = !d.hidden; tr.querySelector(".note").textContent = d.hidden ? "▸" : "▾"; });
   document.getElementById("dl").onclick = () => { const q = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
     const lines = [["Staff", ...kinds.map(k => KINDS[k].replace(/^\S+\s/, "")), "Total"].map(q).join(",")].concat(list.map(s => [s.full_name, ...kinds.map(k => T[s.id][k] || 0), T[s.id].total].map(q).join(",")));
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["﻿" + lines.join("\n")], { type: "text/csv" })); a.download = "leave-record.csv"; a.click(); };
