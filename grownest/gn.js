@@ -18,12 +18,12 @@ function friendly(err){
   return m;
 }
 
-// Make sure the person is signed in, approved and their school is active. Returns {user, staff, school}.
+// Make sure the person is signed in, approved, their school is active and has GrowNest switched on. Returns {user, staff, school}.
 async function requireStaff(){
   const {data:{session}} = await sb.auth.getSession();
   if(!session){ location.href = "login.html"; return null; }
   const {data:staff} = await sb.from("staff").select("*, schools(*)").eq("id", session.user.id).maybeSingle();
-  if(!staff || !staff.active || !staff.schools || staff.schools.status !== "active"){ location.href = "app.html"; return null; }
+  if(!staff || !staff.active || !staff.schools || staff.schools.status !== "active" || !(staff.schools.modules || []).includes("grownest")){ location.href = "app.html"; return null; }
   if (window.gnAddAR && gnLang() === "ar") { try { // show the MOE criteria in Arabic on screen
     let m = null; try { m = JSON.parse(sessionStorage.getItem("gn_ar_db") || "null"); } catch (_) {}
     if (!m) { m = {};
