@@ -1034,6 +1034,12 @@ async function adminView(){
         <h4 style="margin-top:12px">Settings the school can use</h4><div class="sw"><label class="toggle"><span>Customise the Overview page<small>Leaders get a Settings tab to arrange it</small></span>
           <input type="checkbox" role="switch" value="ov_custom" ${on.includes("ov_custom") ? "checked" : ""} aria-label="Customise the Overview page for ${esc(s.name)}"></label></div>
         <div class="saved" aria-live="polite"></div></div>
+      ${s.status === "active" ? `<div class="switches" style="border-top:1px solid var(--line);margin-top:12px;padding-top:12px"><h4>Cancel Nestopia, keep GrowNest</h4>
+        ${s.nestopia_cancelled_on
+          ? `<p class="note" style="margin:0 0 8px">Nestopia cancelled on <b>${esc(s.nestopia_cancelled_on)}</b>. Only GrowNest is switched on. The archived Nestopia data is kept until <b style="color:${s.archive_until && new Date(s.archive_until) <= new Date() ? "#B4473A" : "inherit"}">${esc(s.archive_until || "")}</b>${s.archive_until && new Date(s.archive_until) <= new Date() ? " (archive period has ended)" : ""}.</p>
+             <button class="btn text small" type="button" data-uncancel>Undo: switch Nestopia back on</button>`
+          : `<p class="note" style="margin:0 0 8px">Switches off every Nestopia part and keeps GrowNest. Nothing is deleted: the Nestopia data is archived for 6 months.</p>
+             <button class="btn text small" type="button" data-cancelnest>Cancel Nestopia, keep GrowNest</button>`}</div>` : ""}
       ${PL.length ? `<div class="switches" style="border-top:1px solid var(--line);margin-top:12px;padding-top:12px"><h4>Plan and subscription</h4>
         <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:end">
           <label class="note" style="display:grid;gap:4px">Plan <select data-plan>${PL.map(p => `<option value="${p.id}" ${s.plan_id === p.id ? "selected" : ""}>${esc(p.name)}</option>`).join("")}${s.plan_id ? "" : '<option value="" selected>No plan yet</option>'}</select></label>
@@ -1091,6 +1097,20 @@ async function adminView(){
       const sc = schools.find(x => String(x.id) === String(sid)), tp = PL.find(p => p.trial) || PL[PL.length - 1];
       if (b.dataset.st === "active" && sc && !sc.plan_id && tp) await sb.rpc("set_school_plan", { p_school: String(sid), p_plan: tp.id, p_status: "trial", p_trial_ends: null, p_renews: null, p_note: null });
       adminView(); }));
+    const cn = art.querySelector("[data-cancelnest]");
+    if (cn) cn.onclick = () => busy(cn, async () => {
+      const sc = schools.find(x => String(x.id) === String(sid)) || {};
+      if (!confirm(`Cancel Nestopia for ${sc.name || "this school"} and keep GrowNest only?\n\nEvery other part is switched off. Nothing is deleted: the Nestopia data is archived for 6 months.`)) return;
+      const { data: until, error } = await sb.rpc("cancel_nestopia_keep_grownest", { p_school: sid });
+      if (error) return alert(friendly(error));
+      alert(`Done. ${sc.name || "The school"} now has GrowNest only. Archived Nestopia data is kept until ${until}.`);
+      adminView(); });
+    const uc = art.querySelector("[data-uncancel]");
+    if (uc) uc.onclick = () => busy(uc, async () => {
+      if (!confirm("Switch Nestopia back on for this school, with the parts it had before?")) return;
+      const { error } = await sb.rpc("undo_cancel_nestopia", { p_school: sid });
+      if (error) return alert(friendly(error));
+      adminView(); });
     const sp = art.querySelector("[data-saveplan]");
     if (sp) sp.onclick = () => busy(sp, async () => { const pid = art.querySelector("[data-plan]").value; if (!pid) return alert("Choose a plan first.");
       const { error } = await sb.rpc("set_school_plan", { p_school: String(sid), p_plan: pid, p_status: art.querySelector("[data-sub]").value, p_trial_ends: art.querySelector("[data-te]").value || null, p_renews: art.querySelector("[data-rn]").value || null, p_note: null });
